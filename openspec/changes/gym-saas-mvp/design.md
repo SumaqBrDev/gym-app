@@ -30,6 +30,7 @@ One Kotlin/Spring Boot modular monolith (hexagonal modules per business context)
 | D13 | API contract | OpenAPI 3.1 in `contracts/`; backend implements generated Spring interfaces (`interfaceOnly`); Android: openapi-generator `kotlin` `jvm-retrofit2` + kotlinx.serialization; web: **orval** (TanStack Query hooks); errors RFC 9457 `application/problem+json` with stable `code` | Code-first (springdoc) | Three consumers; the contract must lead. Generated server interfaces make drift a compile error. |
 | D14 | Web shape | **One** React app, role-based lazy route trees `/platform/*` (SUPERADMIN) and `/admin/*` (GYM_ADMIN) | Two apps | Shared auth, i18n, tokens, generated client and one deploy. Lazy chunks keep bundles separate. |
 | D15 | Progress computation | Pure domain `ProgressCalculator` + `PeriodResolver`; counts from SQL read model; `program_day.weekday` (ISO 1-7) defines the schedule; counts aggregate by `workout_session.scheduled_date` | Pure SQL; fractional weekly quota | Domain function is unit-testable for timezone/period edges; weekday mapping is also required for "today's workout" on the home screen. |
+| D17 | Stack baseline (changed from original design) | **Spring Boot 4.2.x**, Kotlin 2.4, Spring Modulith 2.2, Jackson 3 (`tools.jackson` packages), modular starters (`spring-boot-starter-webmvc`, `-flyway`, `-data-jpa`) | Spring Boot 3 | Spring Initializr default at implementation time; Boot 3 is nearer end of support. Consequence: Jackson 3 package names and Boot 4 starter naming apply to all later code and snippets. |
 | D16 | Workout date | Session has `scheduled_date` (plan date fulfilled) and `performed_on` (server-set, gym tz, never client-supplied). Members log today's scheduled day, plus a make-up of yesterday's missed scheduled day; client sends only `scheduled_date`, server validates it is today or yesterday | Client-sent `performed_on`; `makeUp: true` flag; unlimited back-dating | Explicit `scheduled_date` is idempotent and unambiguous (weekday fixes the program day, so make-up is derived: `scheduled_date < performed_on`); a flag would add redundant state. Window of one day is a user decision. |
 
 ## Module map (backend)
@@ -218,7 +219,7 @@ Android image caching must key on `mediaId`, not the signed URL (URLs change eve
 | Path | Action | Description |
 |------|--------|-------------|
 | `contracts/openapi/openapi.yaml` (+ `paths/`, `schemas/`) | Create | Single source of the API |
-| `backend/build.gradle.kts`, `settings.gradle.kts` | Create | Spring Boot 3, Kotlin, Modulith, openapi-generator, Testcontainers |
+| `backend/build.gradle.kts`, `settings.gradle.kts` | Create | Spring Boot 4 (4.2.x), Kotlin 2.4, Modulith, openapi-generator, Testcontainers |
 | `backend/src/main/kotlin/com/stratai/gym/saas/{shared,tenancy,identity,media,catalog,programs,training,body}/` | Create | Modules per map above |
 | `backend/src/main/resources/db/migration/V*__*.sql` | Create | Flyway: roles, tables, RLS policies, seed global catalog |
 | `backend/src/test/kotlin/com/stratai/gym/saas/architecture/` | Create | Modulith verify + ArchUnit rules |
