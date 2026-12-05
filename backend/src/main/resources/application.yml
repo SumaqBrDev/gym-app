@@ -4,11 +4,6 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/gym}
     username: ${DB_APP_USER:gym_app}
-    password: ${DB_APP_PASSWORD:}
+    password: ${DB_APP_PASSWORD}
   jpa:
     open-in-view: false
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
