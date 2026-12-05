@@ -4,15 +4,24 @@ on:
   pull_request:
     paths: ["contracts/**", ".github/workflows/contracts.yml"]
 
+permissions:
+  contents: read
+
 jobs:
   breaking-changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Fetch base contract
-        run: git show "origin/${{ github.base_ref }}:contracts/openapi/openapi.yaml" > "$RUNNER_TEMP/base.yaml" || cp contracts/openapi/openapi.yaml "$RUNNER_TEMP/base.yaml"
+        run: |
+          if git cat-file -e "origin/${{ github.base_ref }}:contracts/openapi/openapi.yaml"; then
+            git show "origin/${{ github.base_ref }}:contracts/openapi/openapi.yaml" > "$RUNNER_TEMP/base.yaml"
+          else
+            cp contracts/openapi/openapi.yaml "$RUNNER_TEMP/base.yaml"
+          fi
       - name: Fail on breaking changes (oasdiff)
         uses: oasdiff/oasdiff-action/breaking@v0.0.21
         with:

@@ -6,9 +6,13 @@ on:
   pull_request:
     paths: ["backend/**", ".github/workflows/backend.yml"]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
