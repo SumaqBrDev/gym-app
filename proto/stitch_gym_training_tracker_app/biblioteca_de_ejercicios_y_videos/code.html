@@ -1,0 +1,268 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biblioteca de Ejercicios — PulseFit</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-orange': '#EA580C',
+        'brand-teal': '#0D9488',
+        'primary-tint': '#FFEDE7',
+        'success': '#059669',
+        'on-success': '#1C1C1C',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#A33900',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CC4900',
+        'light-on-primary-container': '#FFFBFF',
+        'light-secondary': '#006A61',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#86F2E4',
+        'light-on-secondary-container': '#004D46',
+        'light-tertiary': '#005DA8',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9F9',
+        'light-on-background': '#1A1C1C',
+        'light-surface': '#F9F9F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F3',
+        'light-surface-container': '#EEEEEE',
+        'light-surface-container-high': '#E8E8E8',
+        'light-surface-container-highest': '#E2E2E2',
+        'light-on-surface': '#1A1C1C',
+        'light-surface-variant': '#FFDBCE',
+        'light-on-surface-variant': '#5A4138',
+        'light-outline': '#73584E',
+        'light-outline-variant': '#E2BFB2',
+        'dark-primary': '#FFB599',
+        'dark-on-primary': '#5A1C00',
+        'dark-primary-container': '#F66018',
+        'dark-on-primary-container': '#401100',
+        'dark-secondary': '#6BD8CB',
+        'dark-on-secondary': '#003732',
+        'dark-secondary-container': '#29A195',
+        'dark-on-secondary-container': '#001D1A',
+        'dark-tertiary': '#A4C9FF',
+        'dark-on-tertiary': '#00315D',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121414',
+        'dark-on-background': '#E2E2E2',
+        'dark-surface': '#121414',
+        'dark-surface-container-lowest': '#0C0F0F',
+        'dark-surface-container-low': '#1A1C1C',
+        'dark-surface-container': '#1E2020',
+        'dark-surface-container-high': '#282A2B',
+        'dark-surface-container-highest': '#333535',
+        'dark-on-surface': '#E2E2E2',
+        'dark-surface-variant': '#5A4138',
+        'dark-on-surface-variant': '#E2BFB2',
+        'dark-outline': '#A98A7E',
+        'dark-outline-variant': '#5A4138',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '16px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"Lexend"', 'sans-serif'],
+        'body': ['"Lexend"', 'sans-serif'],
+        'label': ['"Lexend"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Lexend:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface pb-10 flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Header -->
+    <header class="sticky top-0 z-20 bg-light-surface px-gutter-md pt-4 pb-3 flex items-center justify-between gap-3 border-b border-light-surface-container">
+      <div class="flex items-center gap-3">
+        <a href="../entrenar-rutina/EntrenarRutina.html" aria-label="Volver a Entrenar" class="w-10 h-10 rounded-full bg-light-surface-container-low flex items-center justify-center text-light-on-surface">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        </a>
+        <div>
+          <h1 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Ejercicios y Videos</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-outline">Guía visual de técnica del gimnasio</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-gutter-md pt-4 flex flex-col gap-4">
+
+      <!-- Search -->
+      <div class="relative">
+        <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-light-outline text-title-md" aria-hidden="true">search</span>
+        <input id="search-input" type="search" placeholder="Buscar ejercicio..." oninput="filterExercises()" class="w-full rounded-full border border-light-surface-container-highest bg-light-surface-container-lowest pl-10 pr-4 py-2.5 text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+      </div>
+
+      <!-- Muscle Filter Chips -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1">
+        <button type="button" onclick="filterByGroup(&#39;all&#39;, this)" class="filter-chip shrink-0 rounded-full bg-light-primary text-light-on-primary px-4 py-1.5 text-label-sm">Todos</button>
+        <button type="button" onclick="filterByGroup(&#39;pecho&#39;, this)" class="filter-chip shrink-0 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-surface-container-highest px-4 py-1.5 text-label-sm">Pecho</button>
+        <button type="button" onclick="filterByGroup(&#39;pierna&#39;, this)" class="filter-chip shrink-0 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-surface-container-highest px-4 py-1.5 text-label-sm">Pierna</button>
+        <button type="button" onclick="filterByGroup(&#39;espalda&#39;, this)" class="filter-chip shrink-0 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-surface-container-highest px-4 py-1.5 text-label-sm">Espalda</button>
+        <button type="button" onclick="filterByGroup(&#39;hombros&#39;, this)" class="filter-chip shrink-0 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-surface-container-highest px-4 py-1.5 text-label-sm">Hombros</button>
+      </div>
+
+      <!-- Video Cards -->
+      <div id="catalog-grid" class="flex flex-col gap-3">
+        <article data-group="pecho" data-name="press de banca plano" class="catalog-card rounded-lg bg-light-surface-container-lowest overflow-hidden border border-light-surface-container shadow-sm flex flex-col">
+          <div class="relative">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDdcfG6BHVCc1JEN36PrJURqr5BTpJV9EibONOQIIVWfmtrdNFRDnPhPJYZe3OWT5BB-icK6Qm-LCf6OIUrlwgfDJv4YfacNoZQ53oKtfJqgTbQSqDE_r-PdFK8PLLcCJT2tjHS1D2YFLNqeWtMhTDrAMGgcuZfk-JzkTEObgmGVhKqVfPN48GPnmjCCiOcLqrlobnx2sl1_k7gcj9A4HhWGb9ZxuKqG9VmoGS8-C5V4n7X4P9yXq5CfHOzSh3v5A" alt="Press de banca plano" class="w-full h-40 object-cover">
+            <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
+              <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+            </span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Press de banca plano</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-outline">Pecho · Barra olímpica · Animación 0:25</p>
+            </div>
+            <span class="rounded-full bg-primary-tint text-light-primary px-3 py-1 text-label-sm shrink-0">Pecho</span>
+          </div>
+        </article>
+
+        <article data-group="pierna" data-name="sentadilla con barra" class="catalog-card rounded-lg bg-light-surface-container-lowest overflow-hidden border border-light-surface-container shadow-sm flex flex-col">
+          <div class="relative">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBahmGN-J9p-O7ZW6I8y0Gix39ZgD6CFE4q5Tn-MTsGiNdc05VtMQB9DZr8liEMWHAlKwgs1sC3CteLKhFjFVquyCaeU-259Xpau_SHsrExkVGxvny6xC5T4gyhtoTv2sKI23mdS7W-55Kk3tWxkHPcJpcJNrxdon7wn4RBDpt2qu_h4nfHA4Av2qOvpWYDSZbMSs2cPSPzOJZCGaf6EL3O3qKNWy-My-ga0EC5QU5yHNF8v7dWXGe8AA" alt="Sentadilla con barra" class="w-full h-40 object-cover">
+            <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
+              <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+            </span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Sentadilla con barra</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-outline">Pierna · Rack libre · Animación 0:30</p>
+            </div>
+            <span class="rounded-full bg-light-secondary-container text-light-on-secondary-container px-3 py-1 text-label-sm shrink-0">Pierna</span>
+          </div>
+        </article>
+
+        <article data-group="espalda" data-name="peso muerto convencional" class="catalog-card rounded-lg bg-light-surface-container-lowest overflow-hidden border border-light-surface-container shadow-sm flex flex-col">
+          <div class="relative">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC_EbbR6PlF7FTGq87p1fkcI9MwFvZmE60fqYySWA-A1jj_pLGs451YzXkhZo0-shLjX0gtO27e10d-WUwVEvBf-3tif7RYMzXSQW0hzvKjIMUvab8ujUZScbggqpogelMtb1DZH2dY3yETBoPEPxC5smJrkuDVyhbqiCRiPkFqUg5f1KdsLUcZ9pV7v9FI2cu8yDKrg7ccsGoQrW-hZ9XXP2hhpGOUTWHgHSgNY-67549fT3mjJ0-rwkC-1Q" alt="Peso muerto convencional" class="w-full h-40 object-cover">
+            <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
+              <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+            </span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Peso muerto</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-outline">Espalda y cadena posterior · Animación 0:28</p>
+            </div>
+            <span class="rounded-full bg-light-surface-container-low text-light-on-surface-variant px-3 py-1 text-label-sm shrink-0">Espalda</span>
+          </div>
+        </article>
+
+        <article data-group="hombros" data-name="press militar con mancuernas" class="catalog-card rounded-lg bg-light-surface-container-lowest overflow-hidden border border-light-surface-container shadow-sm flex flex-col">
+          <div class="relative">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA-85BRCxaLeRo6_jLm3mjO1ENkG4IhuNzhlIMHsManeiyPrKna9z1ui4VqwgqlMxgTnEJYJNqb8y2HoS_TzFmIAcMvMpWt_fImDeq-QgaDd-Gh6RzVc1jGYn6Km0_O9GMtk-8N0E0fdv8OrLQOw66ZscszkTseg3ZLhvb45W2uA2sIIYCfckjbdkIY3dd4TRfpurXPvadnpyGwqLAKdtmfh0wSLLk_05cREK02YWTJTFcqp3Dtmt5KSy501IJXpPoK4A" alt="Press militar con mancuernas" class="w-full h-40 object-cover">
+            <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
+              <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+            </span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Press militar</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-outline">Hombros · Mancuernas · Animación 0:22</p>
+            </div>
+            <span class="rounded-full bg-primary-tint text-light-primary px-3 py-1 text-label-sm shrink-0">Hombros</span>
+          </div>
+        </article>
+      </div>
+
+    </main>
+
+  </div>
+
+  <script>
+    let activeGroup = 'all';
+    function filterByGroup(group, btn) {
+      activeGroup = group;
+      document.querySelectorAll('.filter-chip').forEach(c => {
+        c.className = 'filter-chip shrink-0 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-surface-container-highest px-4 py-1.5 text-label-sm';
+      });
+      btn.className = 'filter-chip shrink-0 rounded-full bg-light-primary text-light-on-primary px-4 py-1.5 text-label-sm';
+      filterExercises();
+    }
+
+    function filterExercises() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      document.querySelectorAll('.catalog-card').forEach(card => {
+        const matchesGroup = activeGroup === 'all' || card.dataset.group === activeGroup;
+        const matchesText = card.dataset.name.includes(q);
+        card.classList.toggle('hidden', !(matchesGroup && matchesText));
+      });
+    }
+  </script>
+
+
+</body></html>

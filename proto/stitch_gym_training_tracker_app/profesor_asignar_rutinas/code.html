@@ -1,0 +1,284 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel del Profesor — PulseFit</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-orange': '#EA580C',
+        'brand-teal': '#0D9488',
+        'primary-tint': '#FFEDE7',
+        'success': '#059669',
+        'on-success': '#1C1C1C',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#A33900',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CC4900',
+        'light-on-primary-container': '#FFFBFF',
+        'light-secondary': '#006A61',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#86F2E4',
+        'light-on-secondary-container': '#004D46',
+        'light-tertiary': '#005DA8',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9F9',
+        'light-on-background': '#1A1C1C',
+        'light-surface': '#F9F9F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F3',
+        'light-surface-container': '#EEEEEE',
+        'light-surface-container-high': '#E8E8E8',
+        'light-surface-container-highest': '#E2E2E2',
+        'light-on-surface': '#1A1C1C',
+        'light-surface-variant': '#FFDBCE',
+        'light-on-surface-variant': '#5A4138',
+        'light-outline': '#73584E',
+        'light-outline-variant': '#E2BFB2',
+        'dark-primary': '#FFB599',
+        'dark-on-primary': '#5A1C00',
+        'dark-primary-container': '#F66018',
+        'dark-on-primary-container': '#401100',
+        'dark-secondary': '#6BD8CB',
+        'dark-on-secondary': '#003732',
+        'dark-secondary-container': '#29A195',
+        'dark-on-secondary-container': '#001D1A',
+        'dark-tertiary': '#A4C9FF',
+        'dark-on-tertiary': '#00315D',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121414',
+        'dark-on-background': '#E2E2E2',
+        'dark-surface': '#121414',
+        'dark-surface-container-lowest': '#0C0F0F',
+        'dark-surface-container-low': '#1A1C1C',
+        'dark-surface-container': '#1E2020',
+        'dark-surface-container-high': '#282A2B',
+        'dark-surface-container-highest': '#333535',
+        'dark-on-surface': '#E2E2E2',
+        'dark-surface-variant': '#5A4138',
+        'dark-on-surface-variant': '#E2BFB2',
+        'dark-outline': '#A98A7E',
+        'dark-outline-variant': '#5A4138',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '16px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"Lexend"', 'sans-serif'],
+        'body': ['"Lexend"', 'sans-serif'],
+        'label': ['"Lexend"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Lexend:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface pb-10 flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Trainer Header -->
+    <header class="sticky top-0 z-20 bg-light-surface px-gutter-md pt-4 pb-3 flex items-center justify-between gap-3 border-b border-light-surface-container">
+      <div class="flex items-center gap-2.5">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCC0cr3DUxpfu-aHWQZlt5BCPUR4PB62QgLW7qBLAm1BFKk1oI_o6b7EltGjdLhoNfs16mJ4NgIeyNq-uKiBWK-sza4H2bJLNSAuxIRB_EwPf8mrB90P2T2cPLC06AEKEosld5Y3lSyfrvte4LEwQ61wrM63iSq3BHS1L4wrhnkn6KOIvlNpmnm56IDNHc4uxH1KXzBMKkS3Uu04KstQsfoHnyJVO7W0IadnDeooeAFIMgnbkx3NjUHXf8" alt="Prof. Diego Salazar" class="w-10 h-10 rounded-full object-cover border-2 border-light-secondary">
+        <div>
+          <span data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface block leading-tight">Prof. Diego Salazar</span>
+          <span data-design-text-token="label-sm" class="font-body text-label-sm text-light-secondary block">Modo Profesor</span>
+        </div>
+      </div>
+
+      <a href="../inicio-dashboard/InicioDashboard.html" class="inline-flex items-center gap-1 rounded-full bg-primary-tint text-light-primary px-3.5 py-1.5 transition-transform duration-state-change active:scale-95">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">swap_horiz</span>
+        <span data-design-text-token="label-sm" class="text-label-sm">Vista Alumno</span>
+      </a>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-gutter-md pt-4 flex flex-col gap-5">
+
+      <div>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Asignar Programas</h1>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-outline">Selecciona un alumno para configurar su rutina semanal</p>
+      </div>
+
+      <!-- Student Selector Chips -->
+      <section class="flex flex-col gap-2">
+        <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface">Tus alumnos (3)</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="selectStudent(&#39;Carlos Mendoza&#39;, &#39;78%&#39;)" class="student-btn rounded-lg bg-light-surface-container-lowest border-2 border-light-primary p-3 text-left flex flex-col gap-1 shadow-sm">
+            <span data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface truncate">Carlos M.</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">78% mes</span>
+          </button>
+          <button type="button" onclick="selectStudent(&#39;Sofía Ramírez&#39;, &#39;92%&#39;)" class="student-btn rounded-lg bg-light-surface-container-low border border-light-surface-container-highest p-3 text-left flex flex-col gap-1">
+            <span data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface truncate">Sofía R.</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-secondary tabular-nums">92% mes</span>
+          </button>
+          <button type="button" onclick="selectStudent(&#39;Mateo Vargas&#39;, &#39;64%&#39;)" class="student-btn rounded-lg bg-light-surface-container-low border border-light-surface-container-highest p-3 text-left flex flex-col gap-1">
+            <span data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface truncate">Mateo V.</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-outline tabular-nums">64% mes</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Routine Builder Card for Selected Student -->
+      <section data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-lg bg-light-surface-container-lowest p-5 border border-light-surface-container shadow-sm flex flex-col gap-4">
+        <header class="flex items-center justify-between gap-3">
+          <div>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-primary uppercase">Programa asignado a</span>
+            <h2 id="selected-student-name" data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Carlos Mendoza</h2>
+          </div>
+          <span id="selected-student-pct" class="rounded-full bg-light-secondary-container text-light-on-secondary-container px-3 py-1 text-label-sm tabular-nums">78% avance</span>
+        </header>
+
+        <!-- Days per week -->
+        <div class="flex items-center justify-between rounded-md bg-light-surface-container-low px-4 py-3">
+          <span data-design-text-token="body-md" class="text-body-md text-light-on-surface">Días por semana</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="changeDays(-1)" aria-label="Menos días" class="w-8 h-8 rounded-full bg-light-surface-container-lowest border border-light-surface-container-highest flex items-center justify-center text-light-on-surface">-</button>
+            <span id="days-count" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-primary tabular-nums px-2">4</span>
+            <button type="button" onclick="changeDays(1)" aria-label="Más días" class="w-8 h-8 rounded-full bg-light-surface-container-lowest border border-light-surface-container-highest flex items-center justify-center text-light-on-surface">+</button>
+          </div>
+        </div>
+
+        <!-- Day Selector -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1">
+          <button type="button" class="shrink-0 rounded-full bg-light-primary text-light-on-primary px-4 py-1.5 text-label-sm">Día 1</button>
+          <button type="button" class="shrink-0 rounded-full bg-light-surface-container-low text-light-on-surface-variant px-4 py-1.5 text-label-sm">Día 2</button>
+          <button type="button" class="shrink-0 rounded-full bg-light-surface-container-low text-light-on-surface-variant px-4 py-1.5 text-label-sm">Día 3</button>
+          <button type="button" class="shrink-0 rounded-full bg-light-surface-container-low text-light-on-surface-variant px-4 py-1.5 text-label-sm">Día 4</button>
+        </div>
+
+        <!-- Assigned Exercises -->
+        <div class="flex flex-col gap-2.5" id="trainer-exercises">
+          <div class="rounded-md bg-light-surface-container-low px-3.5 py-3 flex items-center justify-between gap-2">
+            <div>
+              <span data-design-text-token="title-md" class="block text-title-md text-light-on-surface">Press de banca plano</span>
+              <span data-design-text-token="mono-sm" class="block font-mono text-mono-sm text-light-outline tabular-nums">4 series × 10 reps</span>
+            </div>
+            <span class="material-symbols-outlined text-light-outline" aria-hidden="true">edit</span>
+          </div>
+          <div class="rounded-md bg-light-surface-container-low px-3.5 py-3 flex items-center justify-between gap-2">
+            <div>
+              <span data-design-text-token="title-md" class="block text-title-md text-light-on-surface">Sentadilla con barra</span>
+              <span data-design-text-token="mono-sm" class="block font-mono text-mono-sm text-light-outline tabular-nums">4 series × 8 reps</span>
+            </div>
+            <span class="material-symbols-outlined text-light-outline" aria-hidden="true">edit</span>
+          </div>
+        </div>
+
+        <button type="button" onclick="addTrainerExercise()" class="w-full rounded-full bg-light-surface-container-low border border-light-surface-container-highest text-light-on-surface py-2.5 text-label-lg inline-flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">Agregar ejercicio al día</span>
+        </button>
+
+        <footer class="pt-1">
+          <button id="save-routine-btn" type="button" onclick="saveRoutine()" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full rounded-full bg-light-primary text-light-on-primary py-3.5 px-6 shadow-sm transition-transform duration-state-change active:scale-95">
+            <span data-design-text-token="label-lg" class="text-label-lg">Guardar y asignar al alumno</span>
+          </button>
+        </footer>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    let days = 4;
+    function changeDays(delta) {
+      days = Math.min(7, Math.max(1, days + delta));
+      document.getElementById('days-count').textContent = days;
+    }
+
+    function selectStudent(name, pct) {
+      document.getElementById('selected-student-name').textContent = name;
+      document.getElementById('selected-student-pct').textContent = pct + ' avance';
+    }
+
+    function addTrainerExercise() {
+      const list = document.getElementById('trainer-exercises');
+      const item = document.createElement('div');
+      item.className = 'rounded-md bg-light-surface-container-low px-3.5 py-3 flex items-center justify-between gap-2';
+      item.innerHTML = `
+        <div>
+          <span data-design-text-token="title-md" class="block text-title-md text-light-on-surface">Remo con barra</span>
+          <span data-design-text-token="mono-sm" class="block font-mono text-mono-sm text-light-outline tabular-nums">3 series × 12 reps</span>
+        </div>
+        <span class="material-symbols-outlined text-light-outline" aria-hidden="true">edit</span>
+      `;
+      list.appendChild(item);
+    }
+
+    function saveRoutine() {
+      const btn = document.getElementById('save-routine-btn');
+      const label = btn.querySelector('span');
+      label.textContent = '¡Rutina asignada!';
+      setTimeout(() => { label.textContent = 'Guardar y asignar al alumno'; }, 1800);
+    }
+  </script>
+
+
+</body></html>

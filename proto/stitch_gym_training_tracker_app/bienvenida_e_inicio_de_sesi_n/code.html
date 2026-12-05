@@ -1,0 +1,245 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bienvenida — PulseFit</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-orange': '#EA580C',
+        'brand-teal': '#0D9488',
+        'primary-tint': '#FFEDE7',
+        'success': '#059669',
+        'on-success': '#1C1C1C',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#A33900',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CC4900',
+        'light-on-primary-container': '#FFFBFF',
+        'light-secondary': '#006A61',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#86F2E4',
+        'light-on-secondary-container': '#004D46',
+        'light-tertiary': '#005DA8',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9F9',
+        'light-on-background': '#1A1C1C',
+        'light-surface': '#F9F9F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F3',
+        'light-surface-container': '#EEEEEE',
+        'light-surface-container-high': '#E8E8E8',
+        'light-surface-container-highest': '#E2E2E2',
+        'light-on-surface': '#1A1C1C',
+        'light-surface-variant': '#FFDBCE',
+        'light-on-surface-variant': '#5A4138',
+        'light-outline': '#73584E',
+        'light-outline-variant': '#E2BFB2',
+        'dark-primary': '#FFB599',
+        'dark-on-primary': '#5A1C00',
+        'dark-primary-container': '#F66018',
+        'dark-on-primary-container': '#401100',
+        'dark-secondary': '#6BD8CB',
+        'dark-on-secondary': '#003732',
+        'dark-secondary-container': '#29A195',
+        'dark-on-secondary-container': '#001D1A',
+        'dark-tertiary': '#A4C9FF',
+        'dark-on-tertiary': '#00315D',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121414',
+        'dark-on-background': '#E2E2E2',
+        'dark-surface': '#121414',
+        'dark-surface-container-lowest': '#0C0F0F',
+        'dark-surface-container-low': '#1A1C1C',
+        'dark-surface-container': '#1E2020',
+        'dark-surface-container-high': '#282A2B',
+        'dark-surface-container-highest': '#333535',
+        'dark-on-surface': '#E2E2E2',
+        'dark-surface-variant': '#5A4138',
+        'dark-on-surface-variant': '#E2BFB2',
+        'dark-outline': '#A98A7E',
+        'dark-outline-variant': '#5A4138',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '16px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"Lexend"', 'sans-serif'],
+        'body': ['"Lexend"', 'sans-serif'],
+        'label': ['"Lexend"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Lexend:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface px-gutter-md py-10 flex flex-col justify-between gap-8" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Brand Hero -->
+    <header class="flex flex-col items-center text-center gap-4 pt-4">
+      <div class="w-16 h-16 rounded-full bg-light-primary flex items-center justify-center text-light-on-primary shadow-sm" aria-label="Logo PulseFit">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 13H8L10.5 6L14 18L16.5 11H20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </div>
+      <div class="flex flex-col gap-1">
+        <h1 data-design-text-token="display-lg-mobile" class="font-headline text-display-lg-mobile text-light-on-surface">PulseFit</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">Tu rutina, tus avances y tu profesor en un solo lugar.</p>
+      </div>
+    </header>
+
+    <!-- Auth Card -->
+    <main class="rounded-lg bg-light-surface-container-lowest p-6 border border-light-surface-container shadow-sm flex flex-col gap-5">
+      <!-- Role Toggle -->
+      <div role="tablist" aria-label="Tipo de acceso" class="grid grid-cols-2 gap-1 rounded-full bg-light-surface-container p-1">
+        <button type="button" id="role-alumno" onclick="setRole(&#39;alumno&#39;)" aria-selected="true" class="rounded-full bg-light-surface-container-lowest text-light-primary py-2 px-3 shadow-sm transition-colors duration-state-change">
+          <span data-design-text-token="label-lg" class="text-label-lg">Soy Alumno</span>
+        </button>
+        <button type="button" id="role-profesor" onclick="setRole(&#39;profesor&#39;)" aria-selected="false" class="rounded-full text-light-on-surface-variant py-2 px-3 transition-colors duration-state-change">
+          <span data-design-text-token="label-lg" class="text-label-lg">Soy Profesor</span>
+        </button>
+      </div>
+
+      <form class="flex flex-col gap-4" onsubmit="handleLogin(event)">
+        <div class="flex flex-col gap-1.5">
+          <label for="email" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant">Correo electrónico</label>
+          <input id="email" type="email" value="carlos.mendoza@correo.com" required class="w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-4 py-3 text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="password" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant">Contraseña</label>
+          <div class="relative">
+            <input id="password" type="password" value="••••••••••" required class="w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-4 py-3 pr-11 text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+            <button type="button" onclick="togglePass()" aria-label="Mostrar contraseña" class="absolute right-3 top-1/2 -translate-y-1/2 text-light-outline">
+              <span id="pass-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end">
+          <a href="#" data-design-text-token="label-sm" class="text-label-sm text-light-primary">¿Olvidaste tu contraseña?</a>
+        </div>
+
+        <button type="submit" id="login-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full rounded-full bg-light-primary text-light-on-primary py-3.5 px-6 shadow-sm transition-transform duration-state-change active:scale-95">
+          <span data-design-text-token="label-lg" class="text-label-lg">Entrar como Alumno</span>
+        </button>
+      </form>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center pb-2">
+      <p data-design-text-token="body-sm" class="text-body-sm text-light-outline">Gimnasio Central · Acceso con membresía activa</p>
+    </footer>
+
+  </div>
+
+  <script>
+    let currentRole = 'alumno';
+    function setRole(role) {
+      currentRole = role;
+      const btnA = document.getElementById('role-alumno');
+      const btnP = document.getElementById('role-profesor');
+      const loginLabel = document.getElementById('login-btn').querySelector('span');
+      const emailInput = document.getElementById('email');
+
+      if (role === 'alumno') {
+        btnA.className = 'rounded-full bg-light-surface-container-lowest text-light-primary py-2 px-3 shadow-sm transition-colors duration-state-change';
+        btnP.className = 'rounded-full text-light-on-surface-variant py-2 px-3 transition-colors duration-state-change';
+        loginLabel.textContent = 'Entrar como Alumno';
+        emailInput.value = 'carlos.mendoza@correo.com';
+      } else {
+        btnP.className = 'rounded-full bg-light-surface-container-lowest text-light-primary py-2 px-3 shadow-sm transition-colors duration-state-change';
+        btnA.className = 'rounded-full text-light-on-surface-variant py-2 px-3 transition-colors duration-state-change';
+        loginLabel.textContent = 'Entrar como Profesor';
+        emailInput.value = 'diego.salazar@pulsefit.com';
+      }
+    }
+
+    function togglePass() {
+      const inp = document.getElementById('password');
+      const icon = document.getElementById('pass-icon');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        inp.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      window.location.href = currentRole === 'alumno'
+        ? '../inicio-dashboard/InicioDashboard.html'
+        : '../profesor-panel/ProfesorPanel.html';
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avance y Fotos — PulseFit</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-orange': '#EA580C',
+        'brand-teal': '#0D9488',
+        'primary-tint': '#FFEDE7',
+        'success': '#059669',
+        'on-success': '#1C1C1C',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#A33900',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CC4900',
+        'light-on-primary-container': '#FFFBFF',
+        'light-secondary': '#006A61',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#86F2E4',
+        'light-on-secondary-container': '#004D46',
+        'light-tertiary': '#005DA8',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9F9',
+        'light-on-background': '#1A1C1C',
+        'light-surface': '#F9F9F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F3',
+        'light-surface-container': '#EEEEEE',
+        'light-surface-container-high': '#E8E8E8',
+        'light-surface-container-highest': '#E2E2E2',
+        'light-on-surface': '#1A1C1C',
+        'light-surface-variant': '#FFDBCE',
+        'light-on-surface-variant': '#5A4138',
+        'light-outline': '#73584E',
+        'light-outline-variant': '#E2BFB2',
+        'dark-primary': '#FFB599',
+        'dark-on-primary': '#5A1C00',
+        'dark-primary-container': '#F66018',
+        'dark-on-primary-container': '#401100',
+        'dark-secondary': '#6BD8CB',
+        'dark-on-secondary': '#003732',
+        'dark-secondary-container': '#29A195',
+        'dark-on-secondary-container': '#001D1A',
+        'dark-tertiary': '#A4C9FF',
+        'dark-on-tertiary': '#00315D',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121414',
+        'dark-on-background': '#E2E2E2',
+        'dark-surface': '#121414',
+        'dark-surface-container-lowest': '#0C0F0F',
+        'dark-surface-container-low': '#1A1C1C',
+        'dark-surface-container': '#1E2020',
+        'dark-surface-container-high': '#282A2B',
+        'dark-surface-container-highest': '#333535',
+        'dark-on-surface': '#E2E2E2',
+        'dark-surface-variant': '#5A4138',
+        'dark-on-surface-variant': '#E2BFB2',
+        'dark-outline': '#A98A7E',
+        'dark-outline-variant': '#5A4138',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '16px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"Lexend"', 'sans-serif'],
+        'body': ['"Lexend"', 'sans-serif'],
+        'label': ['"Lexend"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Lexend:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface pb-24 flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Header (Shell Parity) -->
+    <header class="sticky top-0 z-20 bg-light-surface px-gutter-md pt-4 pb-3 flex items-center justify-between gap-3 border-b border-light-surface-container">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-full bg-light-primary flex items-center justify-center text-light-on-primary shadow-sm" aria-label="Logo PulseFit">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 13H8L10.5 6L14 18L16.5 11H20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+        <div>
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tracking-tight block leading-none">PulseFit</span>
+          <span data-design-text-token="label-sm" class="font-body text-label-sm text-light-outline block">Gimnasio Central</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="../profesor-panel/ProfesorPanel.html" class="inline-flex items-center gap-1 rounded-full bg-light-surface-container-low border border-light-surface-container-highest px-3 py-1.5 text-light-on-surface-variant transition-transform duration-state-change active:scale-95">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">swap_horiz</span>
+          <span data-design-text-token="label-sm" class="text-label-sm">Profesor</span>
+        </a>
+        <a href="../perfil-suscripcion/PerfilSuscripcion.html" aria-label="Ir a mi perfil">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBO8dfqxrGEJnC5e2zx3Cc7Hsyx8g_OQB-PGqtWcroYWjnPH06hl-DjeRkS448V_qGQFOUgpb9kn7TjhOL4KmDDggK5MEsPpHseB1UiuCXssynHy2dCLsNX1ZmG_Bb7N12SnmDYTtFy0IhINGwAu_ufx6WNAWsGFI_u6n-jkBhsxZgaGl_MW5f3GPY0dqqGQ9H7L-ijiB_s27mM3pNlABQHDjlhOfJSCIE238c4N0WxgZID5-noUBnk" alt="Carlos Mendoza" class="w-9 h-9 rounded-full object-cover border-2 border-light-primary">
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-gutter-md pt-4 flex flex-col gap-5">
+
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Tu Avance Físico</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-outline">Seguimiento de peso y registro fotográfico</p>
+        </div>
+      </div>
+
+      <!-- Weight & Height Card -->
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-container-lowest p-5 shadow-sm border border-light-surface-container flex flex-col gap-4">
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-md bg-light-surface-container-low p-3">
+            <span data-design-text-token="label-sm" class="block text-label-sm text-light-outline">Peso actual</span>
+            <span data-design-text-token="mono-lg" class="block font-mono text-mono-lg text-light-primary tabular-nums">74.5 kg</span>
+          </div>
+          <div class="rounded-md bg-light-surface-container-low p-3">
+            <span data-design-text-token="label-sm" class="block text-label-sm text-light-outline">Peso meta</span>
+            <span data-design-text-token="mono-lg" class="block font-mono text-mono-lg text-light-secondary tabular-nums">71.0 kg</span>
+          </div>
+          <div class="rounded-md bg-light-surface-container-low p-3">
+            <span data-design-text-token="label-sm" class="block text-label-sm text-light-outline">Talla</span>
+            <span data-design-text-token="mono-lg" class="block font-mono text-mono-lg text-light-on-surface tabular-nums">176 cm</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant">Inicio: 78.0 kg → Meta: 71.0 kg</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-secondary tabular-nums">-3.5 kg logrados</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+            <div class="h-full rounded-full bg-light-secondary w-1/2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Upload Photo CTA -->
+      <button type="button" onclick="addProgressPhoto()" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="w-full inline-flex items-center justify-center gap-2 rounded-full bg-light-primary text-light-on-primary py-3.5 px-6 shadow-sm transition-transform duration-state-change active:scale-95">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_a_photo</span>
+        <span data-design-text-token="label-lg" class="text-label-lg">Subir foto de avance</span>
+      </button>
+
+      <!-- Photo Timeline -->
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Galería con fecha y hora</h2>
+          <span id="photo-count" data-design-text-token="label-sm" class="text-label-sm text-light-outline tabular-nums">2 registros</span>
+        </div>
+
+        <div id="photo-grid" class="grid grid-cols-2 gap-3">
+          <article class="rounded-lg bg-light-surface-container-lowest overflow-hidden border border-light-surface-container shadow-sm flex flex-col">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBiLPOrFC3YxfQb1tSMPPVNBERSdlR2C02kQEQqWZYva-Z82VgvZuHqj03D5sys9ElQ5iz_Gye1vIrMYBBLzcYtrjd_pQgJjUXgJystqeBbHFKBjf48a-sLplWe9fY8c4fvWG0BOblnPo62zLqDw-05pVQYvztUFDVMg7W8v-Tz2mlIRJiCXGoDktBfL3O7BcDzau6U403Kl2nwinRurBJj6MaYGLiqFGdyOZTUJm3aEitsxNbJyj-g4l_F" alt="Foto de avance del 05 Dic 2026" class="w-full h-48 object-cover">
+            <div class="p-3 flex flex-col gap-1">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">05 Dic 2026</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-outline tabular-nums">08:30 hrs · 74.5 kg</span>
+            </div>
+          </article>
+
+          <article class="rounded-lg bg-light-surface-container-lowest overflow-hidden border border-light-surface-container shadow-sm flex flex-col">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDPTlqwr4VwuVwWzupgRqyF8d5NBPDaheXt7eO0yp68B3u_E-RGTqs5hMbghXxvxNpjyc-RshFhFhuih9pFNAg6Q_NoRkwWEjC9c6mHnkUqM9GQ7yqRva580Usv_2xIYBzb22AAZJFwVlPOzEBJ2qG9FuCdTIvPM0kR391tXa9HK4OCgjqGBE62LSG5VroMKgiZYsJIzDjd1JTv54nwdtA9cRR0F3pCkhBrCvuAyHyFu9nRMDL8-gkUoSM" alt="Foto de avance del 01 Nov 2026" class="w-full h-48 object-cover">
+            <div class="p-3 flex flex-col gap-1">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">01 Nov 2026</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-outline tabular-nums">08:45 hrs · 78.0 kg</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Shell Parity) -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-light-surface-container-lowest border-t border-light-surface-container px-3 py-2 grid grid-cols-4 gap-1">
+      <a href="../inicio-dashboard/InicioDashboard.html" class="flex flex-col items-center justify-center gap-1 py-1 text-light-outline hover:text-light-on-surface">
+        <span class="px-4 py-1 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+        </span>
+        <span data-design-text-token="label-sm" class="text-label-sm">Inicio</span>
+      </a>
+      <a href="../entrenar-rutina/EntrenarRutina.html" class="flex flex-col items-center justify-center gap-1 py-1 text-light-outline hover:text-light-on-surface">
+        <span class="px-4 py-1 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">fitness_center</span>
+        </span>
+        <span data-design-text-token="label-sm" class="text-label-sm">Entrenar</span>
+      </a>
+      <a href="../avance-fotos/AvanceFotos.html" aria-current="page" class="flex flex-col items-center justify-center gap-1 py-1 text-light-primary">
+        <span class="px-4 py-1 rounded-full bg-primary-tint flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">photo_library</span>
+        </span>
+        <span data-design-text-token="label-sm" class="text-label-sm">Avance</span>
+      </a>
+      <a href="../perfil-suscripcion/PerfilSuscripcion.html" class="flex flex-col items-center justify-center gap-1 py-1 text-light-outline hover:text-light-on-surface">
+        <span class="px-4 py-1 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+        </span>
+        <span data-design-text-token="label-sm" class="text-label-sm">Perfil</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script data-stitch-original-script="e77810acc039624f===../../images/progress_photo_1.jpg">
+    function addProgressPhoto() {
+      const grid = document.getElementById('photo-grid');
+      const countEl = document.getElementById('photo-count');
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+
+      const card = document.createElement('article');
+      card.className = 'rounded-lg bg-light-surface-container-lowest overflow-hidden border border-light-primary shadow-sm flex flex-col';
+      card.innerHTML = `
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBiLPOrFC3YxfQb1tSMPPVNBERSdlR2C02kQEQqWZYva-Z82VgvZuHqj03D5sys9ElQ5iz_Gye1vIrMYBBLzcYtrjd_pQgJjUXgJystqeBbHFKBjf48a-sLplWe9fY8c4fvWG0BOblnPo62zLqDw-05pVQYvztUFDVMg7W8v-Tz2mlIRJiCXGoDktBfL3O7BcDzau6U403Kl2nwinRurBJj6MaYGLiqFGdyOZTUJm3aEitsxNbJyj-g4l_F" alt="Nueva foto de avance" class="w-full h-48 object-cover">
+        <div class="p-3 flex flex-col gap-1">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">Hoy · Nueva</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-outline tabular-nums">${hh}:${mm} hrs · 74.5 kg</span>
+        </div>
+      `;
+      grid.prepend(card);
+      countEl.textContent = grid.children.length + ' registros';
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,36 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# Local tooling caches
+.atl/.skill-registry.cache.json
+.codegraph/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+local.properties
+google-services.json
+
+# Android / Gradle
+.gradle/
+build/
+captures/
+*.apk
+*.aab
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Python
+__pycache__/
+.venv/
+*.pyc
