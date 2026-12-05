@@ -15,7 +15,15 @@ data class TenantContext(val gymId: GymId?, val userId: UserId?, val role: Role)
     }
 }
 
-/** Thread-bound holder for the current [TenantContext]; always cleared after use. */
+/**
+ * Thread-bound holder for the current [TenantContext]; always cleared after use.
+ *
+ * WARNING: this is a plain [ThreadLocal]. The value does NOT propagate to coroutines,
+ * `@Async` methods or executors, virtual threads started from the bound thread, or
+ * asynchronous event listeners. Code running there sees no context and must receive the
+ * [TenantContext] explicitly and rebind it. [with] is the only sanctioned way to set it,
+ * because it guarantees restoration in a `finally` block.
+ */
 object TenantContextHolder {
     private val current = ThreadLocal<TenantContext?>()
 
