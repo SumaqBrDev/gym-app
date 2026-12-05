@@ -53,7 +53,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 - [x] 1.1 Create `backend/build.gradle.kts`, `settings.gradle.kts` (Spring Boot 4.2, Kotlin, Modulith, Testcontainers, openapi-generator) (Boot 4.2 per Initializr, see design D17; openapi-generator wiring deferred to first generated interface)
 - [x] 1.2 Create `com.stratai.gym.saas.shared` kernel: `GymId`, `UserId`, `TenantContext`, `Clock` bean; app entrypoint
 - [x] 1.3 Create `contracts/openapi/openapi.yaml` skeleton (`/me`, problem+json schema, error codes)
-- [x] 1.4 Create `infra/docker-compose.yml` (Postgres, MinIO) and `infra/.env.example` (`.env.example` PENDING USER ACTION: blocked by permission settings; the user must create it from the compose variables)
+- [x] 1.4 Create `infra/docker-compose.yml` (Postgres) and `infra/.env.example` (S3 service deferred to PR 5: MinIO images are no longer publicly pullable, pick an S3-compatible alternative there)
 - [x] 1.5 Create `.github/workflows/{backend,contracts}.yml` (build, test, `oasdiff`)
 - [x] 1.6 Create `backend/src/test/.../architecture/` Modulith verify + ArchUnit domain-purity rules; smoke test `./gradlew test` passes
 - [x] 1.7 Update `openspec/config.yaml`: `strict_tdd: true`, runner/test/build commands
