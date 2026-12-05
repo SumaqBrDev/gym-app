@@ -7,20 +7,20 @@ context: |
   Clerk for authentication, local DB is source of truth for role and gym),
   React + Vite + Tailwind admin web (gym admin + superadmin). i18n: es / en / pt-BR.
   Existing: proto/stitch_gym_training_tracker_app/*/code.html (9 Stitch mobile prototypes, reference only).
-  Testing: none detected yet (greenfield); strict_tdd false until a stack is scaffolded.
+  Testing: JUnit 5 + Testcontainers via Gradle (backend/); strict TDD enabled from PR 2a.
   Style: artifacts in English; conventional commits; no AI attribution.
 
-strict_tdd: false
+strict_tdd: true
 
 testing:
-  runner: none
+  runner: gradle (JUnit 5)
   layers:
-    unit: false
-    integration: false
+    unit: true
+    integration: true
     e2e: false
   coverage: false
   linter: false
-  type_checker: false
+  type_checker: true
   formatter: false
 
 rules:
@@ -39,11 +39,11 @@ rules:
     - Keep tasks completable in one session
   apply:
     - Follow existing code patterns
-    tdd: false
-    test_command: ""
+    tdd: true
+    test_command: "cd backend && ./gradlew test"
   verify:
-    test_command: ""
-    build_command: ""
+    test_command: "cd backend && ./gradlew test"
+    build_command: "cd backend && ./gradlew build"
     coverage_threshold: 0
   archive:
     - Warn before merging destructive deltas
