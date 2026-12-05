@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: Gym SaaS API
+  version: 0.1.0
+  description: Single source of truth for the backend, web and Android clients.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+security:
+  - bearerAuth: []
+paths:
+  /me:
+    get:
+      operationId: getMe
+      summary: Current user, role and gym as resolved from the local database
+      tags: [identity]
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Role:
+      type: string
+      enum: [MEMBER, TRAINER, GYM_ADMIN, SUPERADMIN]
+    Me:
+      type: object
+      required: [id, role, locale]
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          $ref: "#/components/schemas/Role"
+        gymId:
+          type: [string, "null"]
+          format: uuid
+        displayName:
+          type: string
+        locale:
+          type: string
+          enum: [es, en, pt-BR]
+    ErrorCode:
+      type: string
+      description: Stable machine-readable error code; clients switch on this, never on `detail`.
+      enum:
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - NOT_FOUND
+        - VALIDATION_FAILED
+        - CONFLICT
+        - INTERNAL_ERROR
+    Problem:
+      type: object
+      description: RFC 9457 problem details with a stable `code` extension.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+  responses:
+    Problem:
+      description: Error response
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
