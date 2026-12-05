@@ -37,3 +37,6 @@ __pycache__/
 
 # Kotlin
 .kotlin/
+
+# CI scratch for oasdiff base contract
+.oasdiff/
