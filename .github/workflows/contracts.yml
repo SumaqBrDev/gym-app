@@ -1,0 +1,21 @@
+name: contracts
+
+on:
+  pull_request:
+    paths: ["contracts/**", ".github/workflows/contracts.yml"]
+
+jobs:
+  breaking-changes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch base contract
+        run: git show "origin/${{ github.base_ref }}:contracts/openapi/openapi.yaml" > "$RUNNER_TEMP/base.yaml" || cp contracts/openapi/openapi.yaml "$RUNNER_TEMP/base.yaml"
+      - name: Fail on breaking changes (oasdiff)
+        uses: oasdiff/oasdiff-action/breaking@v0.0.21
+        with:
+          base: ${{ runner.temp }}/base.yaml
+          revision: contracts/openapi/openapi.yaml
+          fail-on: ERR
