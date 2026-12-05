@@ -15,16 +15,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The oasdiff action runs in a Docker container that only mounts the
+      # workspace, so the base spec must live inside it (not in RUNNER_TEMP).
       - name: Fetch base contract
         run: |
-          if git cat-file -e "origin/${{ github.base_ref }}:contracts/openapi/openapi.yaml"; then
-            git show "origin/${{ github.base_ref }}:contracts/openapi/openapi.yaml" > "$RUNNER_TEMP/base.yaml"
+          mkdir -p .oasdiff
+          if git cat-file -e "origin/${{ github.base_ref }}:contracts/openapi/openapi.yaml" 2>/dev/null; then
+            git show "origin/${{ github.base_ref }}:contracts/openapi/openapi.yaml" > .oasdiff/base.yaml
           else
-            cp contracts/openapi/openapi.yaml "$RUNNER_TEMP/base.yaml"
+            cp contracts/openapi/openapi.yaml .oasdiff/base.yaml
           fi
       - name: Fail on breaking changes (oasdiff)
         uses: oasdiff/oasdiff-action/breaking@v0.0.21
         with:
-          base: ${{ runner.temp }}/base.yaml
+          base: .oasdiff/base.yaml
           revision: contracts/openapi/openapi.yaml
           fail-on: ERR
