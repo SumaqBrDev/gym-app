@@ -219,9 +219,9 @@ Android image caching must key on `mediaId`, not the signed URL (URLs change eve
 |------|--------|-------------|
 | `contracts/openapi/openapi.yaml` (+ `paths/`, `schemas/`) | Create | Single source of the API |
 | `backend/build.gradle.kts`, `settings.gradle.kts` | Create | Spring Boot 3, Kotlin, Modulith, openapi-generator, Testcontainers |
-| `backend/src/main/kotlin/com/gymsaas/{shared,tenancy,identity,media,catalog,programs,training,body}/` | Create | Modules per map above |
+| `backend/src/main/kotlin/com/stratai/gym/saas/{shared,tenancy,identity,media,catalog,programs,training,body}/` | Create | Modules per map above |
 | `backend/src/main/resources/db/migration/V*__*.sql` | Create | Flyway: roles, tables, RLS policies, seed global catalog |
-| `backend/src/test/kotlin/com/gymsaas/architecture/` | Create | Modulith verify + ArchUnit rules |
+| `backend/src/test/kotlin/com/stratai/gym/saas/architecture/` | Create | Modulith verify + ArchUnit rules |
 | `web/` | Create | Vite app, `orval.config.ts`, `src/i18n/{es,en,pt-BR}.json` |
 | `android/` | Create | Gradle multi-module app, generated client module |
 | `infra/docker-compose.yml`, `infra/compose.prod.yml`, `infra/Caddyfile`, `infra/.env.example` | Create | Postgres, MinIO, backend, Caddy (TLS + web static); secrets via env only |
