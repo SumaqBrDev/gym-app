@@ -1,0 +1,182 @@
+# Tasks: Gym SaaS MVP
+
+## Review Workload Forecast
+
+| Field | Value |
+|-------|-------|
+| Estimated changed lines | ~16,000-20,000 total; each PR targeted at <=400 authored lines (generated clients/goldens excluded) |
+| 400-line budget risk | High (whole change); Medium per slice after splitting |
+| Chained PRs recommended | Yes |
+| Suggested split | 23 PRs: 1, 2a, 2b, 3a, 3b, 4, 5, 6, 7, 8, 9, 10, 11a, 11b, 12, 13a, 13b, 14, 15, 16, 17, 18, 19 |
+| Delivery strategy | auto-chain |
+| Chain strategy | feature-branch-chain |
+
+Decision needed before apply: No
+Chained PRs recommended: Yes
+Chain strategy: feature-branch-chain
+400-line budget risk: High
+
+
+### Suggested Work Units
+
+Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracker; every later PR base = previous PR branch. Each PR is independently verifiable and rollback = revert that PR. Commits are work units (tests stay with behavior). Strict TDD enabled from PR 2a onward (task 1.7).
+
+| Unit | Goal | PR | Est. lines | Base |
+|------|------|----|-----------|------|
+| 1 | Backend scaffold, Compose, CI, test tooling | PR 1 | 350 | tracker |
+| 2a | Flyway roles + gym table, tenant kernel, RLS | PR 2a | 380 | PR 1 |
+| 2b | `@TenantId`, TenantJpaTransactionManager, isolation suite | PR 2b | 400 | PR 2a |
+| 3a | JWT/JWKS validation, `app_user` mapping | PR 3a | 380 | PR 2b |
+| 3b | PrincipalResolutionFilter, gym/user/membership enforcement | PR 3b | 400 | PR 3a |
+| 4 | Account provisioning via Clerk Backend API | PR 4 | 400 | PR 3b |
+| 5 | Superadmin API + dashboard | PR 5 | 350 | PR 4 |
+| 6 | Web foundation | PR 6 | 400 | PR 5 |
+| 7 | Superadmin web panel | PR 7 | 400 | PR 6 |
+| 8 | Gym admin API | PR 8 | 400 | PR 7 |
+| 9 | Gym admin web panel | PR 9 | 400 | PR 8 |
+| 10 | Catalog + media API | PR 10 | 400 | PR 9 |
+| 11a | Programs domain + CRUD | PR 11a | 380 | PR 10 |
+| 11b | Assign, self-created, active program | PR 11b | 300 | PR 11a |
+| 12 | Web catalog + programs | PR 12 | 400 | PR 11b |
+| 13a | Workout logging API | PR 13a | 400 | PR 12 |
+| 13b | Progress calculator + API | PR 13b | 400 | PR 13a |
+| 14 | Body data + photos API | PR 14 | 350 | PR 13b |
+| 15 | Android foundation | PR 15 | 400 | PR 14 |
+| 16 | Android member core | PR 16 | 400 | PR 15 |
+| 17 | Android member body/photos/programs | PR 17 | 400 | PR 16 |
+| 18 | Android trainer | PR 18 | 400 | PR 17 |
+| 19 | Hardening, deploy, smoke tests | PR 19 | 400 | PR 18 |
+
+## Phase 1: Scaffold (PR 1)
+
+- [x] 1.0 Root package / Android applicationId resolved: `com.stratai.gym.saas` (placeholder replaced everywhere).
+- [ ] 1.1 Create `backend/build.gradle.kts`, `settings.gradle.kts` (Spring Boot 3, Kotlin, Modulith, Testcontainers, openapi-generator)
+- [ ] 1.2 Create `com.stratai.gym.saas.shared` kernel: `GymId`, `UserId`, `TenantContext`, `Clock` bean; app entrypoint
+- [ ] 1.3 Create `contracts/openapi/openapi.yaml` skeleton (`/me`, problem+json schema, error codes)
+- [ ] 1.4 Create `infra/docker-compose.yml` (Postgres, MinIO) and `infra/.env.example`
+- [ ] 1.5 Create `.github/workflows/{backend,contracts}.yml` (build, test, `oasdiff`)
+- [ ] 1.6 Create `backend/src/test/.../architecture/` Modulith verify + ArchUnit domain-purity rules; smoke test `./gradlew test` passes
+- [ ] 1.7 Update `openspec/config.yaml`: `strict_tdd: true`, runner/test/build commands
+
+## Phase 2: Tenancy core (PR 2a, PR 2b)
+
+- [ ] 2.1 RED: Testcontainers test, migrations apply as `gym_owner`, app runs as `gym_app` (no BYPASSRLS)
+- [ ] 2.2 GREEN: `db/migration/V1__roles_gym.sql` (roles, `gym` table, code regex, reserved `platform`, `(status, valid_until)` index) (tenant-management: Gym creation)
+- [ ] 2.3 RED/GREEN: gym code/username value-object rules (D11) in `tenancy.domain`
+- [ ] 2.4 RED/GREEN: RLS policy pattern + raw SQL as `gym_app` without `app.gym_id` returns 0 rows (identity-access: Tenant isolation) [PR 2a ends]
+- [ ] 2.5 RED/GREEN: `@TenantId` discriminator + `TenantJpaTransactionManager.doBegin()` `set_config` (D2, D3); `open-in-view=false`
+- [ ] 2.6 RED/GREEN: parameterized isolation suite harness (two seeded gyms; cross-tenant id -> 404 `NOT_FOUND`); fails when an operation lacks a case
+- [ ] 2.7 ArchUnit: web adapters call only `@Transactional` use cases
+
+## Phase 3: Identity and enforcement (PR 3a, PR 3b)
+
+- [ ] 3.1 RED/GREEN: `V2__app_user_member_profile.sql` + role/gym null check; `identity` module persistence adapter
+- [ ] 3.2 RED/GREEN: JWT validation (JWKS via WireMock, `iss`, `exp`, `azp`) with locally signed RSA tokens (identity-access: Token verification)
+- [ ] 3.3 RED/GREEN: `GET /me` returning user, role, gym branding, language, flags (Local user mapping) [PR 3a ends]
+- [ ] 3.4 RED/GREEN: `PrincipalResolutionFilter` + Caffeine cache (TTL 60 s) with eviction on `GymStatusChanged`/`UserChanged` events
+- [ ] 3.5 RED/GREEN: `403 GYM_INACTIVE|GYM_EXPIRED|USER_DISABLED` using gym timezone (Gym status and expiry enforcement, Deactivated users)
+- [ ] 3.6 RED/GREEN: `PASSWORD_CHANGE_REQUIRED` allowlist and member read-only `MEMBERSHIP_EXPIRED` for non-GET (Member membership expiry)
+- [ ] 3.7 RED/GREEN: `identity.api.AccessPolicy.canReadMember` unit tests (Roles)
+
+## Phase 4: Account provisioning (PR 4)
+
+- [ ] 4.1 RED/GREEN: CSPRNG 16-char password generator (account-provisioning: Generated password)
+- [ ] 4.2 RED/GREEN: `adapter/out/clerk` Clerk Backend API client behind `identity` port, WireMock tests (422 breached, 422 exists, 5xx)
+- [ ] 4.3 RED/GREEN: local-first provisioning use case, `Idempotency-Key`, compensation (Atomic provisioning, Username uniqueness)
+- [ ] 4.4 RED/GREEN: `POST /users`, `POST /users/{id}/password-reset`, `POST /me/password` + `must_change_password` flow (Password regeneration, Forced password change)
+- [ ] 4.5 RED/GREEN: PENDING/FAILED reconciler job as `SYSTEM` role; superadmin bootstrap CLI from `SUPERADMIN_BOOTSTRAP_*` env
+
+## Phase 5: Superadmin API (PR 5)
+
+- [ ] 5.1 RED/GREEN: `/platform/gyms` CRUD, `:activate|:deactivate`, validity (Gym creation, Gym update, activation and validity)
+- [ ] 5.2 RED/GREEN: `POST /platform/gyms/{id}/admins` and `/platform/users/{id}/password-reset`
+- [ ] 5.3 RED/GREEN: `GET /platform/dashboard` metrics + 15-day expiring-soon list, no member PII (superadmin-dashboard)
+- [ ] 5.4 Add isolation-suite cases and OpenAPI paths for all new operations
+
+## Phase 6: Web foundation (PR 6)
+
+- [ ] 6.1 Create `web/` Vite + React + TS + Tailwind (prototype tokens), Vitest, MSW; `.github/workflows/web.yml`
+- [ ] 6.2 Add `orval.config.ts` generating TanStack Query client from `contracts/`
+- [ ] 6.3 Create `src/features/auth` two-field login composing `{gymCode}_{username}` with Clerk React (Login with gym code and username)
+- [ ] 6.4 Create react-i18next `src/i18n/{es,en,pt-BR}.json` + missing-key test (localization: Translation completeness)
+- [ ] 6.5 Role-based lazy routes `/platform/*`, `/admin/*`; blocked-gym and forced-password-change screens
+
+## Phase 7: Superadmin web (PR 7)
+
+- [ ] 7.1 Gym list/create/edit/activate forms in `src/features/platform` with tests
+- [ ] 7.2 Dashboard page with expiring-soon list; gym admin creation and password reset dialog (shows password once)
+
+## Phase 8: Gym admin API (PR 8)
+
+- [ ] 8.1 RED/GREEN: `PATCH /gym` branding, language, timezone; logo via media port stub (Branding and language)
+- [ ] 8.2 RED/GREEN: `/users` trainer/member list, update, deactivate, delete (Deactivate and delete users)
+- [ ] 8.3 RED/GREEN: `PUT /members/{id}/trainer` and `/membership` (Member assignment and validity)
+- [ ] 8.4 Add isolation cases; branding delivery in `/me` (Branding delivery to clients)
+
+## Phase 9: Gym admin web (PR 9)
+
+- [ ] 9.1 Branding settings page (logo upload, language, timezone) with tests
+- [ ] 9.2 Trainers/members management pages: create, regenerate password, assign trainer, membership validity
+
+## Phase 10: Catalog and media API (PR 10)
+
+- [ ] 10.1 RED/GREEN: `V3__media_catalog.sql`, `media` presign/complete/HEAD with MinIO Testcontainers (exercise-catalog: Media upload and access)
+- [ ] 10.2 RED/GREEN: `GET /exercises?muscleGroup&q` with locale translation fallback (Search and filter, localization: Translated server content)
+- [ ] 10.3 RED/GREEN: custom exercise CRUD per gym; `/platform/exercises` global; seed global catalog migration (Global catalog, Custom exercises per gym)
+- [ ] 10.4 RED/GREEN: exercise deletion vs usage -> archive (Deletion and usage); PENDING media cleanup job
+
+## Phase 11: Programs API (PR 11a, PR 11b)
+
+- [ ] 11.1 RED/GREEN: `V4__programs.sql` + domain: distinct weekdays 1..7, soft-removed exercises (training-programs: Program structure, Weekly schedule mapping)
+- [ ] 11.2 RED/GREEN: `/members/{id}/programs` CRUD with edit/delete semantics (Editing and deleting programs) [PR 11a ends]
+- [ ] 11.3 RED/GREEN: trainer assignment, member self-created (`source=SELF`) with AccessPolicy (Assigning programs, Self-created programs, Visibility)
+- [ ] 11.4 RED/GREEN: `PUT /members/{id}/active-program` setting `active_program_since` (Active program)
+
+## Phase 12: Web catalog and programs (PR 12)
+
+- [ ] 12.1 Catalog browse/create pages with media upload for admin and superadmin
+- [ ] 12.2 Program builder (days by weekday, exercises, sets/reps) and assignment to members
+
+## Phase 13: Workout and progress (PR 13a, PR 13b)
+
+- [ ] 13.1 RED/GREEN: `V5__training.sql`; log/unlog exercise with `scheduled_date` today or yesterday else 422 `LOG_DATE_NOT_ALLOWED` (workout-tracking: Log completed exercise, Log date rules)
+- [ ] 13.2 RED/GREEN: attendance endpoint, `GET /members/{id}/today` with make-up, read-only enforcement (Attendance, Today's workout view, Read-only and tenancy) [PR 13a ends]
+- [ ] 13.3 RED/GREEN: `PeriodResolver` week Mon-Sun / calendar month in gym tz, DST/UTC edge tests (progress-metrics: Periods)
+- [ ] 13.4 RED/GREEN: `ProgressCalculator` planned/executed/percent cap, `NO_ACTIVE_PROGRAM`, `NOTHING_PLANNED`, mid-period switch (Planned count, Executed count, Percentage and cap, No-program and zero-plan states, Switching the active program mid-period)
+- [ ] 13.5 RED/GREEN: SQL `ProgressReadModel`, `GET /members/{id}/progress`, attendance metric, `GET /trainer/members?include=monthlyProgress` (Attendance metric, Access and tenancy, Trainer overview)
+
+## Phase 14: Body data and photos API (PR 14)
+
+- [ ] 14.1 RED/GREEN: `V6__body.sql`; `GET/PATCH /members/{id}/body` (body-tracking: Body data)
+- [ ] 14.2 RED/GREEN: photos list/create/delete with presigned GET (Progress photos, Profile photo)
+- [ ] 14.3 RED/GREEN: access matrix (member, trainer, admin) and `MemberDeleted` cascade (Privacy and access, Deletion with member)
+
+## Phase 15: Android foundation (PR 15)
+
+- [ ] 15.1 Create `android/` multi-module (`:app`, `:core:{network,auth,designsystem,i18n,analytics}`) using confirmed applicationId; `.github/workflows/android.yml`
+- [ ] 15.2 Generated Retrofit client module from `contracts/`; OkHttp token interceptor with 403 code routing
+- [ ] 15.3 Clerk Android sign-in screen (gym code + username), blocked and change-password screens
+- [ ] 15.4 PostHog `identify(localUserId)` + `group("gym", gymId)`, no PII; `values-{es,en,pt-rBR}`; branding from `/me`
+
+## Phase 16: Android member core (PR 16)
+
+- [ ] 16.1 `:feature:home` today's workout and make-up banner (ViewModel tests with Turbine)
+- [ ] 16.2 `:feature:training` active program view and exercise logging
+- [ ] 16.3 `:feature:progress` week/month percentage; expired-membership read-only banner
+
+## Phase 17: Android member extras (PR 17)
+
+- [ ] 17.1 `:feature:body` body data entry and photo upload/list/delete (cache keyed on `mediaId`)
+- [ ] 17.2 Own programs: create self program and set active
+
+## Phase 18: Android trainer (PR 18)
+
+- [ ] 18.1 `:feature:trainer` member list with monthly progress
+- [ ] 18.2 Assign program to member; member progress detail view
+
+## Phase 19: Hardening (PR 19)
+
+- [ ] 19.1 Create `infra/compose.prod.yml`, `infra/Caddyfile`; document Ubuntu VM deploy and Clerk username rules (up to 47 chars)
+- [ ] 19.2 Verify full isolation suite covers every OpenAPI operation; expiry UX pass on web and Android
+- [ ] 19.3 Playwright E2E smoke: onboard gym -> admin login -> create member -> member logs -> progress (Clerk dev testing tokens)
+- [ ] 19.4 Create `.env.example` completeness check; switch Clerk prod instance and R2 bucket config notes
