@@ -185,6 +185,12 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
     override fun unassignMembers(trainerId: UserId, gymId: GymId): Int =
         jdbc.update("update member_profile set trainer_id = null where trainer_id = ? and gym_id = ?", trainerId.value, gymId.value)
 
+    override fun assignTrainer(memberId: UserId, gymId: GymId, trainerId: UserId?): Boolean =
+        jdbc.update("update member_profile set trainer_id = ? where user_id = ? and gym_id = ?", trainerId?.value, memberId.value, gymId.value) == 1
+
+    override fun setMembershipValidUntil(memberId: UserId, gymId: GymId, validUntil: LocalDate): Boolean =
+        jdbc.update("update member_profile set membership_valid_until = ? where user_id = ? and gym_id = ?", validUntil, memberId.value, gymId.value) == 1
+
     override fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean =
         jdbc.update(
             "update app_user set status = ?, updated_at = now(), version = version + 1 where id = ? and version = ?",

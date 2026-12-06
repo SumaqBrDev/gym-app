@@ -138,7 +138,7 @@ class FakeIdentityProvider : IdentityProvider {
     fun reset() {
         created.clear(); deleted.clear(); script.clear(); existing.clear(); down = false; onCreate = null
         lookups.clear(); lookupDown = false; onFind = null
-        held.clear(); usernameLookups.clear(); deleteDown = false
+        held.clear(); usernameLookups.clear(); deleteDown = false; onDelete = null
         updates.clear(); updateScript.clear(); verifications.clear(); currentPassword = null; onUpdate = null
         banned.clear(); banResult = BanResult.Banned; banDown = false
     }

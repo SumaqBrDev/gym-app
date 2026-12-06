@@ -57,6 +57,17 @@ object IsolationRegistry {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.lifecycle.delete(gyms.userB) }
             }
         },
+        // Gym A's admin aims the assignment and the membership date at gym B's member: 404, as if the id did not exist.
+        "assignMemberTrainer" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ManageUserException.NotFound::class.java, leak = "assigned a trainer to gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.members.assignTrainer(gyms.userB, null) }
+            }
+        },
+        "setMemberMembership" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ManageUserException.NotFound::class.java, leak = "set the membership of gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.members.setMembership(gyms.userB, LocalDate.now().plusYears(1)) }
+            }
+        },
         // A list has no id to aim at: gym A's admin must see exactly gym A's users, and gym B's member must not be among them.
         "listUsers" to IsolationCase.Covered { gyms ->
             val page = TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.manageUsers.list(null, null, null, 100, 0) }

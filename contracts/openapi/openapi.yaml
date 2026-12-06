@@ -353,6 +353,77 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/trainer:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    put:
+      operationId: assignMemberTrainer
+      summary: Assign a member of the caller's gym to a trainer of the same gym, or clear the assignment
+      description: >-
+        Only a GYM_ADMIN may call it. The path id must be a MEMBER of the caller's gym; a trainer, an admin, a user of
+        another gym and an unknown id are all `NOT_FOUND`. `trainerId` must be an ACTIVE TRAINER of the same gym,
+        otherwise `400` `VALIDATION_FAILED` (another gym's trainer cannot be told apart from an unknown id); `null`
+        clears the assignment. The member then has at most that one trainer, so a reassignment takes access away from
+        the previous one. The property is required and no other property is accepted.
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignTrainerRequest"
+      responses:
+        "200":
+          description: The member with their trainer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/membership:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    put:
+      operationId: setMemberMembership
+      summary: Set the last day a member of the caller's gym may write
+      description: >-
+        Only a GYM_ADMIN may call it. The path id must be a MEMBER of the caller's gym; a trainer, an admin, a user of
+        another gym and an unknown id are all `NOT_FOUND`. A past date is accepted: it expires the membership on
+        purpose (the member can still sign in and read, but writes answer `MEMBERSHIP_EXPIRED`). The date must be
+        between 2000-01-01 and 2100-12-31. The new date applies to the member's next request.
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMembershipRequest"
+      responses:
+        "200":
+          description: The member with the new membership end
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /platform/gyms:
     post:
       operationId: createGym
@@ -831,6 +902,24 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+    AssignTrainerRequest:
+      type: object
+      additionalProperties: false
+      required: [trainerId]
+      properties:
+        trainerId:
+          type: [string, "null"]
+          format: uuid
+          description: The trainer to assign, or null to clear the assignment.
+    SetMembershipRequest:
+      type: object
+      additionalProperties: false
+      required: [validUntil]
+      properties:
+        validUntil:
+          type: string
+          format: date
+          description: The last day the member may write, on the gym's calendar.
     GymAdmin:
       type: object
       description: An admin of a gym as the platform lists it. `username` is the local one, without the gym prefix.

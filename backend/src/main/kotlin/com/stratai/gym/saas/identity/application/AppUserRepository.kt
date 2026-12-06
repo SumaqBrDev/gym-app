@@ -117,6 +117,12 @@ interface AppUserRepository {
     /** Clears the assigned trainer of every member of [gymId] assigned to [trainerId]; returns how many members were unassigned. */
     fun unassignMembers(trainerId: UserId, gymId: GymId): Int
 
+    /** Sets (or, with a null [trainerId], clears) the trainer of the member [memberId] of [gymId]; false when there is no such member profile. */
+    fun assignTrainer(memberId: UserId, gymId: GymId, trainerId: UserId?): Boolean
+
+    /** Sets the last day the member [memberId] of [gymId] may write; false when there is no such member profile. The user's version does not change. */
+    fun setMembershipValidUntil(memberId: UserId, gymId: GymId, validUntil: LocalDate): Boolean
+
     /** Sets the status when the user's version is still [fence]; returns false (changing nothing) otherwise. */
     fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean
 

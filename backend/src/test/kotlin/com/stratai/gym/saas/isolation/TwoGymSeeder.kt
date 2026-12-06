@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.isolation
 
 import com.stratai.gym.saas.identity.application.ListGymAdminsUseCase
+import com.stratai.gym.saas.identity.application.ManageMembersUseCase
 import com.stratai.gym.saas.identity.application.ManageUsersUseCase
 import com.stratai.gym.saas.identity.application.UserLifecycleUseCase
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
@@ -43,6 +44,7 @@ class IdentityOperations(
     val listGymAdmins: ListGymAdminsUseCase,
     val manageUsers: ManageUsersUseCase,
     val lifecycle: UserLifecycleUseCase,
+    val members: ManageMembersUseCase,
 )
 
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */

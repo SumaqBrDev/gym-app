@@ -21,7 +21,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Details are fixed strings or messages the use cases wrote for callers: nothing of the request body (which can
  * hold a password) or of an exception is echoed back.
  */
-@RestControllerAdvice(assignableTypes = [UserController::class, MeController::class, PlatformUserController::class, UserAdminController::class])
+@RestControllerAdvice(assignableTypes = [UserController::class, MeController::class, PlatformUserController::class, UserAdminController::class, MemberAdminController::class])
 class AccountProblems {
 
     @ExceptionHandler(
