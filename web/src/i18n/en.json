@@ -337,7 +337,11 @@
       "custom": "Custom",
       "range": "Showing {{from}}-{{to}} of {{total}}",
       "previous": "Previous page",
-      "next": "Next page"
+      "next": "Next page",
+      "back": "Back to exercises",
+      "description": "Description",
+      "noDescription": "No description.",
+      "readOnly": "This exercise belongs to the shared catalog and cannot be changed."
     }
   },
   "errors": {
@@ -390,6 +394,9 @@
       "kettlebell": "Kettlebell",
       "band": "Band",
       "other": "Other"
+    },
+    "media": {
+      "none": "No media."
     }
   }
 }

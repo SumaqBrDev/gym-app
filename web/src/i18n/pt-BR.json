@@ -337,7 +337,11 @@
       "custom": "Personalizado",
       "range": "Mostrando {{from}}-{{to}} de {{total}}",
       "previous": "Página anterior",
-      "next": "Próxima página"
+      "next": "Próxima página",
+      "back": "Voltar aos exercícios",
+      "description": "Descrição",
+      "noDescription": "Sem descrição.",
+      "readOnly": "Este exercício pertence ao catálogo compartilhado e não pode ser alterado."
     }
   },
   "errors": {
@@ -390,6 +394,9 @@
       "kettlebell": "Kettlebell",
       "band": "Faixa elástica",
       "other": "Outro"
+    },
+    "media": {
+      "none": "Sem mídia."
     }
   }
 }

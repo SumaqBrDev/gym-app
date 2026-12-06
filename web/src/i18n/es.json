@@ -337,7 +337,11 @@
       "custom": "Personalizado",
       "range": "Mostrando {{from}}-{{to}} de {{total}}",
       "previous": "Página anterior",
-      "next": "Página siguiente"
+      "next": "Página siguiente",
+      "back": "Volver a ejercicios",
+      "description": "Descripción",
+      "noDescription": "Sin descripción.",
+      "readOnly": "Este ejercicio pertenece al catálogo compartido y no se puede modificar."
     }
   },
   "errors": {
@@ -390,6 +394,9 @@
       "kettlebell": "Pesa rusa",
       "band": "Banda elástica",
       "other": "Otro"
+    },
+    "media": {
+      "none": "Sin multimedia."
     }
   }
 }
