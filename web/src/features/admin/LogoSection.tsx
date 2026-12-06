@@ -12,13 +12,13 @@ export function LogoSection({ name, logoUrl }: Readonly<{ name: string; logoUrl?
   const queryClient = useQueryClient();
   const mutation = useUpdateMyGym({ mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() }) } });
   const errorCode = errorCodeOf(mutation.error);
-  const refreshLogo = useSignedUrlRefreshOnError(logoUrl, getGetMeQueryKey());
+  const logo = useSignedUrlRefreshOnError(logoUrl, getGetMeQueryKey());
 
   return (
     <section aria-labelledby="logo-heading" className="flex flex-col gap-gutter-sm">
       <h2 id="logo-heading" className="font-headline text-headline-md text-light-on-surface">{t("admin.settings.logo.title")}</h2>
       {logoUrl ? (
-        <img src={logoUrl} onError={refreshLogo} alt={t("admin.logoAlt", { name })} className="h-24 w-24 rounded-md border border-light-outline-variant object-contain" />
+        <img src={logoUrl} onError={logo.onError} onLoad={logo.onLoad} alt={t("admin.logoAlt", { name })} className="h-24 w-24 rounded-md border border-light-outline-variant object-contain" />
       ) : (
         <p className="text-body-md text-light-on-surface-variant">{t("admin.settings.logo.none")}</p>
       )}

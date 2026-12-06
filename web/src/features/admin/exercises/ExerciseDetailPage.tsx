@@ -16,7 +16,7 @@ export function ExerciseDetailPage() {
   const { id = "" } = useParams();
   const [editing, setEditing] = useState(false);
   const { data: exercise, error } = useGetExercise(id);
-  const refreshMedia = useSignedUrlRefreshOnError(exercise?.mediaUrl, getGetExerciseQueryKey(id));
+  const media = useSignedUrlRefreshOnError(exercise?.mediaUrl, getGetExerciseQueryKey(id));
   const code = errorCodeOf(error);
   const back = <Link to="/admin/exercises" className="inline-flex min-h-12 items-center text-body-md text-light-primary hover:underline">{t("admin.exercises.back")}</Link>;
 
@@ -65,7 +65,7 @@ export function ExerciseDetailPage() {
           <dd className="whitespace-pre-line text-body-md text-light-on-surface">{exercise.description || t("admin.exercises.noDescription")}</dd>
         </div>
       </dl>
-      <ExerciseMedia name={exercise.name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={refreshMedia} />
+      <ExerciseMedia name={exercise.name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={media.onError} onLoad={media.onLoad} />
     </section>
   );
 }

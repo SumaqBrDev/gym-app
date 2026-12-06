@@ -15,25 +15,36 @@ function setup(initialUrl: string | null | undefined) {
 }
 
 describe("useSignedUrlRefreshOnError", () => {
-  it("invalidates the given query once per URL, however many times the media fails", () => {
+  it("invalidates the given query once, however many times the media fails", () => {
     const { result, invalidate } = setup("https://cdn.test/a?sig=1");
-    result.current();
-    result.current();
+    result.current.onError();
+    result.current.onError();
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY });
   });
 
-  it("retries again once the URL has changed", () => {
+  it("does not retry again when the refreshed URL fails too, so missing media cannot loop", () => {
     const { result, rerender, invalidate } = setup("https://cdn.test/a?sig=1");
-    result.current();
+    result.current.onError();
     rerender({ url: "https://cdn.test/a?sig=2" });
-    result.current();
+    result.current.onError();
+    rerender({ url: "https://cdn.test/a?sig=3" });
+    result.current.onError();
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a new retry once the media has loaded", () => {
+    const { result, rerender, invalidate } = setup("https://cdn.test/a?sig=1");
+    result.current.onError();
+    rerender({ url: "https://cdn.test/a?sig=2" });
+    result.current.onLoad();
+    result.current.onError();
     expect(invalidate).toHaveBeenCalledTimes(2);
   });
 
   it("does nothing without a URL", () => {
     const { result, invalidate } = setup(null);
-    result.current();
+    result.current.onError();
     expect(invalidate).not.toHaveBeenCalled();
   });
 });

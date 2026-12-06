@@ -24,14 +24,14 @@ export default function AdminHome() {
   const { t } = useTranslation();
   const signOut = useSignOut();
   const { data: me } = useGetMe();
-  const refreshLogo = useSignedUrlRefreshOnError(me?.gym?.logoUrl, getGetMeQueryKey());
+  const logo = useSignedUrlRefreshOnError(me?.gym?.logoUrl, getGetMeQueryKey());
 
   return (
     <div className="min-h-screen bg-light-background">
       <header className="border-b border-light-outline-variant bg-light-surface-container-lowest">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-gutter-lg px-page-margin">
           <span className="flex items-center gap-gutter-sm font-headline text-headline-md text-light-primary">
-            {me?.gym?.logoUrl ? <img src={me.gym.logoUrl} onError={refreshLogo} alt={t("admin.logoAlt", { name: me.gym.name })} className="h-10 w-10 rounded-md object-contain" /> : null}
+            {me?.gym?.logoUrl ? <img src={me.gym.logoUrl} onError={logo.onError} onLoad={logo.onLoad} alt={t("admin.logoAlt", { name: me.gym.name })} className="h-10 w-10 rounded-md object-contain" /> : null}
             {me?.gym?.name ?? t("app.name")}
           </span>
           <nav aria-label={t("admin.nav.label")} className="order-last flex w-full gap-gutter-md md:order-none md:w-auto">

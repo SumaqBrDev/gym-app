@@ -62,9 +62,26 @@ describe("ExerciseDetailPage", () => {
 
     fireEvent.error(img);
     await waitFor(() => expect(screen.getByRole("img", { name: "Bench press" })).toHaveAttribute("src", "https://cdn.test/i.png?sig=2"));
+    // The fresh URL fails too: the media is really gone, so no further refetch may follow.
     fireEvent.error(screen.getByRole("img", { name: "Bench press" }));
     fireEvent.error(screen.getByRole("img", { name: "Bench press" }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(calls).toBe(2);
+  });
+
+  it("retries again after the media loaded, since a later expiry is a new failure", async () => {
+    let calls = 0;
+    server.use(http.get(`${BASE}/exercises/e1`, () => {
+      calls += 1;
+      return HttpResponse.json(exercise({ mediaType: "IMAGE", mediaUrl: `https://cdn.test/i.png?sig=${calls}` }));
+    }));
+    await render();
+    fireEvent.error(await screen.findByRole("img", { name: "Bench press" }));
+    await waitFor(() => expect(screen.getByRole("img", { name: "Bench press" })).toHaveAttribute("src", "https://cdn.test/i.png?sig=2"));
+    fireEvent.load(screen.getByRole("img", { name: "Bench press" }));
+    fireEvent.error(screen.getByRole("img", { name: "Bench press" }));
+
+    await waitFor(() => expect(calls).toBe(3));
   });
 
   it("marks a global exercise as read-only", async () => {
