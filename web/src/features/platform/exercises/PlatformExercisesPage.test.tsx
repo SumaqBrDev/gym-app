@@ -96,6 +96,18 @@ describe("PlatformExercisesPage", () => {
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   });
 
+  it("keeps the pager when the page you are on turns out empty, so you can go back", async () => {
+    const requests = listReplies((params) => (params.get("offset") === "20" ? page([], 20, 20) : page(Array.from({ length: 20 }, (_, i) => exercise(i + 1)), 21)));
+    await renderWithProviders(<PlatformExercisesPage />);
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Next page" }));
+
+    expect(await screen.findByText("No exercises yet.")).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(await screen.findByRole("list", { name: "Exercises" })).toBeInTheDocument();
+    expect(requests.at(-1)!.get("offset")).toBe("0");
+  });
+
   it("opens a preview with the media and the description in the three languages", async () => {
     listReplies(() => page([{ ...exercise(1), mediaType: "IMAGE", mediaUrl: "https://cdn.test/i.png" }]));
     await renderWithProviders(<PlatformExercisesPage />);

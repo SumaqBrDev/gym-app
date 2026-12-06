@@ -18,22 +18,28 @@ export function PlatformExercisesPage() {
 
   let body;
   if (data) {
-    body = data.items.length === 0 ? (
-      <p className="text-body-md text-light-on-surface-variant">{t("platform.exercises.empty")}</p>
-    ) : (
+    const empty = data.items.length === 0;
+    body = (
       <>
-        <ul aria-label={t("platform.exercises.title")} className="divide-y divide-light-outline-variant border-y border-light-outline-variant">
-          {data.items.map((exercise) => <PlatformExerciseItem key={exercise.id} exercise={exercise} />)}
-        </ul>
+        {empty ? (
+          <p className="text-body-md text-light-on-surface-variant">{t("platform.exercises.empty")}</p>
+        ) : (
+          <ul aria-label={t("platform.exercises.title")} className="divide-y divide-light-outline-variant border-y border-light-outline-variant">
+            {data.items.map((exercise) => <PlatformExerciseItem key={exercise.id} exercise={exercise} />)}
+          </ul>
+        )}
+        {/* A page past the end (the catalog shrank meanwhile) is empty but still needs a way back. */}
+        {empty && data.offset === 0 ? null : (
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <p role="status" className="text-body-sm text-light-on-surface-variant">
-            {t("platform.exercises.range", { from: data.offset + 1, to: data.offset + data.items.length, total: data.total })}
+            {empty ? null : t("platform.exercises.range", { from: data.offset + 1, to: data.offset + data.items.length, total: data.total })}
           </p>
           <div className="flex gap-gutter-sm">
             <Button type="button" variant="secondary" disabled={data.offset === 0} onClick={() => setOffset(Math.max(0, data.offset - PAGE_SIZE))}>{t("platform.exercises.previous")}</Button>
             <Button type="button" variant="secondary" disabled={data.offset + data.items.length >= data.total} onClick={() => setOffset(data.offset + PAGE_SIZE)}>{t("platform.exercises.next")}</Button>
           </div>
         </div>
+        )}
       </>
     );
   } else if (code) {
