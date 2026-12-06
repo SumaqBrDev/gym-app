@@ -85,8 +85,12 @@ class FakeIdentityProvider : IdentityProvider {
         return held[username]
     }
 
+    /** Runs inside every `deleteUser` call after it is recorded; tests change the local rows here to simulate a concurrent request. */
+    @Volatile var onDelete: (() -> Unit)? = null
+
     override fun deleteUser(providerUserId: String) {
         deleted += providerUserId
+        onDelete?.invoke()
         if (deleteDown) throw IdentityProviderUnavailableException("down")
         existing.values.remove(providerUserId)
         held.values.removeIf { it.providerUserId == providerUserId }

@@ -292,7 +292,9 @@ paths:
         Idempotent: repeating it for a deactivated user answers `200` and tries again to ban the account in the
         identity provider. Deactivating a trainer unassigns their members. A user whose provisioning is not finished
         (`PENDING`, `FAILED`) is a `409`. The local status blocks the user at once; the identity provider ban is
-        best effort and its failure does not fail the request. There is no reactivation.
+        best effort and its failure does not fail the request: `banned` tells whether it happened (false when the plan
+        has no bans or the provider was unreachable; the server logs it for operators and repeating the request retries
+        the ban). There is no reactivation.
       tags: [identity]
       responses:
         "200":
@@ -300,7 +302,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ManagedUserDetail"
+                $ref: "#/components/schemas/DeactivatedUser"
         "400":
           $ref: "#/components/responses/Problem"
         "401":
@@ -792,6 +794,18 @@ components:
               type: [string, "null"]
               format: date
               description: The last day the member may write, on the gym's calendar.
+    DeactivatedUser:
+      description: A deactivated user and whether the identity provider banned their account.
+      allOf:
+        - $ref: "#/components/schemas/ManagedUserDetail"
+        - type: object
+          required: [banned]
+          properties:
+            banned:
+              type: boolean
+              description: >-
+                False when the identity provider could not ban the account (no bans on its plan, or unreachable).
+                The user is blocked locally either way; repeating the deactivation retries the ban.
     ManagedUserPage:
       type: object
       required: [items, total, limit, offset]

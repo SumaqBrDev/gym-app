@@ -41,10 +41,13 @@ class UserLifecycleUseCase(
     private val events: ApplicationEventPublisher,
     private val tx: TransactionTemplate,
 ) {
-    fun deactivate(id: UserId): UserDetail {
+    /** The user as stored, now DISABLED, and whether the identity provider banned the account (false: only the local status blocks it). */
+    data class Deactivation(val detail: UserDetail, val banned: Boolean)
+
+    fun deactivate(id: UserId): Deactivation {
         val (detail, providerUserId) = checkNotNull(tx.execute { disableLocally(id) })
-        if (providerUserId != null) banInProvider(id, providerUserId)
-        return detail
+        val banned = providerUserId != null && banInProvider(id, providerUserId)
+        return Deactivation(detail, banned)
     }
 
     /** Step 1: authorize, lock, and disable; returns the user as stored and the Clerk id to ban. */
@@ -52,6 +55,8 @@ class UserLifecycleUseCase(
         val principal = requireGymAdmin()
         val detail = users.findManaged(principal, id)
         val user = users.findByIdForUpdate(id) ?: throw ManageUserException.NotFound()
+        // The role is decided on the locked row: it may have changed since the unlocked read above.
+        if (!AccessPolicy.canManageUser(principal, user.gymId, user.role)) throw ManageUserException.NotAllowed()
         return when (user.status) {
             UserStatus.DISABLED -> detail to user.clerkUserId
             UserStatus.ACTIVE -> {
@@ -79,6 +84,10 @@ class UserLifecycleUseCase(
         if (providerUserId != null) deleteInProvider(id, providerUserId)
         try {
             tx.executeWithoutResult { removeLocally(id) }
+        } catch (e: ManageUserException.Conflict) {
+            // Clerk no longer has the account, so the only way forward is another request, which finds it missing there and finishes.
+            logger.warn("User {} changed after the identity provider deleted it; repeat the request to finish removing it", id)
+            throw ManageUserException.Conflict("The account is already deleted in the identity provider; repeat the request to finish the deletion")
         } catch (e: DataAccessException) {
             logger.warn("Could not remove user {} locally after the identity provider deleted it: {}", id, e.javaClass.simpleName)
             throw ManageUserException.Unavailable("Could not finish the deletion; retry it")
@@ -90,6 +99,8 @@ class UserLifecycleUseCase(
         val detail = users.findManaged(principal, id)
         if (!AccessPolicy.canDeleteUser(detail.user.role)) throw ManageUserException.NotAllowed()
         val user = users.findByIdForUpdate(id) ?: throw ManageUserException.NotFound()
+        // The role is decided on the locked row: it may have changed since the unlocked read above.
+        if (!AccessPolicy.canManageUser(principal, user.gymId, user.role) || !AccessPolicy.canDeleteUser(user.role)) throw ManageUserException.NotAllowed()
         when (user.status) {
             UserStatus.DISABLED -> Unit
             UserStatus.ACTIVE -> {
@@ -120,15 +131,20 @@ class UserLifecycleUseCase(
         events.publishEvent(MemberDeleted(id, gymId))
     }
 
-    /** Step 2 of [deactivate]: best effort; the local status already blocks the user. */
-    private fun banInProvider(id: UserId, providerUserId: String) {
+    /**
+     * Step 2 of [deactivate]: best effort, the local status already blocks the user. A ban that did not happen leaves
+     * the account able to hold a live Clerk session until it expires, so it is logged at ERROR under a stable key
+     * (`identity.ban.unavailable`, `identity.ban.failed`) that operators can alert on; ids and the exception class only.
+     * Returns whether the account was banned.
+     */
+    private fun banInProvider(id: UserId, providerUserId: String): Boolean {
         try {
-            if (identity.banUser(providerUserId) == BanResult.NotAvailable) {
-                logger.warn("The identity provider offers no ban; user {} stays blocked by its local status only", id)
-            }
+            if (identity.banUser(providerUserId) == BanResult.Banned) return true
+            logger.error("identity.ban.unavailable: the identity provider offers no ban; user {} is blocked by its local status only", id)
         } catch (e: IdentityProviderUnavailableException) {
-            logger.warn("Could not ban deactivated user {} in the identity provider; repeat the request to retry: {}", id, e.javaClass.simpleName)
+            logger.error("identity.ban.failed: could not ban deactivated user {}; repeat the deactivation to retry: {}", id, e.javaClass.simpleName)
         }
+        return false
     }
 
     private companion object {
