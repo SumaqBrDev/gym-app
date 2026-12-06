@@ -78,7 +78,7 @@ class S3ObjectStorageTest {
 
     @Test
     fun `an object is not readable without a signature and a signed URL stops working after its time to live`() {
-        val short = S3ObjectStorage(S3TestStorage.properties(), uploadTtl = Duration.ofSeconds(1), downloadTtl = Duration.ofSeconds(1))
+        val short = S3ObjectStorage(S3TestStorage.properties(), uploadTtl = Duration.ofSeconds(4), downloadTtl = Duration.ofSeconds(4))
         short.use {
             val key = key()
             val upload = storage.presignUpload(key, "image/png", payload.size.toLong())
@@ -89,8 +89,15 @@ class S3ObjectStorageTest {
 
             val signed = it.presignDownload(key)
             assertEquals(200, get(signed).statusCode())
-            Thread.sleep(2500)
-            assertEquals(403, get(signed).statusCode(), "expired")
+            // The signed URL lives 4 seconds from signing; poll well past that instead of betting on one sleep, so a slow
+            // runner or a skewed storage clock only delays the check.
+            val deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos()
+            var status = 200
+            while (status == 200 && System.nanoTime() < deadline) {
+                Thread.sleep(500)
+                status = get(signed).statusCode()
+            }
+            assertEquals(403, status, "expired")
         }
     }
 
