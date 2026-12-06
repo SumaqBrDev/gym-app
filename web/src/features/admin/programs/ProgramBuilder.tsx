@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { Button } from "../../../shared/ui/Button";
@@ -33,6 +33,8 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
   const [attempted, setAttempted] = useState(false);
   const [pickerWeekday, setPickerWeekday] = useState<number | null>(null);
   const [weekdayToAdd, setWeekdayToAdd] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusAfter = useRef<string | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const { release } = useReleasableNavigationGuard(dirty);
   const [reported, setReported] = useState(false);
@@ -40,6 +42,11 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
     setReported(dirty);
     onDirtyChange?.(dirty);
   }
+  useEffect(() => {
+    if (focusAfter.current === null) return;
+    formRef.current?.querySelector<HTMLElement>(`[data-focus="${focusAfter.current}"]`)?.focus();
+    focusAfter.current = null;
+  }, [draft]);
   const errors = attempted ? validateDraft(draft) : {};
   const message = (path: string) => (errors[path] ? t(`admin.programs.builder.errors.${errors[path]}`) : undefined);
   const available = WEEKDAYS.filter((weekday) => !draft.days.some((day) => day.weekday === weekday));
@@ -50,6 +57,23 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
   const setExercise = (weekday: number, key: string, patch: Partial<DraftExercise>) =>
     changeDay(weekday, (day) => ({ ...day, exercises: day.exercises.map((exercise) => (exercise.key === key ? { ...exercise, ...patch } : exercise)) }));
 
+  /** Moves a row and keeps focus where the user's hand is: the same direction button, or the opposite one when the row reached the edge. */
+  const move = (weekday: number, exercises: readonly DraftExercise[], index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    const atEdge = direction === -1 ? target === 0 : target === exercises.length - 1;
+    const same = direction === -1 ? "up" : "down";
+    const other = direction === -1 ? "down" : "up";
+    const button = atEdge ? other : same;
+    focusAfter.current = `${weekday}:${exercises[index]?.key}:${button}`;
+    changeDay(weekday, (item) => moveExercise(item, index, direction));
+  };
+  /** Removes a row and focuses the next row's remove button, or the day's add button when it was the last. */
+  const remove = (weekday: number, exercises: readonly DraftExercise[], index: number) => {
+    const next = exercises[index + 1];
+    focusAfter.current = next ? `${weekday}:${next.key}:remove` : `${weekday}:add`;
+    changeDay(weekday, (item) => ({ ...item, exercises: item.exercises.filter((other) => other.key !== exercises[index]?.key) }));
+  };
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
@@ -58,7 +82,7 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex max-w-3xl flex-col gap-gutter-lg">
+    <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex max-w-3xl flex-col gap-gutter-lg">
       <TextField label={t("admin.programs.builder.name")} value={draft.name} maxLength={LIMITS.name} error={message("name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
       {[...draft.days].sort((a, b) => a.weekday - b.weekday).map((day) => {
         const dayName = t(weekdayKey(day.weekday));
@@ -76,9 +100,9 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
                   <TextField label={t("admin.programs.builder.sets", { name: exercise.name })} type="number" inputMode="numeric" min={1} max={LIMITS.sets} value={exercise.sets} error={message(`sets:${exercise.key}`)} onChange={(event) => setExercise(day.weekday, exercise.key, { sets: event.target.value })} />
                   <TextField label={t("admin.programs.builder.reps", { name: exercise.name })} type="number" inputMode="numeric" min={1} max={LIMITS.reps} value={exercise.reps} error={message(`reps:${exercise.key}`)} onChange={(event) => setExercise(day.weekday, exercise.key, { reps: event.target.value })} />
                   <div className="flex gap-gutter-xs self-end">
-                    <Button type="button" variant="secondary" disabled={index === 0} aria-label={t("admin.programs.builder.moveUp", { name: exercise.name })} onClick={() => changeDay(day.weekday, (item) => moveExercise(item, index, -1))}>↑</Button>
-                    <Button type="button" variant="secondary" disabled={index === day.exercises.length - 1} aria-label={t("admin.programs.builder.moveDown", { name: exercise.name })} onClick={() => changeDay(day.weekday, (item) => moveExercise(item, index, 1))}>↓</Button>
-                    <Button type="button" variant="secondary" aria-label={t("admin.programs.builder.removeExercise", { name: exercise.name })} onClick={() => changeDay(day.weekday, (item) => ({ ...item, exercises: item.exercises.filter((other) => other.key !== exercise.key) }))}>{t("admin.programs.builder.remove")}</Button>
+                    <Button type="button" variant="secondary" data-focus={`${day.weekday}:${exercise.key}:up`} disabled={index === 0} aria-label={t("admin.programs.builder.moveUp", { name: exercise.name })} onClick={() => move(day.weekday, day.exercises, index, -1)}>↑</Button>
+                    <Button type="button" variant="secondary" data-focus={`${day.weekday}:${exercise.key}:down`} disabled={index === day.exercises.length - 1} aria-label={t("admin.programs.builder.moveDown", { name: exercise.name })} onClick={() => move(day.weekday, day.exercises, index, 1)}>↓</Button>
+                    <Button type="button" variant="secondary" data-focus={`${day.weekday}:${exercise.key}:remove`} aria-label={t("admin.programs.builder.removeExercise", { name: exercise.name })} onClick={() => remove(day.weekday, day.exercises, index)}>{t("admin.programs.builder.remove")}</Button>
                   </div>
                 </li>
               ))}
@@ -94,7 +118,7 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
               />
             ) : (
               <div>
-                <Button type="button" variant="secondary" onClick={() => setPickerWeekday(day.weekday)}>{t("admin.programs.builder.addExercise", { day: dayName })}</Button>
+                <Button type="button" variant="secondary" data-focus={`${day.weekday}:add`} onClick={() => setPickerWeekday(day.weekday)}>{t("admin.programs.builder.addExercise", { day: dayName })}</Button>
               </div>
             )}
           </section>

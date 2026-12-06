@@ -22,6 +22,7 @@ afterEach(() => server.resetHandlers());
 const CATALOG = [
   { id: "c1", scope: "GLOBAL", name: "Bench press", muscleGroup: "chest", equipment: "barbell" },
   { id: "c2", scope: "GYM", name: "Cable row", muscleGroup: "back", equipment: "cable" },
+  { id: "c3", scope: "GLOBAL", name: "Squat", muscleGroup: "quadriceps", equipment: "barbell" },
 ];
 const posts: unknown[] = [];
 const problem = (status: number, code: string) => HttpResponse.json({ type: "about:blank", title: "x", status, code }, { status, headers: { "Content-Type": "application/problem+json" } });
@@ -177,6 +178,74 @@ async function fillValidProgram(actor: ReturnType<typeof userEvent.setup>) {
   await actor.type(screen.getByLabelText("Monday label"), "Push");
   await addExercise(actor, "Monday", "bench", "Bench press");
 }
+
+describe("CreateProgramPage focus after reordering", () => {
+  async function threeExercises() {
+    await render();
+    const actor = userEvent.setup();
+    await addDay(actor, "1");
+    await addExercise(actor, "Monday", "bench", "Bench press");
+    await addExercise(actor, "Monday", "cable", "Cable row");
+    await addExercise(actor, "Monday", "squat", "Squat");
+    return actor;
+  }
+  const button = (name: string) => screen.getByRole("button", { name });
+
+  it("keeps focus on the moved row's button for the same direction", async () => {
+    const actor = await threeExercises();
+    await actor.click(button("Move Bench press down"));
+
+    expect(button("Move Bench press down")).toHaveFocus();
+  });
+
+  it("moves focus to the other direction when the row reaches an edge", async () => {
+    const actor = await threeExercises();
+    await actor.click(button("Move Bench press down"));
+    await actor.click(button("Move Bench press down"));
+    expect(button("Move Bench press down")).toBeDisabled();
+    expect(button("Move Bench press up")).toHaveFocus();
+
+    await actor.click(button("Move Bench press up"));
+    await actor.click(button("Move Bench press up"));
+    expect(button("Move Bench press up")).toBeDisabled();
+    expect(button("Move Bench press down")).toHaveFocus();
+  });
+
+  it("focuses the next row's remove button after removing, and the add button after removing the last row", async () => {
+    const actor = await threeExercises();
+    await actor.click(button("Remove Cable row"));
+    expect(button("Remove Squat")).toHaveFocus();
+
+    await actor.click(button("Remove Squat"));
+    expect(button("Add exercise to Monday")).toHaveFocus();
+  });
+});
+
+describe("ExercisePicker while searching", () => {
+  it("keeps the previous results on screen instead of flashing Loading until the new ones arrive", async () => {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { open = resolve; });
+    server.use(http.get(`${BASE}/exercises`, async ({ request }) => {
+      const q = new URL(request.url).searchParams.get("q");
+      if (q === "bench") await gate;
+      const items = CATALOG.filter((exercise) => exercise.name.toLowerCase().includes(q ?? ""));
+      return HttpResponse.json({ items, total: items.length, limit: 20, offset: 0 });
+    }));
+    await render();
+    const actor = userEvent.setup();
+    await addDay(actor, "1");
+    await actor.click(screen.getByRole("button", { name: "Add exercise to Monday" }));
+    expect(await screen.findByRole("button", { name: "Add Squat" })).toBeInTheDocument();
+    await actor.type(screen.getByLabelText("Search exercises"), "bench");
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
+    expect(screen.getByRole("button", { name: "Add Squat" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    open();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Add Squat" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Add Bench press" })).toBeInTheDocument();
+  });
+});
 
 describe("CreateProgramPage uncertain failures", () => {
   it.each([

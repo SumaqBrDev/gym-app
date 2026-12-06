@@ -1,3 +1,4 @@
+import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
@@ -16,7 +17,7 @@ export function ExercisePicker({ onPick, onClose }: Readonly<{ onPick: (exercise
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
-  const { data, error, refetch } = useListExercises({ limit: PAGE_SIZE, ...(q ? { q } : {}) });
+  const { data, error, refetch } = useListExercises({ limit: PAGE_SIZE, ...(q ? { q } : {}) }, { query: { placeholderData: keepPreviousData } });
   const searchRef = useRef<HTMLDivElement>(null);
   const code = errorCodeOf(error);
 
