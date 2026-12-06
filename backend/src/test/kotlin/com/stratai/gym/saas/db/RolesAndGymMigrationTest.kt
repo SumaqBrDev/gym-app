@@ -47,6 +47,18 @@ class RolesAndGymMigrationTest {
     }
 
     @Test
+    fun `gym_owner is a plain non-superuser role without RLS bypass`() {
+        database.owner().use { conn ->
+            assertEquals(
+                "false|false|true",
+                conn.scalar(
+                    "select rolsuper || '|' || rolbypassrls || '|' || rolcreaterole from pg_roles where rolname = 'gym_owner'",
+                ),
+            )
+        }
+    }
+
+    @Test
     fun `gym defaults to ACTIVE with a generated id and version`() {
         database.owner().use { conn ->
             insertGym(conn, "fitcentral")
