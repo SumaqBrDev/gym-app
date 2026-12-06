@@ -9,6 +9,7 @@ import { formatDay } from "../../../shared/formatDay";
 import { Button } from "../../../shared/ui/Button";
 import { ResetPasswordDialog } from "../../../shared/ui/ResetPasswordDialog";
 import { TextField } from "../../../shared/ui/TextField";
+import { MembershipForm } from "./MembershipForm";
 import { DeleteMemberButton } from "./DeleteMemberButton";
 import { DeactivateUserButton } from "./DeactivateUserButton";
 import { invalidateUsers } from "./invalidateUsers";
@@ -122,6 +123,7 @@ export function UserDetailPage({ role }: Readonly<{ role: ManagedRole }>) {
         ) : null}
       </dl>
       <RenameForm key={user.id} user={user} />
+      {role === "MEMBER" ? <MembershipForm key={`membership-${user.id}`} user={user} /> : null}
       {resetting ? (
         <ResetPasswordDialog
           username={user.username}

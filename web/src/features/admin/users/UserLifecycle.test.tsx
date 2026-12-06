@@ -154,3 +154,58 @@ describe("delete member", () => {
     expect(screen.queryByRole("button", { name: "Delete member" })).not.toBeInTheDocument();
   });
 });
+
+describe("membership validity", () => {
+  it("sets a new end date, bounded to the API range, and refreshes the detail", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put(`${BASE}/members/m1/membership`, async ({ request }) => {
+      bodies.push(await request.json());
+      users.m1 = { ...users.m1!, membershipValidUntil: "2027-06-30" };
+      return HttpResponse.json(users.m1);
+    }));
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    const input = await screen.findByLabelText("New end date");
+    expect(input).toHaveAttribute("min", "2000-01-01");
+    expect(input).toHaveAttribute("max", "2100-12-31");
+    expect(screen.getByRole("button", { name: "Save date" })).toBeDisabled();
+    await actor.type(input, "2027-06-30");
+    expect(screen.queryByText(/read-only right away/)).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Save date" }));
+
+    expect(await screen.findByText("Jun 30, 2027")).toBeInTheDocument();
+    expect(bodies).toEqual([{ validUntil: "2027-06-30" }]);
+    expect(screen.getByText("Membership date saved.")).toBeInTheDocument();
+  });
+
+  it("allows a past date but warns the member becomes read-only", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put(`${BASE}/members/m1/membership`, async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json(users.m1); }));
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    await actor.type(await screen.findByLabelText("New end date"), "2020-01-15");
+
+    expect(screen.getByText("This date has passed: the member will be read-only right away (can read, cannot write).")).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Save date" }));
+    await waitFor(() => expect(bodies).toEqual([{ validUntil: "2020-01-15" }]));
+  });
+
+  it("rejects a date outside the range without calling the API", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put(`${BASE}/members/m1/membership`, async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json(users.m1); }));
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    await actor.type(await screen.findByLabelText("New end date"), "2101-01-01");
+    await actor.click(screen.getByRole("button", { name: "Save date" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a date between 2000-01-01 and 2100-12-31.");
+    expect(bodies).toHaveLength(0);
+  });
+
+  it("is not offered for trainers", async () => {
+    await renderAt("/admin/trainers/t1");
+
+    await screen.findByRole("heading", { name: "Tom Ruiz" });
+    expect(screen.queryByLabelText("New end date")).not.toBeInTheDocument();
+  });
+});
