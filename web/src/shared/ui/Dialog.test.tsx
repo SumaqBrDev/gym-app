@@ -105,4 +105,20 @@ describe("Dialog", () => {
     expect(container).not.toHaveAttribute("inert");
     expect(screen.getByRole("button", { name: "open" })).toHaveFocus();
   });
+
+  it("moves focus into the content when the view switches and the focused control disappears", async () => {
+    const user = userEvent.setup();
+    function Views() {
+      const [step, setStep] = useState<"form" | "done">("form");
+      return (
+        <Dialog title={step} onEscape={() => undefined}>
+          {step === "form" ? <input aria-label="name" onKeyDown={(event) => event.key === "Enter" && setStep("done")} /> : <button type="button">finish</button>}
+        </Dialog>
+      );
+    }
+    render(<Views />);
+    await user.type(screen.getByRole("textbox", { name: "name" }), "{Enter}");
+
+    expect(screen.getByRole("button", { name: "finish" })).toHaveFocus();
+  });
 });

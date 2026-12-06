@@ -1,10 +1,10 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { useGetPlatformDashboard } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
 import { errorCodeOf } from "./apiErrors";
-import { CreateGymAdminButton } from "./CreateGymAdminButton";
+import { CreateGymAdminDialog, type GymRef } from "./CreateGymAdminButton";
 
 /** Formats a calendar day (`YYYY-MM-DD`) for display only; a malformed value is shown as received. The backend owns every expiry decision. */
 function formatDay(day: string, language: string): string {
@@ -40,6 +40,8 @@ function Stats({ items }: Readonly<{ items: ReadonlyArray<readonly [string, numb
 export function DashboardPage() {
   const { t, i18n } = useTranslation();
   const { data, error, refetch } = useGetPlatformDashboard();
+  // Held at page level: a background refetch that drops the row must not unmount an open dialog.
+  const [adminGym, setAdminGym] = useState<GymRef | null>(null);
   const code = errorCodeOf(error);
 
   let body: ReactNode;
@@ -91,7 +93,9 @@ export function DashboardPage() {
                     <Link to={`/platform/gyms/${gym.gymId}`} aria-label={t("platform.gyms.edit", { name: gym.name })} className="inline-flex min-h-12 items-center rounded-md px-gutter-sm text-body-md font-label text-light-primary underline-offset-4 hover:underline">
                       {t("platform.gyms.editShort")}
                     </Link>
-                    <CreateGymAdminButton gym={{ id: gym.gymId, name: gym.name }} />
+                    <Button type="button" variant="secondary" aria-label={t("platform.admins.createFor", { name: gym.name })} onClick={() => setAdminGym({ id: gym.gymId, name: gym.name })}>
+                      {t("platform.admins.create")}
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -129,6 +133,7 @@ export function DashboardPage() {
     <section className="flex flex-col gap-gutter-lg">
       <h1 className="font-headline text-headline-lg text-light-primary">{t("platform.title")}</h1>
       {body}
+      {adminGym ? <CreateGymAdminDialog key={adminGym.id} gym={adminGym} onClose={() => setAdminGym(null)} /> : null}
     </section>
   );
 }

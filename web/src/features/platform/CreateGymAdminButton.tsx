@@ -4,13 +4,14 @@ import { useTranslation } from "react-i18next";
 import { createGymAdmin, getGetGymQueryKey, getGetPlatformDashboardQueryKey, getListGymsQueryKey, useResetGymAdminPassword } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
+import { OneTimePassword } from "../../shared/ui/OneTimePassword";
 import { TextField } from "../../shared/ui/TextField";
 import { errorCodeOf } from "./apiErrors";
-import { OneTimePassword } from "./OneTimePassword";
+
 
 const USERNAME_PATTERN = /^[a-z0-9.]{3,30}$/;
 
-interface GymRef {
+export interface GymRef {
   readonly id: string;
   readonly name: string;
 }
@@ -24,7 +25,7 @@ interface DialogProps {
  * Creates the gym's admin and shows the generated password once. Mutations use `gcTime: 0` so the password
  * never outlives this component in the query cache; closing the dialog unmounts it and drops the state.
  */
-function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
+export function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
   const { t } = useTranslation();
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
