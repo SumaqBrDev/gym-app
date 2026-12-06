@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
@@ -19,20 +19,23 @@ const contentOf = (program: Program) => JSON.stringify(fromProgram(program));
 interface EditProgramProps {
   readonly memberId: string;
   readonly program: Program;
+  /** The program no longer exists on the server; `program` is the last copy seen. */
+  readonly deleted: boolean;
 }
 
 /**
  * The builder over a program the form was opened with. Saving replaces the whole program, so a change made elsewhere cannot be
  * merged: an untouched form adopts the new server copy, a dirty one keeps its edits, blocks Save and offers a reload.
  */
-function EditProgram({ memberId, program }: Readonly<EditProgramProps>) {
+function EditProgram({ memberId, program, deleted }: Readonly<EditProgramProps>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const [snapshot, setSnapshot] = useState(program);
   const [formKey, setFormKey] = useState(0);
-  const [dirty, setDirty] = useState(false);
+  // Read at the moment of deciding to adopt: the builder updates it in the handler that edits, ahead of any render or effect.
+  const dirtyNow = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const viewPath = `/admin/members/${memberId}/programs/${program.id}`;
   const mutation = useReplaceMemberProgram();
@@ -40,11 +43,11 @@ function EditProgram({ memberId, program }: Readonly<EditProgramProps>) {
 
   function adoptServerCopy() {
     setSnapshot(program);
-    setDirty(false);
+    dirtyNow.current = false;
     setFormKey((key) => key + 1);
   }
 
-  if (serverChanged && !dirty) {
+  if (serverChanged && !dirtyNow.current) {
     adoptServerCopy();
     return null;
   }
@@ -59,9 +62,14 @@ function EditProgram({ memberId, program }: Readonly<EditProgramProps>) {
     mutation.mutate({ id: memberId, programId: program.id, data: toRequest(draft) }, {
       onSuccess: async () => {
         setLeaving(true);
-        await invalidatePrograms(queryClient, memberId, program.id);
-        await release();
-        void navigate(viewPath, { replace: true });
+        try {
+          await invalidatePrograms(queryClient, memberId, program.id);
+        } catch {
+          // The caches refetch when the view mounts; a failed refresh must not trap the user in the editor.
+        } finally {
+          await release();
+          void navigate(viewPath, { replace: true });
+        }
       },
     });
   }
@@ -73,9 +81,14 @@ function EditProgram({ memberId, program }: Readonly<EditProgramProps>) {
     else void navigate(-1);
   }
 
+  let blockedReason: string | undefined;
+  if (deleted) blockedReason = t("admin.programs.builder.deletedNotice");
+  else if (serverChanged) blockedReason = t("admin.programs.builder.saveBlocked");
+
   return (
     <>
-      {serverChanged ? (
+      {deleted ? <Link to={`/admin/members/${memberId}`} className="inline-flex min-h-12 items-center text-body-md text-light-primary hover:underline">{t("admin.programs.view.back")}</Link> : null}
+      {serverChanged && !deleted ? (
         <div role="status" className="flex max-w-xl flex-wrap items-center gap-gutter-sm rounded-md bg-light-secondary-container p-gutter-sm text-body-md text-light-on-secondary-container">
           <span>{t("admin.programs.builder.staleNotice")}</span>
           <Button type="button" variant="secondary" onClick={() => { adoptServerCopy(); mutation.reset(); }}>{t("admin.programs.builder.reload")}</Button>
@@ -87,9 +100,9 @@ function EditProgram({ memberId, program }: Readonly<EditProgramProps>) {
         submitLabel={t(mutation.isPending ? "admin.programs.builder.saving" : "admin.programs.builder.save")}
         pending={mutation.isPending}
         error={error}
-        blockedReason={serverChanged ? t("admin.programs.builder.saveBlocked") : undefined}
+        blockedReason={blockedReason}
         onCancel={(release) => void cancel(release)}
-        onDirtyChange={setDirty}
+        onDraftChange={(isDirty) => { dirtyNow.current = isDirty; }}
         onSubmit={save}
       />
     </>
@@ -124,7 +137,7 @@ export function EditProgramPage() {
   return (
     <section className="flex flex-col gap-gutter-lg">
       <h1 className="font-headline text-headline-lg text-light-primary">{t("admin.programs.builder.editTitle")}</h1>
-      <EditProgram memberId={id} program={program} />
+      <EditProgram memberId={id} program={program} deleted={code === "NOT_FOUND"} />
     </section>
   );
 }

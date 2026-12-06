@@ -476,7 +476,8 @@
         "staleNotice": "Este programa se actualizó en otro lugar. Recargá para ver la última versión; tus cambios sin guardar se perderán.",
         "reload": "Recargar",
         "saveBlocked": "Guardar está deshabilitado hasta que recargues la última versión, porque guardar reemplaza el programa completo.",
-        "maybeNotSaved": "El programa no se guardó. Guardar reemplaza el programa completo, así que es seguro intentarlo de nuevo."
+        "maybeNotSaved": "El programa no se guardó. Guardar reemplaza el programa completo, así que es seguro intentarlo de nuevo.",
+        "deletedNotice": "Este programa se eliminó en otro lugar, así que ya no se puede guardar. Volvé al miembro."
       },
       "delete": {
         "button": "Eliminar programa",

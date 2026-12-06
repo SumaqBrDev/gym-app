@@ -1,9 +1,11 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { notifyManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { Route, Routes } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getGetMemberProgramQueryKey } from "../../../shared/api/generated/programs/programs";
 import { configureApi } from "../../../shared/api/mutator";
 import { renderWithProviders } from "../../../test/renderWithProviders";
 import { EditProgramPage } from "./EditProgramPage";
@@ -98,6 +100,49 @@ describe("EditProgramPage", () => {
     expect(screen.getByLabelText("Program name")).toHaveValue("Renamed elsewhere");
     expect(screen.queryByText(/updated elsewhere/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  });
+
+  it("never wipes an edit typed in the same instant the newer server copy arrives", async () => {
+    const { queryClient } = await render();
+    const field = await screen.findByLabelText("Program name");
+
+    // Deliver cache updates to the components synchronously, so the server copy lands in the very batch of the keystroke.
+    notifyManager.setScheduler((callback) => callback());
+    act(() => {
+      fireEvent.change(field, { target: { value: "My edit" } });
+      queryClient.setQueryData(getGetMemberProgramQueryKey("m1", "p1"), program({ name: "Renamed elsewhere" }));
+    });
+    notifyManager.setScheduler((callback) => setTimeout(callback, 0));
+
+    expect(await screen.findByText(/updated elsewhere/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Program name")).toHaveValue("My edit");
+  });
+
+  it("says the program was deleted when it disappears while editing, keeps the edits and blocks Save", async () => {
+    savesWith();
+    const { queryClient } = await render();
+    const actor = userEvent.setup();
+    await rename(actor, "My edit");
+
+    server.use(http.get(`${BASE}/members/m1/programs/p1`, () => problem(404, "NOT_FOUND")));
+    await queryClient.refetchQueries();
+
+    expect(await screen.findByText(/deleted/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Program name")).toHaveValue("My edit");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Back to member" })).toHaveAttribute("href", "/admin/members/m1");
+    expect(puts).toHaveLength(0);
+  });
+
+  it("still leaves the editor when refreshing the caches after a save fails", async () => {
+    savesWith();
+    const { queryClient } = await render();
+    queryClient.invalidateQueries = () => Promise.reject(new Error("boom"));
+    const actor = userEvent.setup();
+    await rename(actor, "Power");
+    await actor.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Program view")).toBeInTheDocument();
   });
 
   it.each([

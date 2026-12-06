@@ -476,7 +476,8 @@
         "staleNotice": "Este programa foi atualizado em outro lugar. Recarregue para ver a versão mais recente; suas alterações não salvas serão perdidas.",
         "reload": "Recarregar",
         "saveBlocked": "Salvar está desativado até você recarregar a versão mais recente, porque salvar substitui o programa inteiro.",
-        "maybeNotSaved": "O programa não foi salvo. Salvar substitui o programa inteiro, então é seguro tentar de novo."
+        "maybeNotSaved": "O programa não foi salvo. Salvar substitui o programa inteiro, então é seguro tentar de novo.",
+        "deletedNotice": "Este programa foi excluído em outro lugar, então não pode mais ser salvo. Volte ao membro."
       },
       "delete": {
         "button": "Excluir programa",

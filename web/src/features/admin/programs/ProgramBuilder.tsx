@@ -22,14 +22,16 @@ interface ProgramBuilderProps {
   /** `release` disarms the unsaved-changes guard and resolves once its history entry is gone: await it before navigating away. */
   readonly onSubmit: (draft: DraftProgram, release: () => Promise<void>) => void;
   readonly onCancel: (release: () => Promise<void>) => void;
-  readonly onDirtyChange?: (dirty: boolean) => void;
+  /** Called synchronously, in the handler that changes the draft, with whether it now differs from `initial`; for decisions that cannot wait for a render. */
+  readonly onDraftChange?: (dirty: boolean) => void;
 }
 
 /** Create and edit form of a member's program: days by weekday, exercises picked from the catalog with sets and reps, reorder by buttons. */
-export function ProgramBuilder({ initial, submitLabel, pending, error, blockedReason, recovery, onSubmit, onCancel, onDirtyChange }: Readonly<ProgramBuilderProps>) {
+export function ProgramBuilder({ initial, submitLabel, pending, error, blockedReason, recovery, onSubmit, onCancel, onDraftChange }: Readonly<ProgramBuilderProps>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(initial);
+  const draftRef = useRef(initial);
   const [attempted, setAttempted] = useState(false);
   const [pickerWeekday, setPickerWeekday] = useState<number | null>(null);
   const [weekdayToAdd, setWeekdayToAdd] = useState("");
@@ -37,9 +39,6 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
   const focusAfter = useRef<string | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const { release } = useReleasableNavigationGuard(dirty);
-  useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
   useEffect(() => {
     if (focusAfter.current === null) return;
     formRef.current?.querySelector<HTMLElement>(`[data-focus="${focusAfter.current}"]`)?.focus();
@@ -50,8 +49,14 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
   const available = WEEKDAYS.filter((weekday) => !draft.days.some((day) => day.weekday === weekday));
   const selected = available.includes(Number(weekdayToAdd)) ? weekdayToAdd : String(available[0] ?? "");
 
+  /** Every change of the draft goes through here so the parent learns the dirtiness before any render. */
+  const update = (change: (current: DraftProgram) => DraftProgram) => {
+    draftRef.current = change(draftRef.current);
+    onDraftChange?.(JSON.stringify(draftRef.current) !== JSON.stringify(initial));
+    setDraft(draftRef.current);
+  };
   const changeDay = (weekday: number, change: (day: DraftDay) => DraftDay) =>
-    setDraft((current) => ({ ...current, days: current.days.map((day) => (day.weekday === weekday ? change(day) : day)) }));
+    update((current) => ({ ...current, days: current.days.map((day) => (day.weekday === weekday ? change(day) : day)) }));
   const setExercise = (weekday: number, key: string, patch: Partial<DraftExercise>) =>
     changeDay(weekday, (day) => ({ ...day, exercises: day.exercises.map((exercise) => (exercise.key === key ? { ...exercise, ...patch } : exercise)) }));
 
@@ -81,14 +86,14 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
 
   return (
     <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex max-w-3xl flex-col gap-gutter-lg">
-      <TextField label={t("admin.programs.builder.name")} value={draft.name} maxLength={LIMITS.name} error={message("name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+      <TextField label={t("admin.programs.builder.name")} value={draft.name} maxLength={LIMITS.name} error={message("name")} onChange={(event) => update((current) => ({ ...current, name: event.target.value }))} />
       {[...draft.days].sort((a, b) => a.weekday - b.weekday).map((day) => {
         const dayName = t(weekdayKey(day.weekday));
         return (
           <section key={day.weekday} aria-labelledby={`day-${day.weekday}`} className="flex flex-col gap-gutter-sm rounded-md border border-light-outline-variant p-gutter-md">
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
               <h2 id={`day-${day.weekday}`} className="text-title-lg font-title text-light-on-surface">{dayName}</h2>
-              <Button type="button" variant="secondary" aria-label={t("admin.programs.builder.removeDay", { day: dayName })} onClick={() => setDraft({ ...draft, days: draft.days.filter((item) => item.weekday !== day.weekday) })}>{t("admin.programs.builder.remove")}</Button>
+              <Button type="button" variant="secondary" aria-label={t("admin.programs.builder.removeDay", { day: dayName })} onClick={() => update((current) => ({ ...current, days: current.days.filter((item) => item.weekday !== day.weekday) }))}>{t("admin.programs.builder.remove")}</Button>
             </div>
             <TextField label={t("admin.programs.builder.dayLabel", { day: dayName })} value={day.label} maxLength={LIMITS.label} error={message(`label:${day.weekday}`)} onChange={(event) => changeDay(day.weekday, (item) => ({ ...item, label: event.target.value }))} />
             <ul className="flex flex-col gap-gutter-sm">
@@ -128,7 +133,7 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
           <SelectField label={t("admin.programs.builder.weekdayToAdd")} value={selected} onChange={(event) => setWeekdayToAdd(event.target.value)}>
             {available.map((weekday) => <option key={weekday} value={weekday}>{t(weekdayKey(weekday))}</option>)}
           </SelectField>
-          <Button type="button" variant="secondary" onClick={() => { setDraft({ ...draft, days: [...draft.days, { weekday: Number(selected), label: "", exercises: [] }] }); setWeekdayToAdd(""); }}>{t("admin.programs.builder.addDay")}</Button>
+          <Button type="button" variant="secondary" onClick={() => { update((current) => ({ ...current, days: [...current.days, { weekday: Number(selected), label: "", exercises: [] }] })); setWeekdayToAdd(""); }}>{t("admin.programs.builder.addDay")}</Button>
         </div>
       ) : null}
       {blockedReason ? <p role="status" className="text-body-md text-light-on-secondary-container">{blockedReason}</p> : null}
