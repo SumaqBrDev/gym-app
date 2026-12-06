@@ -31,12 +31,17 @@ object ProblemResponses {
     val unauthenticated = AuthenticationEntryPoint { _, response, failure ->
         if (failure.causedBy<SigningKeysUnavailableException>()) {
             // Not the caller's fault: the keys to verify the token could not be obtained. No challenge, retry later.
-            response.setHeader(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
-            write(response, HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", "SERVICE_UNAVAILABLE")
+            serviceUnavailable(response)
         } else {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BEARER_CHALLENGE)
             write(response, HttpStatus.UNAUTHORIZED, "Unauthorized", "UNAUTHENTICATED")
         }
+    }
+
+    /** 503 SERVICE_UNAVAILABLE with `Retry-After`: a dependency the request needs is down, not the caller's fault. */
+    fun serviceUnavailable(response: HttpServletResponse) {
+        response.setHeader(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
+        write(response, HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", "SERVICE_UNAVAILABLE")
     }
 
     private const val BEARER_CHALLENGE = "Bearer"

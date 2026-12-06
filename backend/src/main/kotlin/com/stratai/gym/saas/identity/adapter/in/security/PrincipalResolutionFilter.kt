@@ -31,7 +31,14 @@ class PrincipalResolutionFilter(
             chain.doFilter(request, response)
             return
         }
-        val principal = token.token.subject?.let(directory::resolve)
+        val principal = try {
+            token.token.subject?.let(directory::resolve)
+        } catch (failure: RuntimeException) {
+            // Database down, pool exhausted, unusable gym timezone...: the caller cannot be judged, so fail closed.
+            logger.warn("Principal resolution failed: ${failure.javaClass.name}")
+            ProblemResponses.serviceUnavailable(response)
+            return
+        }
         val denial = if (principal == null) AccessDenial.FORBIDDEN else guard.check(principal, request.kind())
         if (principal == null || denial != null) {
             ProblemResponses.denied(response, denial ?: AccessDenial.FORBIDDEN)
