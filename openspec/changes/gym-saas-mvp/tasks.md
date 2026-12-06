@@ -60,10 +60,10 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 2: Tenancy core (PR 2a, PR 2b)
 
-- [ ] 2.1 RED: Testcontainers test, migrations apply as `gym_owner`, app runs as `gym_app` (no BYPASSRLS)
-- [ ] 2.2 GREEN: `db/migration/V1__roles_gym.sql` (roles, `gym` table, code regex, reserved `platform`, `(status, valid_until)` index) (tenant-management: Gym creation)
-- [ ] 2.3 RED/GREEN: gym code/username value-object rules (D11) in `tenancy.domain`
-- [ ] 2.4 RED/GREEN: RLS policy pattern + raw SQL as `gym_app` without `app.gym_id` returns 0 rows (identity-access: Tenant isolation) [PR 2a ends]
+- [x] 2.1 RED: Testcontainers test, migrations apply as `gym_owner`, app runs as `gym_app` (no BYPASSRLS)
+- [x] 2.2 GREEN: `db/migration/V1__roles_gym.sql` (roles, `gym` table, code regex, reserved `platform`, `(status, valid_until)` index) (tenant-management: Gym creation)
+- [x] 2.3 RED/GREEN: gym code/username value-object rules (D11) in `tenancy.domain`
+- [x] 2.4 RED/GREEN: RLS policy pattern + raw SQL as `gym_app` without `app.gym_id` returns 0 rows (identity-access: Tenant isolation) [PR 2a ends]
 - [ ] 2.5 RED/GREEN: `@TenantId` discriminator + `TenantJpaTransactionManager.doBegin()` `set_config` (D2, D3); `open-in-view=false`
 - [ ] 2.6 RED/GREEN: parameterized isolation suite harness (two seeded gyms; cross-tenant id -> 404 `NOT_FOUND`); fails when an operation lacks a case
 - [ ] 2.7 ArchUnit: web adapters call only `@Transactional` use cases
