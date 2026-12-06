@@ -15,7 +15,7 @@ beforeEach(() => configureApi({ baseUrl: BASE, getToken: async () => "tok" }));
 afterEach(() => server.resetHandlers());
 
 const exercise = (overrides: Record<string, unknown> = {}) => ({ id: "e1", scope: "GYM", name: "Bench press", description: "Lie down and press.", muscleGroup: "chest", equipment: "barbell", mediaType: null, mediaUrl: null, ...overrides });
-const show = (body: unknown) => server.use(http.get(`${BASE}/exercises/e1`, () => HttpResponse.json(body)));
+const show = (body: Record<string, unknown>) => server.use(http.get(`${BASE}/exercises/e1`, () => HttpResponse.json(body)));
 const render = () => renderWithProviders(<Routes><Route path="/admin/exercises/:id" element={<ExerciseDetailPage />} /></Routes>, { route: "/admin/exercises/e1" });
 
 describe("ExerciseDetailPage", () => {
