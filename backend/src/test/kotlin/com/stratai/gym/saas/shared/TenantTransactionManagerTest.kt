@@ -2,11 +2,13 @@ package com.stratai.gym.saas.shared
 
 import com.stratai.gym.saas.TestcontainersConfiguration
 import jakarta.persistence.EntityManagerFactory
+import jakarta.persistence.EntityTransaction
 import java.sql.Connection
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -41,6 +43,24 @@ class TenantTransactionManagerTest @Autowired constructor(
         override fun bind(connection: Connection, context: TenantContext): Unit = throw NotImplementedError("boom")
     }
 
+    /** Fails the binding and then the rollback, recording whether cleanup still ran. */
+    private class ExplodingRollback(emf: EntityManagerFactory) : TenantJpaTransactionManager(emf) {
+        var cleanedUp = false
+
+        override fun bind(connection: Connection, context: TenantContext): Unit = throw NotImplementedError("boom")
+
+        /** Releases the connection for real, so the pool stays usable, then reports a failure. */
+        override fun rollbackBinding(transaction: EntityTransaction) {
+            super.rollbackBinding(transaction)
+            throw IllegalStateException("rollback failed")
+        }
+
+        override fun doCleanupAfterCompletion(transaction: Any) {
+            cleanedUp = true
+            super.doCleanupAfterCompletion(transaction)
+        }
+    }
+
     private val member = TenantContext(GymId(java.util.UUID.randomUUID()), UserId(java.util.UUID.randomUUID()), Role.MEMBER)
 
     @Test
@@ -58,6 +78,21 @@ class TenantTransactionManagerTest @Autowired constructor(
 
         assertNull(TransactionSynchronizationManager.getResource(emf), "entity manager must be unbound")
         assertFalse(TransactionSynchronizationManager.isActualTransactionActive())
+        assertEquals(1, jdbc.queryForObject("select 1", Int::class.javaObjectType), "the single pooled connection must be usable")
+    }
+
+    @Test
+    fun `a failing rollback still cleans up and the original error surfaces with the rollback failure suppressed`() {
+        val manager = ExplodingRollback(emf)
+
+        val failure = assertFailsWith<NotImplementedError> {
+            TenantContextHolder.with(member) { TransactionTemplate(manager).execute { } }
+        }
+
+        assertTrue(manager.cleanedUp, "cleanup must run even when rollback throws")
+        assertEquals("boom", failure.message)
+        assertTrue(failure.suppressed.any { it is IllegalStateException && it.message == "rollback failed" })
+        assertNull(TransactionSynchronizationManager.getResource(emf), "entity manager must be unbound")
         assertEquals(1, jdbc.queryForObject("select 1", Int::class.javaObjectType), "the single pooled connection must be usable")
     }
 

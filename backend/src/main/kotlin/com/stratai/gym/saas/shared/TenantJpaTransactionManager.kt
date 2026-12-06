@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.shared
 
 import jakarta.persistence.EntityManagerFactory
+import jakarta.persistence.EntityTransaction
 import java.sql.Connection
 import org.hibernate.Session
 import org.hibernate.jdbc.Work
@@ -31,7 +32,11 @@ open class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactor
             val session: Session = holder.entityManager.unwrap(Session::class.java)
             session.doWork(Work { connection: Connection -> bind(connection, context) })
         } catch (ex: Throwable) {
-            abandon(transaction, holder)
+            try {
+                abandon(transaction, holder)
+            } catch (abandonFailure: Throwable) {
+                ex.addSuppressed(abandonFailure)
+            }
             throw ex
         }
     }
@@ -49,7 +54,15 @@ open class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactor
     /** Rolls back and releases a transaction whose tenant binding failed, so nothing half-bound survives. */
     private fun abandon(transaction: Any, holder: EntityManagerHolder) {
         val jpaTransaction = holder.entityManager.transaction
-        if (jpaTransaction.isActive) jpaTransaction.rollback()
-        doCleanupAfterCompletion(transaction)
+        try {
+            if (jpaTransaction.isActive) rollbackBinding(jpaTransaction)
+        } finally {
+            doCleanupAfterCompletion(transaction)
+        }
+    }
+
+    /** Open only so tests can make the rollback itself fail. */
+    protected open fun rollbackBinding(transaction: EntityTransaction) {
+        transaction.rollback()
     }
 }
