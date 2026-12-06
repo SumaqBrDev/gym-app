@@ -5,6 +5,7 @@ import { setupServer } from "msw/node";
 import { Route, Routes } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { configureApi } from "../../../shared/api/mutator";
+import { getGetExerciseQueryKey } from "../../../shared/api/generated/catalog/catalog";
 import { renderWithProviders } from "../../../test/renderWithProviders";
 import { ExerciseDetailPage } from "./ExerciseDetailPage";
 
@@ -59,6 +60,65 @@ describe("custom exercise actions", () => {
 
     expect(await screen.findByRole("heading", { name: "Incline press" })).toBeInTheDocument();
     expect(patches).toEqual([{ name: "Incline press" }]);
+  });
+
+  it("does not let the description be emptied and keeps the form open with a hint", async () => {
+    await render();
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Edit" }));
+    await actor.clear(screen.getByLabelText("Description"));
+    await actor.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("A description cannot be removed; edit it instead.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Description")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    expect(patches).toHaveLength(0);
+
+    await actor.type(screen.getByLabelText("Description"), "Press hard.");
+    expect(screen.queryByText("A description cannot be removed; edit it instead.")).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(patches).toEqual([{ description: "Press hard." }]));
+  });
+
+  it("adopts a change made elsewhere while the edit form is untouched", async () => {
+    const { queryClient } = await render();
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Edit" }));
+    current = { ...current, name: "Renamed by Bea" };
+    await queryClient.invalidateQueries({ queryKey: getGetExerciseQueryKey("e1") });
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Renamed by Bea"));
+    expect(screen.queryByText(/updated elsewhere/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the edit in progress and offers a reload when the exercise changed elsewhere", async () => {
+    const { queryClient } = await render();
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Edit" }));
+    await actor.type(screen.getByLabelText("Name"), " mine");
+    current = { ...current, description: "Changed by Bea" };
+    await queryClient.invalidateQueries({ queryKey: getGetExerciseQueryKey("e1") });
+
+    expect(await screen.findByText(/updated elsewhere/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Bench press mine");
+    await actor.click(screen.getByRole("button", { name: "Reload" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Bench press");
+    expect(screen.getByLabelText("Description")).toHaveValue("Changed by Bea");
+    expect(screen.queryByText(/updated elsewhere/)).not.toBeInTheDocument();
+    expect(patches).toHaveLength(0);
+  });
+
+  it("diffs against the exercise the form was opened with, so a change by another admin is not reverted", async () => {
+    const { queryClient } = await render();
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Edit" }));
+    await actor.type(screen.getByLabelText("Name"), " mine");
+    current = { ...current, description: "Changed by Bea" };
+    await queryClient.invalidateQueries({ queryKey: getGetExerciseQueryKey("e1") });
+    await screen.findByText(/updated elsewhere/);
+    await actor.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(patches).toEqual([{ name: "Bench press mine" }]));
   });
 
   it("removes the media with clearMedia", async () => {

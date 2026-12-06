@@ -355,7 +355,10 @@
         "clearMedia": "Quitar la multimedia actual",
         "create": "Crear ejercicio",
         "save": "Guardar cambios",
-        "uploadInProgress": "Espere a que termine la subida antes de guardar."
+        "uploadInProgress": "Espere a que termine la subida antes de guardar.",
+        "descriptionRequired": "Una descripción no se puede quitar; edítela en su lugar.",
+        "staleNotice": "Este ejercicio fue actualizado en otro lugar. Recargue para ver los valores más recientes; se perderán sus cambios sin guardar.",
+        "reload": "Recargar"
       },
       "delete": {
         "button": "Eliminar",

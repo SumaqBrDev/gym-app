@@ -355,7 +355,10 @@
         "clearMedia": "Remover a mídia atual",
         "create": "Criar exercício",
         "save": "Salvar alterações",
-        "uploadInProgress": "Aguarde o término do envio antes de salvar."
+        "uploadInProgress": "Aguarde o término do envio antes de salvar.",
+        "descriptionRequired": "Uma descrição não pode ser removida; edite-a em vez disso.",
+        "staleNotice": "Este exercício foi atualizado em outro lugar. Recarregue para ver os valores mais recentes; suas alterações não salvas serão perdidas.",
+        "reload": "Recarregar"
       },
       "delete": {
         "button": "Excluir",

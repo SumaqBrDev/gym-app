@@ -1,4 +1,4 @@
-import { useId, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { Exercise } from "../../../shared/api/generated/model";
 import { EQUIPMENT, equipmentKey, MUSCLE_GROUPS, muscleGroupKey } from "../../../shared/catalog/labels";
@@ -20,10 +20,12 @@ interface ExerciseFormProps {
   readonly error?: string | null;
   readonly onSubmit: (values: ExerciseValues) => void;
   readonly onCancel?: () => void;
+  /** Tells the owner whether the fields differ from `initial` (an upload or media removal counts), so it can protect unsaved edits. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
 }
 
 /** Fields of a custom exercise (create or edit): name, description, muscle group, equipment and an optional media upload. */
-export function ExerciseForm({ initial, submitLabel, pending, error, onSubmit, onCancel }: Readonly<ExerciseFormProps>) {
+export function ExerciseForm({ initial, submitLabel, pending, error, onSubmit, onCancel, onDirtyChange }: Readonly<ExerciseFormProps>) {
   const { t } = useTranslation();
   const descriptionId = useId();
   const [name, setName] = useState(initial?.name ?? "");
@@ -33,16 +35,27 @@ export function ExerciseForm({ initial, submitLabel, pending, error, onSubmit, o
   const [mediaId, setMediaId] = useState<string | null>(null);
   const [clearMedia, setClearMedia] = useState(false);
   const [nameError, setNameError] = useState(false);
+  const [descriptionError, setDescriptionError] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const descriptionErrorId = useId();
+  const dirty = initial !== undefined && (
+    name !== initial.name || description !== (initial.description ?? "") || muscleGroup !== initial.muscleGroup
+    || equipment !== initial.equipment || mediaId !== null || clearMedia
+  );
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     // Saving mid-upload would silently drop the media, whichever way the submit was triggered (button or Enter).
     if (uploading) return;
-    if (name.trim() === "") {
-      setNameError(true);
-      return;
-    }
+    // The API cannot clear a description, so an emptied one is refused here instead of being dropped silently.
+    const descriptionRemoved = initial !== undefined && description.trim() === "" && (initial.description ?? "").trim() !== "";
+    setNameError(name.trim() === "");
+    setDescriptionError(descriptionRemoved);
+    if (name.trim() === "" || descriptionRemoved) return;
     onSubmit({ name, description, muscleGroup, equipment, mediaId, clearMedia });
   }
 
@@ -51,7 +64,8 @@ export function ExerciseForm({ initial, submitLabel, pending, error, onSubmit, o
       <TextField label={t("admin.exercises.form.name")} value={name} maxLength={MAX_NAME_LENGTH} error={nameError && name.trim() === "" ? t("admin.exercises.form.nameRequired") : undefined} onChange={(event) => setName(event.target.value)} />
       <div className="flex flex-col gap-gutter-xs">
         <label htmlFor={descriptionId} className="text-body-sm font-label text-light-on-surface">{t("admin.exercises.description")}</label>
-        <textarea id={descriptionId} value={description} maxLength={MAX_DESCRIPTION_LENGTH} rows={4} onChange={(event) => setDescription(event.target.value)} className="rounded-md border border-light-outline bg-light-surface-container-lowest p-gutter-sm text-body-md text-light-on-surface focus:outline-2 focus:outline-light-primary" />
+        <textarea id={descriptionId} value={description} maxLength={MAX_DESCRIPTION_LENGTH} rows={4} aria-invalid={descriptionError ? true : undefined} aria-describedby={descriptionError ? descriptionErrorId : undefined} onChange={(event) => { setDescription(event.target.value); setDescriptionError(false); }} className="rounded-md border border-light-outline bg-light-surface-container-lowest p-gutter-sm text-body-md text-light-on-surface focus:outline-2 focus:outline-light-primary" />
+        {descriptionError ? <p id={descriptionErrorId} role="alert" className="text-body-sm text-light-error">{t("admin.exercises.form.descriptionRequired")}</p> : null}
       </div>
       <SelectField label={t("admin.exercises.muscleGroup")} value={muscleGroup} onChange={(event) => setMuscleGroup(event.target.value as typeof muscleGroup)}>
         {MUSCLE_GROUPS.map((value) => <option key={value} value={value}>{t(muscleGroupKey(value))}</option>)}

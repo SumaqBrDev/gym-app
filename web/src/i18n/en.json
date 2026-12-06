@@ -355,7 +355,10 @@
         "clearMedia": "Remove the current media",
         "create": "Create exercise",
         "save": "Save changes",
-        "uploadInProgress": "Wait for the upload to finish before saving."
+        "uploadInProgress": "Wait for the upload to finish before saving.",
+        "descriptionRequired": "A description cannot be removed; edit it instead.",
+        "staleNotice": "This exercise was updated elsewhere. Reload to see the latest values; your unsaved changes will be lost.",
+        "reload": "Reload"
       },
       "delete": {
         "button": "Delete",
