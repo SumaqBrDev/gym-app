@@ -32,8 +32,8 @@ data class GymResponse(val code: String, val name: String, val logoMediaId: UUID
 data class FlagsResponse(val mustChangePassword: Boolean)
 
 /** Body of `POST /me/password`; mirrors the `ChangePasswordRequest` schema. */
-data class ChangePasswordRequest(val newPassword: String) {
-    /** Never print the password: a data class would, and a request may end up in a log line. */
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String) {
+    /** Never print the passwords: a data class would, and a request may end up in a log line. */
     override fun toString() = "ChangePasswordRequest()"
 }
 
@@ -46,7 +46,7 @@ class MeController(private val getMe: GetMeUseCase, private val changeOwnPasswor
     /** 204 once the new password is accepted and the forced change, if any, is cleared. Reachable while a change is pending. */
     @PostMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun changePassword(@RequestBody request: ChangePasswordRequest) = changeOwnPassword.changePassword(request.newPassword)
+    fun changePassword(@RequestBody request: ChangePasswordRequest) = changeOwnPassword.changePassword(request.currentPassword, request.newPassword)
 
 
     /**

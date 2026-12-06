@@ -44,6 +44,12 @@ interface IdentityProvider {
     fun deleteUser(providerUserId: String)
 
     /**
+     * Whether [password] is the user's current password. A wrong password is a normal answer (false), not a failure.
+     * Anything else the provider cannot answer is an [IdentityProviderUnavailableException].
+     */
+    fun verifyPassword(providerUserId: String, password: String): Boolean
+
+    /**
      * Replaces the user's password and, in the same call, signs the user out of every active session, so the previous
      * password and any session opened with it stop working. The provider's own checks (length, breach list) stay on,
      * hence [UpdatePasswordResult.Rejected].

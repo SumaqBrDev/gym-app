@@ -48,6 +48,10 @@ class AccountProblems {
     fun passwordRejected(failure: PasswordException.PasswordRejected) =
         problem(HttpStatus.UNPROCESSABLE_CONTENT, "PASSWORD_REJECTED", "Password rejected", failure.message)
 
+    @ExceptionHandler(PasswordException.CurrentPasswordInvalid::class)
+    fun currentPasswordInvalid(failure: PasswordException.CurrentPasswordInvalid) =
+        problem(HttpStatus.UNPROCESSABLE_CONTENT, "CURRENT_PASSWORD_INVALID", "Current password invalid", failure.message)
+
     @ExceptionHandler(ProvisioningException.GymMismatch::class)
     fun gymMismatch() = problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden")
 

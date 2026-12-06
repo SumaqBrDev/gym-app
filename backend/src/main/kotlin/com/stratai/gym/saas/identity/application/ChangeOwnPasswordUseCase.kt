@@ -11,7 +11,8 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
- * The caller sets their own password (account-provisioning: Forced password change). Clerk judges the new
+ * The caller sets their own password (account-provisioning: Forced password change). The caller must prove the
+ * current password first, so a hijacked session cannot lock the owner out. Clerk judges the new
  * password (length, breach list); only when it accepts does the local flag clear, so a rejected password leaves
  * the user exactly where they were. The Clerk call runs outside any transaction (see [CoordinatorUseCase]).
  * The password is never logged.
@@ -25,13 +26,18 @@ class ChangeOwnPasswordUseCase(
     private val events: ApplicationEventPublisher,
     private val tx: TransactionTemplate,
 ) {
-    fun changePassword(newPassword: String) {
+    fun changePassword(currentPassword: String, newPassword: String) {
+        if (currentPassword.length !in 1..MAX_LENGTH || newPassword.length > MAX_LENGTH) {
+            throw ProvisioningException.Invalid("The current password is required and passwords have at most $MAX_LENGTH characters")
+        }
         // Clerk's own minimum is the binding rule; checking it here only spares a round trip for the obvious case.
         if (newPassword.length < MIN_LENGTH) throw PasswordException.PasswordRejected("The password must have at least $MIN_LENGTH characters")
         val callerId = TenantContextHolder.require().userId ?: throw PasswordException.NotAllowed()
         val providerUserId = tx.execute { users.findById(callerId)?.clerkUserId }
             ?: throw PasswordException.AccountNotActive()
         val result = try {
+            // A stolen session alone must not be enough to take over the account: prove knowledge of the current password.
+            if (!identity.verifyPassword(providerUserId, currentPassword)) throw PasswordException.CurrentPasswordInvalid()
             identity.updatePassword(providerUserId, newPassword)
         } catch (e: IdentityProviderUnavailableException) {
             logger.warn("Could not change the password of user {}: {}", callerId, e.javaClass.simpleName)
@@ -51,6 +57,7 @@ class ChangeOwnPasswordUseCase(
 
     private companion object {
         const val MIN_LENGTH = 8
+        const val MAX_LENGTH = 128
         val logger = LoggerFactory.getLogger(ChangeOwnPasswordUseCase::class.java)
     }
 }

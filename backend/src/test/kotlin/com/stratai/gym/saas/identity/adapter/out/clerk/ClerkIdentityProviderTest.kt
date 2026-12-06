@@ -172,6 +172,47 @@ class ClerkIdentityProviderTest {
         }
     }
 
+    @Test
+    fun `verifyPassword posts the password to verify_password and reads the verdict`() {
+        server.stubFor(post(urlEqualTo("/v1/users/user_abc/verify_password")).willReturn(okJson("""{"verified":true}""")))
+        assertTrue(provider.verifyPassword("user_abc", PASSWORD))
+        server.verify(
+            postRequestedFor(urlEqualTo("/v1/users/user_abc/verify_password"))
+                .withHeader("Authorization", equalTo("Bearer $SECRET"))
+                .withRequestBody(equalToJson("""{"password":"$PASSWORD"}""")),
+        )
+
+        server.stubFor(post(urlEqualTo("/v1/users/user_abc/verify_password")).willReturn(okJson("""{"verified":false}""")))
+        assertFalse(provider.verifyPassword("user_abc", PASSWORD))
+    }
+
+    @Test
+    fun `a 4xx password mismatch from verify_password means the password does not match`() {
+        listOf(400, 422).forEach { status ->
+            server.stubFor(post(urlEqualTo("/v1/users/user_abc/verify_password")).willReturn(clerkError(status, "incorrect_password", "password")))
+            assertFalse(provider.verifyPassword("user_abc", PASSWORD), "HTTP $status")
+        }
+    }
+
+    @Test
+    fun `verifyPassword fails on operational errors and unusable answers without echoing secrets`() {
+        val failures = listOf(
+            aResponse().withStatus(401).withBody("password=$PASSWORD"),
+            aResponse().withStatus(404).withBody("password=$PASSWORD"),
+            aResponse().withStatus(503).withBody("password=$PASSWORD"),
+            aResponse().withStatus(200).withBody("{}"),
+            aResponse().withStatus(200).withBody("not json"),
+        ).map { response ->
+            server.stubFor(post(urlEqualTo("/v1/users/user_abc/verify_password")).willReturn(response))
+            assertFailsWith<IdentityProviderUnavailableException> { provider.verifyPassword("user_abc", PASSWORD) }
+        }
+
+        failures.forEach { failure ->
+            val text = generateSequence<Throwable>(failure) { it.cause }.joinToString { it.message.orEmpty() }
+            assertFalse(text.contains(SECRET) || text.contains(PASSWORD), "failure leaked a credential: $text")
+        }
+    }
+
     private companion object {
         const val SECRET = "sk_test_super_secret_value"
         const val PASSWORD = "Zq9!hunter2-Pwd#7x"

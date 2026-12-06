@@ -14,6 +14,9 @@ sealed class PasswordException(message: String) : RuntimeException(message) {
     /** The new password does not meet the identity provider's rules (too short, too weak, breached). */
     class PasswordRejected(message: String) : PasswordException(message)
 
+    /** The caller's current password, sent to authorize the change, does not match. */
+    class CurrentPasswordInvalid : PasswordException("The current password is incorrect")
+
     /** The identity provider or the local write failed; the request may be retried. */
     class Unavailable(message: String) : PasswordException(message)
 }

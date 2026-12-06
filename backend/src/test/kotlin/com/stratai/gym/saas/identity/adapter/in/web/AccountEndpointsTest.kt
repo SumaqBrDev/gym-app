@@ -151,7 +151,7 @@ class AccountEndpointsTest @Autowired constructor(
         me(trainer).andExpect(status().isOk).andExpect(jsonPath("$.flags.mustChangePassword").value(true))
         createUser(trainer, body).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"))
 
-        changePassword(trainer, """{"newPassword":"${password}-changed"}""").andExpect(status().isNoContent)
+        changePassword(trainer, """{"currentPassword":"$password","newPassword":"${password}-changed"}""").andExpect(status().isNoContent)
 
         me(trainer).andExpect(jsonPath("$.flags.mustChangePassword").value(false))
         createUser(trainer, body).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("FORBIDDEN"))
@@ -319,7 +319,7 @@ class AccountEndpointsTest @Autowired constructor(
         val member = seedUser(gym, "MEMBER", mustChange = true)
         me(member).andExpect(jsonPath("$.flags.mustChangePassword").value(true))
 
-        changePassword(member, """{"newPassword":"a-compliant-password"}""").andExpect(status().isNoContent)
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":"a-compliant-password"}""").andExpect(status().isNoContent)
 
         assertEquals(listOf(member.clerkId to "a-compliant-password"), clerk.updates.toList())
         assertFalse(mustChange(member.id))
@@ -331,12 +331,12 @@ class AccountEndpointsTest @Autowired constructor(
         val member = seedUser(seedGym(), "MEMBER", mustChange = true)
         clerk.updateScript += UpdatePasswordResult.Rejected
 
-        changePassword(member, """{"newPassword":"short"}""")
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":"short"}""")
             .andExpect(status().isUnprocessableContent)
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.code").value("PASSWORD_REJECTED"))
             .andExpect(jsonPath("$.detail", startsWith("The password")))
-        changePassword(member, """{"newPassword":"a-breached-password"}""")
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":"a-breached-password"}""")
             .andExpect(status().isUnprocessableContent)
             .andExpect(jsonPath("$.code").value("PASSWORD_REJECTED"))
 
@@ -347,16 +347,52 @@ class AccountEndpointsTest @Autowired constructor(
     fun `a malformed password request, an outage and a missing token are refused without echoing the password`() {
         val member = seedUser(seedGym(), "MEMBER", mustChange = true)
 
-        changePassword(member, """{"newPassword":["12345678"]}""")
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":["12345678"]}""")
             .andExpect(status().isBadRequest)
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("12345678"))))
         changePassword(member, "{}").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        changePassword(member, """{"newPassword":"a-compliant-password"}""")
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 
         clerk.down = true
-        changePassword(member, """{"newPassword":"a-compliant-password"}""").andExpect(status().isServiceUnavailable)
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":"a-compliant-password"}""").andExpect(status().isServiceUnavailable)
         assertTrue(mustChange(member.id))
 
-        mvc.perform(post("/me/password").contentType(MediaType.APPLICATION_JSON).content("""{"newPassword":"a-compliant-password"}"""))
+        mvc.perform(post("/me/password").contentType(MediaType.APPLICATION_JSON).content("""{"currentPassword":"the-current-password","newPassword":"a-compliant-password"}"""))
             .andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `a wrong current password is a 422 CURRENT_PASSWORD_INVALID and nothing changes`() {
+        val member = seedUser(seedGym(), "MEMBER", mustChange = true)
+        clerk.currentPassword = "the-real-current-password"
+
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":"a-compliant-password"}""")
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("CURRENT_PASSWORD_INVALID"))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("the-current-password"))))
+
+        assertTrue(clerk.updates.isEmpty())
+        assertTrue(mustChange(member.id))
+    }
+
+    @Test
+    fun `passwords over 128 characters and bodies over 4 KB are a 400 VALIDATION_FAILED without echoing the password`() {
+        val member = seedUser(seedGym(), "MEMBER", mustChange = true)
+        val tooLong = "x".repeat(129)
+
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":"$tooLong"}""")
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(tooLong))))
+        changePassword(member, """{"currentPassword":"$tooLong","newPassword":"a-compliant-password"}""")
+            .andExpect(status().isBadRequest)
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":"a-compliant-password","padding":"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"}""")
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+
+        assertTrue(clerk.updates.isEmpty())
     }
 }

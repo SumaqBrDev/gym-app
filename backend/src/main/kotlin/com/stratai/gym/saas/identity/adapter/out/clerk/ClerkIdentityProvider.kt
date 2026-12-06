@@ -66,6 +66,21 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         if (!response.status.is2xxSuccessful && response.status.value() != NOT_FOUND) unexpected("delete user", response.status)
     }
 
+    override fun verifyPassword(providerUserId: String, password: String): Boolean {
+        val body = json.writeValueAsString(mapOf("password" to password))
+        val response = call("verify password") {
+            client.post().uri("/v1/users/{id}/verify_password", providerUserId).contentType(MediaType.APPLICATION_JSON).body(body)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        return when {
+            response.status.is2xxSuccessful ->
+                parse(response.body, "verify password").path("verified").takeIf { it.isBoolean }?.asBoolean() ?: unusable("verify password")
+            // Clerk answers a wrong password with a client error; every other status is an operational failure.
+            response.status.value() == BAD_REQUEST || response.status.value() == UNPROCESSABLE -> false
+            else -> unexpected("verify password", response.status)
+        }
+    }
+
     override fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult {
         val body = json.writeValueAsString(mapOf("password" to password, "skip_password_checks" to false, "sign_out_of_other_sessions" to true))
         val response = call("update password") {
@@ -125,5 +140,6 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
     private companion object {
         const val UNPROCESSABLE = 422
         const val NOT_FOUND = 404
+        const val BAD_REQUEST = 400
     }
 }

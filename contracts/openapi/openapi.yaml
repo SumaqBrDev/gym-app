@@ -32,8 +32,11 @@ paths:
       operationId: changeMyPassword
       summary: Set the caller's own password
       description: >-
-        Clerk validates the new password (minimum 8 characters, not breached). On success `flags.mustChangePassword`
-        is cleared. Allowed while a password change is pending, which is its purpose.
+        The caller must send their `currentPassword`, which is verified before anything changes, so a hijacked session
+        alone cannot take over the account. Clerk then validates the new password (8 to 128 characters, not breached).
+        On success every session of the user is signed out, the current one included (the client must sign in again),
+        and `flags.mustChangePassword` is cleared. Allowed while a password change is pending, which is its purpose.
+        The request body is limited to 4 KB.
       tags: [identity]
       requestBody:
         required: true
@@ -51,7 +54,7 @@ paths:
         "403":
           $ref: "#/components/responses/ForbiddenOrBlocked"
         "422":
-          $ref: "#/components/responses/PasswordRejected"
+          $ref: "#/components/responses/PasswordChangeRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /users:
@@ -260,11 +263,17 @@ components:
           description: The regenerated password, shown once; the user must change it at their next login.
     ChangePasswordRequest:
       type: object
-      required: [newPassword]
+      required: [currentPassword, newPassword]
       properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The caller's current password, verified before the new one is set.
         newPassword:
           type: string
           minLength: 8
+          maxLength: 128
     ErrorCode:
       type: string
       description: Stable machine-readable error code; clients switch on this, never on `detail`.
@@ -357,6 +366,27 @@ components:
         code:
           type: string
           enum: [PASSWORD_REJECTED]
+    CurrentPasswordInvalidProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 422 when the `currentPassword` of a password change does not
+        match. Own `code` enum, same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [CURRENT_PASSWORD_INVALID]
     BlockedProblem:
       type: object
       description: >-
@@ -415,6 +445,16 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/PasswordRejectedProblem"
+    PasswordChangeRejected:
+      description: >-
+        The current password does not match (`CURRENT_PASSWORD_INVALID`), or the identity provider refused the new
+        password (`PASSWORD_REJECTED`; the problem `detail` states why)
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/CurrentPasswordInvalidProblem"
+              - $ref: "#/components/schemas/PasswordRejectedProblem"
     ServiceUnavailable:
       description: A dependency is temporarily unavailable; retry after the indicated delay
       headers:

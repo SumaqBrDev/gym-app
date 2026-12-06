@@ -56,6 +56,10 @@ class PasswordUseCasesTest @Autowired constructor(
         }
     }
 
+    private companion object {
+        const val CURRENT = "the-current-password"
+    }
+
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 
     @AfterTest
@@ -209,7 +213,7 @@ class PasswordUseCasesTest @Autowired constructor(
     fun `a user sets their own password and the change flag is cleared`() {
         val member = seedUser(seedGym(), Role.MEMBER, mustChange = true)
 
-        actingAs(member) { change.changePassword("a-compliant-password") }
+        actingAs(member) { change.changePassword(CURRENT, "a-compliant-password") }
 
         assertEquals(listOf(member.clerkId to "a-compliant-password"), clerk.updates.toList())
         assertFalse(mustChange(member))
@@ -220,7 +224,7 @@ class PasswordUseCasesTest @Autowired constructor(
     fun `a voluntary change by a user who owed none publishes no event`() {
         val member = seedUser(seedGym(), Role.MEMBER, mustChange = false)
 
-        actingAs(member) { change.changePassword("a-compliant-password") }
+        actingAs(member) { change.changePassword(CURRENT, "a-compliant-password") }
 
         assertEquals(1, clerk.updates.size)
         assertTrue(member.id !in events.users)
@@ -230,7 +234,7 @@ class PasswordUseCasesTest @Autowired constructor(
     fun `a short password is rejected locally and the flag stays`() {
         val member = seedUser(seedGym(), Role.MEMBER, mustChange = true)
 
-        assertFailsWith<PasswordException.PasswordRejected> { actingAs(member) { change.changePassword("short") } }
+        assertFailsWith<PasswordException.PasswordRejected> { actingAs(member) { change.changePassword(CURRENT, "short") } }
 
         assertTrue(clerk.updates.isEmpty())
         assertTrue(mustChange(member))
@@ -241,11 +245,52 @@ class PasswordUseCasesTest @Autowired constructor(
         val member = seedUser(seedGym(), Role.MEMBER, mustChange = true)
         clerk.updateScript += UpdatePasswordResult.Rejected
 
-        assertFailsWith<PasswordException.PasswordRejected> { actingAs(member) { change.changePassword("a-breached-password") } }
+        assertFailsWith<PasswordException.PasswordRejected> { actingAs(member) { change.changePassword(CURRENT, "a-breached-password") } }
         assertTrue(mustChange(member))
 
         clerk.down = true
-        assertFailsWith<PasswordException.Unavailable> { actingAs(member) { change.changePassword("a-compliant-password") } }
+        assertFailsWith<PasswordException.Unavailable> { actingAs(member) { change.changePassword(CURRENT, "a-compliant-password") } }
         assertTrue(mustChange(member))
+    }
+
+    @Test
+    fun `the current password is verified before the new one is set, and a wrong one changes nothing`() {
+        val member = seedUser(seedGym(), Role.MEMBER, mustChange = true)
+        clerk.currentPassword = CURRENT
+
+        assertFailsWith<PasswordException.CurrentPasswordInvalid> {
+            actingAs(member) { change.changePassword("not-the-current-one", "a-compliant-password") }
+        }
+        assertTrue(clerk.updates.isEmpty(), "the new password must not reach Clerk")
+        assertTrue(mustChange(member))
+
+        actingAs(member) { change.changePassword(CURRENT, "a-compliant-password") }
+        assertEquals(listOf(member.clerkId to "not-the-current-one", member.clerkId to CURRENT), clerk.verifications.toList())
+        assertEquals(listOf(member.clerkId to "a-compliant-password"), clerk.updates.toList())
+        assertFalse(mustChange(member))
+    }
+
+    @Test
+    fun `a Clerk outage while verifying the current password is retryable and sets nothing`() {
+        val member = seedUser(seedGym(), Role.MEMBER, mustChange = true)
+        clerk.down = true
+
+        assertFailsWith<PasswordException.Unavailable> { actingAs(member) { change.changePassword(CURRENT, "a-compliant-password") } }
+
+        assertTrue(mustChange(member))
+    }
+
+    @Test
+    fun `passwords longer than 128 characters or an empty current password are invalid and never reach Clerk`() {
+        val member = seedUser(seedGym(), Role.MEMBER, mustChange = true)
+        val tooLong = "x".repeat(129)
+
+        assertFailsWith<ProvisioningException.Invalid> { actingAs(member) { change.changePassword(CURRENT, tooLong) } }
+        assertFailsWith<ProvisioningException.Invalid> { actingAs(member) { change.changePassword(tooLong, "a-compliant-password") } }
+        assertFailsWith<ProvisioningException.Invalid> { actingAs(member) { change.changePassword("", "a-compliant-password") } }
+        actingAs(member) { change.changePassword("y".repeat(128), "z".repeat(128)) }
+
+        assertEquals(1, clerk.verifications.size)
+        assertEquals(1, clerk.updates.size)
     }
 }

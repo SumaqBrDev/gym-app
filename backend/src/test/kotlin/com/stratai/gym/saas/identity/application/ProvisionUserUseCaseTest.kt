@@ -64,6 +64,18 @@ class FakeIdentityProvider : IdentityProvider {
     val updates = CopyOnWriteArrayList<Pair<String, String>>()
     val updateScript = ArrayDeque<UpdatePasswordResult>()
 
+    /** Every password checked through [verifyPassword], as (provider id, password). */
+    val verifications = CopyOnWriteArrayList<Pair<String, String>>()
+
+    /** The password [verifyPassword] accepts; null accepts any, as for a user whose current password is whatever the test sends. */
+    @Volatile var currentPassword: String? = null
+
+    override fun verifyPassword(providerUserId: String, password: String): Boolean {
+        verifications += providerUserId to password
+        if (down) throw IdentityProviderUnavailableException("down")
+        return currentPassword?.let { it == password } ?: true
+    }
+
     override fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult {
         updates += providerUserId to password
         if (down) throw IdentityProviderUnavailableException("down")
@@ -72,7 +84,7 @@ class FakeIdentityProvider : IdentityProvider {
 
     fun reset() {
         created.clear(); deleted.clear(); script.clear(); existing.clear(); down = false; onCreate = null
-        updates.clear(); updateScript.clear()
+        updates.clear(); updateScript.clear(); verifications.clear(); currentPassword = null
     }
 }
 
