@@ -43,9 +43,19 @@ Every authenticated request MUST be mapped from the verified Clerk `sub` to a lo
 
 The backend MUST verify the Clerk session JWT signature, expiry and issuer via JWKS. Requests with missing, expired or invalid tokens MUST be rejected with 401.
 
+The token MUST also carry `exp`, `iat` and `sub`, MUST be signed with RS256, and MUST NOT belong to a Clerk session whose status is `pending`. When the `azp` claim is present it MUST be one of the configured allowed parties; an **absent `azp` is accepted** (Clerk omits it for some token types, and tokens minted from a JWT template share the signing key and issuer). `azp` is therefore not an authorisation gate: the gate is the `sub` -> local `app_user` lookup, and a valid token whose `sub` has no active local user MUST be refused. The `iss` claim MUST match the configured issuer exactly. A 401 carries a bare `WWW-Authenticate: Bearer` challenge without error details.
+
 #### Scenario: Missing or tampered token
 - WHEN a request has no bearer token or a modified signature
 - THEN the response is 401
+
+#### Scenario: Token without expiry or from a pending session
+- WHEN a validly signed token has no `exp` or `iat`, or carries `sts` = `pending`
+- THEN the response is 401
+
+#### Scenario: Key set unavailable
+- WHEN the Clerk key set cannot be fetched within the timeout
+- THEN the response is 401 and the request does not hang
 
 ### Requirement: Roles
 
