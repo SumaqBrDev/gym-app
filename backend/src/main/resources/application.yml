@@ -20,3 +20,7 @@ clerk:
   frontend-api: ${CLERK_FRONTEND_API}
   # Comma-separated origins allowed in the token `azp` claim.
   allowed-parties: ${CLERK_ALLOWED_PARTIES}
+  api:
+    # Clerk Backend API (user provisioning). The secret key is mandatory: startup fails loudly without it.
+    url: ${CLERK_API_URL:https://api.clerk.com}
+    secret-key: ${CLERK_SECRET_KEY}

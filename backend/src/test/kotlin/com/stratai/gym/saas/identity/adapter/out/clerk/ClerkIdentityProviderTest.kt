@@ -1,0 +1,136 @@
+package com.stratai.gym.saas.identity.adapter.out.clerk
+
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.containing
+import com.github.tomakehurst.wiremock.client.WireMock.delete
+import com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.equalTo
+import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
+import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.okJson
+import com.github.tomakehurst.wiremock.client.WireMock.post
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import com.stratai.gym.saas.identity.application.CreateUserResult
+import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
+import com.stratai.gym.saas.shared.UserId
+import java.time.Duration
+import java.util.UUID
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The Clerk Backend API client, against a WireMock Clerk (account-provisioning: Generated password, Atomic provisioning). */
+class ClerkIdentityProviderTest {
+    private val server = WireMockServer(options().dynamicPort()).apply { start() }
+    private val externalId = UserId(UUID.randomUUID())
+    private val provider = ClerkIdentityProvider(
+        ClerkApiProperties(
+            url = server.baseUrl(),
+            secretKey = SECRET,
+            connectTimeout = Duration.ofMillis(500),
+            readTimeout = Duration.ofMillis(500),
+        ),
+    )
+
+    @AfterTest
+    fun stop() = server.stop()
+
+    private fun create(password: String = PASSWORD) = provider.createUser("fitcentral_ana", password, externalId)
+
+    private fun clerkError(status: Int, code: String, param: String) = aResponse().withStatus(status)
+        .withHeader("Content-Type", "application/json")
+        .withBody("""{"errors":[{"code":"$code","message":"m","long_message":"l","meta":{"param_name":"$param"}}]}""")
+
+    @Test
+    fun `createUser posts the composed username, password and external id with the secret key`() {
+        server.stubFor(post(urlEqualTo("/v1/users")).willReturn(okJson("""{"id":"user_123","object":"user"}""")))
+
+        val result = create()
+
+        assertEquals(CreateUserResult.Created("user_123"), result)
+        server.verify(
+            postRequestedFor(urlEqualTo("/v1/users"))
+                .withHeader("Authorization", equalTo("Bearer $SECRET"))
+                .withRequestBody(
+                    equalToJson(
+                        """{"username":"fitcentral_ana","password":"$PASSWORD","external_id":"$externalId"}""",
+                    ),
+                ),
+        )
+    }
+
+    @Test
+    fun `a breached or weak password is reported as rejected so the caller can regenerate`() {
+        server.stubFor(post(urlEqualTo("/v1/users")).willReturn(clerkError(422, "form_password_pwned", "password")))
+        assertEquals(CreateUserResult.PasswordRejected, create())
+
+        server.stubFor(post(urlEqualTo("/v1/users")).willReturn(clerkError(422, "form_password_length_too_short", "password")))
+        assertEquals(CreateUserResult.PasswordRejected, create())
+    }
+
+    @Test
+    fun `an existing username is reported as taken`() {
+        server.stubFor(post(urlEqualTo("/v1/users")).willReturn(clerkError(422, "form_identifier_exists", "username")))
+
+        assertEquals(CreateUserResult.UsernameTaken, create())
+    }
+
+    @Test
+    fun `server errors, unexpected statuses and timeouts are unavailable and never echo secrets`() {
+        server.stubFor(post(urlEqualTo("/v1/users")).willReturn(aResponse().withStatus(503).withBody("password=$PASSWORD")))
+        val serverError = assertFailsWith<IdentityProviderUnavailableException> { create() }
+
+        server.stubFor(post(urlEqualTo("/v1/users")).willReturn(clerkError(422, "form_param_format_invalid", "username")))
+        val unexpected = assertFailsWith<IdentityProviderUnavailableException> { create() }
+
+        server.stubFor(post(urlEqualTo("/v1/users")).willReturn(okJson("{}").withFixedDelay(2_000)))
+        val timeout = assertFailsWith<IdentityProviderUnavailableException> { create() }
+
+        listOf(serverError, unexpected, timeout).forEach { failure ->
+            val text = generateSequence<Throwable>(failure) { it.cause }.joinToString { it.message.orEmpty() }
+            assertFalse(text.contains(SECRET) || text.contains(PASSWORD), "failure leaked a credential: $text")
+        }
+    }
+
+    @Test
+    fun `findByExternalId returns the Clerk id or null`() {
+        server.stubFor(
+            get(urlPathEqualTo("/v1/users")).withQueryParam("external_id", equalTo(externalId.toString()))
+                .willReturn(okJson("""[{"id":"user_abc"}]""")),
+        )
+        assertEquals("user_abc", provider.findByExternalId(externalId))
+
+        server.stubFor(get(urlPathEqualTo("/v1/users")).willReturn(okJson("[]")))
+        assertNull(provider.findByExternalId(externalId))
+
+        server.stubFor(get(urlPathEqualTo("/v1/users")).willReturn(aResponse().withStatus(500)))
+        assertFailsWith<IdentityProviderUnavailableException> { provider.findByExternalId(externalId) }
+    }
+
+    @Test
+    fun `deleteUser removes the Clerk user, treats not found as done and fails on server errors`() {
+        server.stubFor(delete(urlEqualTo("/v1/users/user_abc")).willReturn(okJson("""{"deleted":true}""")))
+        provider.deleteUser("user_abc")
+        server.verify(deleteRequestedFor(urlEqualTo("/v1/users/user_abc")).withHeader("Authorization", containing("Bearer")))
+
+        server.stubFor(delete(urlEqualTo("/v1/users/user_gone")).willReturn(aResponse().withStatus(404)))
+        provider.deleteUser("user_gone")
+
+        server.stubFor(delete(urlEqualTo("/v1/users/user_err")).willReturn(aResponse().withStatus(502)))
+        assertFailsWith<IdentityProviderUnavailableException> { provider.deleteUser("user_err") }
+        assertTrue(server.findAll(deleteRequestedFor(urlEqualTo("/v1/users/user_err"))).size == 1)
+    }
+
+    private companion object {
+        const val SECRET = "sk_test_super_secret_value"
+        const val PASSWORD = "Zq9!hunter2-Pwd#7x"
+    }
+}

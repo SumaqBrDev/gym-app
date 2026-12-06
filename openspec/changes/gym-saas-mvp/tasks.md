@@ -82,7 +82,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 ## Phase 4: Account provisioning (PR 4)
 
 - [x] 4.1 RED/GREEN: CSPRNG 16-char password generator (account-provisioning: Generated password)
-- [ ] 4.2 RED/GREEN: `adapter/out/clerk` Clerk Backend API client behind `identity` port, WireMock tests (422 breached, 422 exists, 5xx)
+- [x] 4.2 RED/GREEN: `adapter/out/clerk` Clerk Backend API client behind `identity` port, WireMock tests (422 breached, 422 exists, 5xx)
 - [ ] 4.3 RED/GREEN: local-first provisioning use case, `Idempotency-Key`, compensation (Atomic provisioning, Username uniqueness)
 - [ ] 4.4 RED/GREEN: `POST /users`, `POST /users/{id}/password-reset`, `POST /me/password` + `must_change_password` flow (Password regeneration, Forced password change)
   - MUST publish `shared.UserChanged(userId)` whenever `must_change_password` changes (password reset, forced change). Until published, the principal cache (PR 3b) is stale for up to its 60 s TTL.

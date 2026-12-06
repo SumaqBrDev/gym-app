@@ -1,0 +1,106 @@
+package com.stratai.gym.saas.identity.adapter.out.clerk
+
+import com.stratai.gym.saas.identity.application.CreateUserResult
+import com.stratai.gym.saas.identity.application.IdentityProvider
+import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
+import com.stratai.gym.saas.shared.UserId
+import java.net.http.HttpClient
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatusCode
+import org.springframework.http.MediaType
+import org.springframework.http.client.JdkClientHttpRequestFactory
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+
+/**
+ * [IdentityProvider] backed by the Clerk Backend API (`/v1/users`), authenticated with the secret key.
+ *
+ * Failure messages carry the operation and HTTP status only: never the secret key, a password or a
+ * response body, so nothing sensitive can reach a log through an exception.
+ */
+class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
+
+    private val json = JsonMapper.builder().build()
+
+    private val client: RestClient = RestClient.builder()
+        .baseUrl(properties.baseUrl)
+        .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer ${properties.secretKey}")
+        .requestFactory(
+            JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(properties.connectTimeout).build())
+                .apply { setReadTimeout(properties.readTimeout) },
+        )
+        .build()
+
+    override fun createUser(username: String, password: String, externalId: UserId): CreateUserResult {
+        val body = json.writeValueAsString(
+            mapOf("username" to username, "password" to password, "external_id" to externalId.toString()),
+        )
+        val response = call("create user") {
+            client.post().uri("/v1/users").contentType(MediaType.APPLICATION_JSON).body(body)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        return when {
+            response.status.is2xxSuccessful -> CreateUserResult.Created(parse(response.body, "create user").stringField("id") ?: unusable("create user"))
+            response.status.value() == UNPROCESSABLE -> classifyRejection(response.body)
+            else -> unexpected("create user", response.status)
+        }
+    }
+
+    override fun findByExternalId(externalId: UserId): String? {
+        val response = call("find user") {
+            client.get().uri("/v1/users?external_id={id}", externalId.toString())
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        if (!response.status.is2xxSuccessful) unexpected("find user", response.status)
+        return parse(response.body, "find user").firstOrNull()?.stringField("id")
+    }
+
+    override fun deleteUser(providerUserId: String) {
+        val response = call("delete user") {
+            client.delete().uri("/v1/users/{id}", providerUserId)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        if (!response.status.is2xxSuccessful && response.status.value() != NOT_FOUND) unexpected("delete user", response.status)
+    }
+
+    /** Clerk reports 422 with a list of field errors; only the two known causes are actionable. */
+    private fun classifyRejection(body: String): CreateUserResult {
+        // toList() first: JsonNode declares its own `map`, which would shadow the Kotlin one.
+        val errors = parse(body, "create user").path("errors").toList()
+        val codes = errors.map { it.stringField("code").orEmpty() }
+        val params = errors.map { it.path("meta").stringField("param_name").orEmpty() }
+        return when {
+            "form_identifier_exists" in codes -> CreateUserResult.UsernameTaken
+            "password" in params -> CreateUserResult.PasswordRejected
+            else -> throw IdentityProviderUnavailableException("Clerk rejected create user with an unrecognised 422")
+        }
+    }
+
+    private fun parse(body: String, operation: String): JsonNode =
+        runCatching { json.readTree(body) }.getOrElse { unusable(operation) }
+
+    private fun JsonNode.stringField(name: String): String? = path(name).takeIf { it.isString }?.asString()
+
+    private fun <T> call(operation: String, block: () -> T): T =
+        try {
+            block()
+        } catch (e: RestClientException) {
+            // Only the exception class is kept as the cause detail: its message may include the URL or body.
+            throw IdentityProviderUnavailableException("Clerk $operation failed: ${e.javaClass.simpleName}")
+        }
+
+    private fun unexpected(operation: String, status: HttpStatusCode): Nothing =
+        throw IdentityProviderUnavailableException("Clerk $operation returned HTTP ${status.value()}")
+
+    private fun unusable(operation: String): Nothing =
+        throw IdentityProviderUnavailableException("Clerk $operation returned an unusable response")
+
+    private class Response(val status: HttpStatusCode, val body: String)
+
+    private companion object {
+        const val UNPROCESSABLE = 422
+        const val NOT_FOUND = 404
+    }
+}
