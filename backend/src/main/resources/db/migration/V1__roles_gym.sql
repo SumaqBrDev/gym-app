@@ -9,9 +9,14 @@ begin
 end
 $$;
 
+-- Nobody gets the schema by default; the app role is granted usage explicitly.
+revoke all on schema public from public;
 grant usage on schema public to gym_app;
 
 -- Every table created later by the migration owner is automatically usable by the app role.
+-- IMPORTANT: `alter default privileges` only covers objects created by the role that runs it, so
+-- Flyway MUST run as `gym_owner`; running migrations as any other role leaves new tables without
+-- grants for `gym_app`.
 alter default privileges in schema public grant select, insert, update, delete on tables to gym_app;
 alter default privileges in schema public grant usage, select on sequences to gym_app;
 
