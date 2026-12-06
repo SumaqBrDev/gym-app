@@ -7,6 +7,7 @@ import { equipmentKey, muscleGroupKey } from "../../../shared/catalog/labels";
 import { useSignedUrlRefreshOnError } from "../../../shared/media/useSignedUrlRefreshOnError";
 import { Button } from "../../../shared/ui/Button";
 import { EditPlatformExercise } from "./EditPlatformExercise";
+import { RetirePlatformExerciseButton } from "./RetirePlatformExerciseButton";
 import { EXERCISE_LANGUAGES, translationFor } from "./translationFor";
 
 /** One row of the global catalog: summary and a toggle that opens the preview with every translation. */
@@ -45,7 +46,12 @@ export function PlatformExerciseItem({ exercise }: Readonly<{ exercise: Platform
               </div>
             ))}
           </dl>
-          {exercise.archived ? null : <div><Button type="button" onClick={() => setEditing(true)}>{t("platform.exercises.edit")}</Button></div>}
+          {exercise.archived ? null : (
+            <div className="flex flex-wrap gap-gutter-sm">
+              <Button type="button" onClick={() => setEditing(true)}>{t("platform.exercises.edit")}</Button>
+              <RetirePlatformExerciseButton exercise={exercise} />
+            </div>
+          )}
           <ExerciseMedia name={name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={media.onError} onLoad={media.onLoad} />
         </div>
       ) : null}

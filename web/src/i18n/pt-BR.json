@@ -218,6 +218,13 @@
         "save": "Salvar alterações",
         "staleNotice": "Este exercício foi atualizado em outro lugar. Recarregue para ver os valores mais recentes; suas alterações não salvas serão perdidas.",
         "reload": "Recarregar"
+      },
+      "retire": {
+        "button": "Aposentar",
+        "title": "Aposentar exercício",
+        "intro": "Aposentar {{name}}? Ele deixa de aparecer ao explorar o catálogo de qualquer academia, mas as academias o mantêm no histórico: os programas e registros que já o usam ficam como estão.",
+        "confirm": "Aposentar exercício",
+        "confirming": "Aposentando..."
       }
     }
   },

@@ -160,9 +160,10 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 12: Web catalog and programs (PR 12)
 
-- [ ] 12.1 Catalog browse/create pages with media upload for admin and superadmin
-  - Gym admin side done in PR 12b (`/admin/exercises`: list, detail, create, edit, delete). Superadmin `/platform/exercises` is PR 12c; tick when done.
+- [x] 12.1 Catalog browse/create pages with media upload for admin and superadmin
+  - Gym admin side done in PR 12b (`/admin/exercises`: list, detail, create, edit, delete). Superadmin side done in PR 12c (`/platform/exercises`: paged list with Retired badge and trilingual preview, create, edit, retire).
   - API gaps found in 12b: `PATCH /exercises/{id}` cannot clear a description (the form does not send an emptied one); list items carry no usage count, so the delete dialog cannot say whether the exercise will be archived or removed.
+  - API gaps found in 12c: `GET /platform/exercises` has no muscle-group, equipment or search filters and there is no `GET /platform/exercises/{id}`, so the page pages the list and previews/edits from list items; `PATCH /platform/exercises/{id}` has no `clearMedia`, so global media can only be replaced.
 - [ ] 12.2 Program builder (days by weekday, exercises, sets/reps) and assignment to members
 
 ## Phase 13: Workout and progress (PR 13a, PR 13b)

@@ -218,6 +218,13 @@
         "save": "Save changes",
         "staleNotice": "This exercise was updated elsewhere. Reload to see the latest values; your unsaved changes will be lost.",
         "reload": "Reload"
+      },
+      "retire": {
+        "button": "Retire",
+        "title": "Retire exercise",
+        "intro": "Retire {{name}}? It disappears from browsing in every gym, but gyms keep it in their history: programs and records that already use it stay as they are.",
+        "confirm": "Retire exercise",
+        "confirming": "Retiring..."
       }
     }
   },

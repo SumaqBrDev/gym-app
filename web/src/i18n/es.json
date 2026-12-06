@@ -218,6 +218,13 @@
         "save": "Guardar cambios",
         "staleNotice": "Este ejercicio se actualizó en otro lugar. Recargue para ver los valores más recientes; se perderán sus cambios sin guardar.",
         "reload": "Recargar"
+      },
+      "retire": {
+        "button": "Retirar",
+        "title": "Retirar ejercicio",
+        "intro": "¿Retirar {{name}}? Deja de aparecer al explorar el catálogo de cualquier gimnasio, pero los gimnasios lo conservan en su historial: los programas y registros que ya lo usan quedan como están.",
+        "confirm": "Retirar ejercicio",
+        "confirming": "Retirando..."
       }
     }
   },
