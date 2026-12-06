@@ -13,6 +13,7 @@
     "VALIDATION_FAILED": "Some of the data you entered is not valid.",
     "CONFLICT": "This action conflicts with the current state. Please refresh and try again.",
     "INTERNAL_ERROR": "Something went wrong. Please try again later.",
-    "UNKNOWN": "Something went wrong. Please try again later."
+    "NETWORK": "We could not connect. Check your connection and try again.",
+    "UNKNOWN":"Something went wrong. Please try again later."
   }
 }

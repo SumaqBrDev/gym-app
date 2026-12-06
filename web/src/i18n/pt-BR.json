@@ -13,6 +13,7 @@
     "VALIDATION_FAILED": "Alguns dos dados informados não são válidos.",
     "CONFLICT": "Esta ação conflita com o estado atual. Atualize a página e tente novamente.",
     "INTERNAL_ERROR": "Algo deu errado. Tente novamente mais tarde.",
-    "UNKNOWN": "Algo deu errado. Tente novamente mais tarde."
+    "NETWORK": "Não conseguimos nos conectar. Verifique sua conexão e tente novamente.",
+    "UNKNOWN":"Algo deu errado. Tente novamente mais tarde."
   }
 }

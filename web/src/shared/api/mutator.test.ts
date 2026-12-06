@@ -75,4 +75,55 @@ describe("apiFetch", () => {
 
     await expect(apiFetch("/me/logout", { method: "POST" })).resolves.toBeUndefined();
   });
+
+  it("returns undefined for an empty 2xx body of any status", async () => {
+    server.use(http.post(`${BASE}/me/password`, () => new HttpResponse("", { status: 200 })));
+
+    await expect(apiFetch("/me/password", { method: "POST" })).resolves.toBeUndefined();
+  });
+
+  it("maps a gateway HTML error to an UNKNOWN ApiError", async () => {
+    server.use(
+      http.get(`${BASE}/me`, () =>
+        HttpResponse.html("<html>Bad Gateway</html>", { status: 502, statusText: "Bad Gateway" }),
+      ),
+    );
+
+    const error = await apiFetch("/me", { method: "GET" }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 502, code: "UNKNOWN" });
+  });
+
+  it("ignores a json-like body under an unrelated content type", async () => {
+    server.use(
+      http.get(`${BASE}/me`, () =>
+        HttpResponse.text('{"code":"FORBIDDEN"}', { status: 403, headers: { "Content-Type": "text/x-json-ish" } }),
+      ),
+    );
+
+    const error = await apiFetch("/me", { method: "GET" }).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 403, code: "UNKNOWN" });
+  });
+
+  it("wraps a network failure as an ApiError with code NETWORK and status 0", async () => {
+    server.use(http.get(`${BASE}/me`, () => HttpResponse.error()));
+
+    const error = await apiFetch("/me", { method: "GET" }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 0, code: "NETWORK" });
+  });
+
+  it("lets an AbortError propagate unchanged", async () => {
+    server.use(http.get(`${BASE}/me`, () => HttpResponse.json({})));
+    const controller = new AbortController();
+    controller.abort();
+
+    const error = await apiFetch("/me", { method: "GET", signal: controller.signal }).catch((e: unknown) => e);
+
+    expect(error).not.toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ name: "AbortError" });
+  });
 });
