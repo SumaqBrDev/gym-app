@@ -83,8 +83,22 @@ class ProgramEndpointsTest @Autowired constructor(
 
     private fun body(call: ResultActions): JsonNode = json.readTree(call.andReturn().response.contentAsString)
 
+    /**
+     * Four exercises of the seeded global catalog, picked by their English name. Global exercises are random UUIDs, and the
+     * catalog tests share this database and add (and retire) their own globals, so "the first four by id" would sometimes
+     * hand a retired exercise to a program, which the API rightly refuses.
+     */
     private val globals: List<UUID> by lazy {
-        checkNotNull(asSystem { jdbc.queryForList("select id from exercise where gym_id is null order by id limit 4", UUID::class.java) }).filterNotNull()
+        listOf("Bench press", "Push-up", "Dumbbell fly", "Pull-up").map { name ->
+            checkNotNull(
+                asSystem {
+                    jdbc.queryForObject(
+                        "select e.id from exercise e join exercise_translation t on t.exercise_id = e.id and t.locale = 'en' where e.gym_id is null and e.archived_at is null and t.name = ?",
+                        UUID::class.java, name,
+                    )
+                },
+            )
+        }
     }
 
     private fun exercise(exerciseId: UUID, sets: Int = 3, reps: Int = 10, id: UUID? = null) =
