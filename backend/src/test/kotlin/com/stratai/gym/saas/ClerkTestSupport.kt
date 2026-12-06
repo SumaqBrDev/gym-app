@@ -94,6 +94,8 @@ class ClerkTestConfiguration {
     fun clerkProperties(server: WireMockServer): DynamicPropertyRegistrar =
         DynamicPropertyRegistrar { registry ->
             registry.add("clerk.frontend-api") { server.baseUrl() }
+            // WireMock serves plain http; production requires https.
+            registry.add("clerk.allow-insecure-issuer") { "true" }
             registry.add("clerk.allowed-parties") { "${TestJwts.ALLOWED_PARTY}, ${TestJwts.OTHER_ALLOWED_PARTY}" }
         }
 }

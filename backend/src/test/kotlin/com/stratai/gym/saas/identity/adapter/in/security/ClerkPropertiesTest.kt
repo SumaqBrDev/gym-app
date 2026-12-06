@@ -47,6 +47,30 @@ class ClerkPropertiesTest {
     }
 
     @Test
+    fun `a plain http issuer is rejected unless insecure issuers are explicitly allowed`() {
+        runner.withPropertyValues("clerk.frontend-api=http://clerk.example.com", "clerk.allowed-parties=http://localhost:5173")
+            .run { assertNotNull(it.startupFailure) }
+    }
+
+    @Test
+    fun `a plain http issuer is accepted when the insecure issuer flag is set`() {
+        runner.withPropertyValues(
+            "clerk.frontend-api=http://localhost:8089",
+            "clerk.allowed-parties=http://localhost:5173",
+            "clerk.allow-insecure-issuer=true",
+        ).run { context ->
+            assertTrue(context.startupFailure == null)
+            assertEquals("http://localhost:8089", context.getBean(ClerkProperties::class.java).issuer)
+        }
+    }
+
+    @Test
+    fun `an https issuer is accepted without the insecure issuer flag`() {
+        runner.withPropertyValues("clerk.frontend-api=https://clerk.example.com", "clerk.allowed-parties=http://localhost:5173")
+            .run { assertTrue(it.startupFailure == null) }
+    }
+
+    @Test
     fun `issuer drops the trailing slash and the jwks url is derived from it`() {
         runner.withPropertyValues(
             "clerk.frontend-api=https://clerk.example.com/",
