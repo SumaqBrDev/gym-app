@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.stratai.gym.saas.identity.application.ManageUserException
 import com.stratai.gym.saas.identity.application.ManageUsersUseCase
+import com.stratai.gym.saas.identity.application.UserLifecycleUseCase
 import com.stratai.gym.saas.identity.application.UserPage
 import com.stratai.gym.saas.identity.domain.UserDetail
 import com.stratai.gym.saas.identity.domain.UserStatus
@@ -14,6 +15,7 @@ import java.util.UUID
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -56,7 +58,7 @@ internal fun UserDetail.toDetailResponse() = ManagedUserDetailResponse(
  * users). The gym always comes from the caller's tenant context, never from the request.
  */
 @RestController
-class UserAdminController(private val manageUsers: ManageUsersUseCase) {
+class UserAdminController(private val manageUsers: ManageUsersUseCase, private val lifecycle: UserLifecycleUseCase) {
 
     @GetMapping("/users")
     fun list(
@@ -75,6 +77,9 @@ class UserAdminController(private val manageUsers: ManageUsersUseCase) {
         if (request.hasUnknownProperties()) throw ManageUserException.Invalid("Only displayName can be updated")
         return manageUsers.rename(UserId(id), request.displayName).toDetailResponse()
     }
+
+    @PostMapping("/users/{id}:deactivate")
+    fun deactivate(@PathVariable id: UUID): ManagedUserDetailResponse = lifecycle.deactivate(UserId(id)).toDetailResponse()
 
     private fun UserPage.toResponse() = ManagedUserPageResponse(items.map { it.toDetailResponse() }, total, limit, offset)
 }

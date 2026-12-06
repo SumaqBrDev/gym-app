@@ -47,6 +47,11 @@ object IsolationRegistry {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.manageUsers.rename(gyms.userB, "Leak") }
             }
         },
+        "deactivateUser" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ManageUserException.NotFound::class.java, leak = "deactivated gym B's user") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.lifecycle.deactivate(gyms.userB) }
+            }
+        },
         // A list has no id to aim at: gym A's admin must see exactly gym A's users, and gym B's member must not be among them.
         "listUsers" to IsolationCase.Covered { gyms ->
             val page = TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.manageUsers.list(null, null, null, 100, 0) }

@@ -114,6 +114,9 @@ interface AppUserRepository {
      */
     fun findStaleIds(staleAfter: Duration, limit: Int): List<UserId>
 
+    /** Clears the assigned trainer of every member of [gymId] assigned to [trainerId]; returns how many members were unassigned. */
+    fun unassignMembers(trainerId: UserId, gymId: GymId): Int
+
     /** Sets the status when the user's version is still [fence]; returns false (changing nothing) otherwise. */
     fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean
 

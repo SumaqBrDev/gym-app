@@ -182,6 +182,9 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
             staleAfter.toMillis() / 1000.0, limit,
         )
 
+    override fun unassignMembers(trainerId: UserId, gymId: GymId): Int =
+        jdbc.update("update member_profile set trainer_id = null where trainer_id = ? and gym_id = ?", trainerId.value, gymId.value)
+
     override fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean =
         jdbc.update(
             "update app_user set status = ?, updated_at = now(), version = version + 1 where id = ? and version = ?",

@@ -256,6 +256,38 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /users/{id}:deactivate:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      operationId: deactivateUser
+      summary: Deactivate a trainer or member of the caller's gym; the user is refused at once and no data is deleted
+      description: >-
+        Only a GYM_ADMIN may call it; another admin is `FORBIDDEN` and a user of another gym is `NOT_FOUND`.
+        Idempotent: repeating it for a deactivated user answers `200` and tries again to ban the account in the
+        identity provider. Deactivating a trainer unassigns their members. A user whose provisioning is not finished
+        (`PENDING`, `FAILED`) is a `409`. The local status blocks the user at once; the identity provider ban is
+        best effort and its failure does not fail the request. There is no reactivation.
+      tags: [identity]
+      responses:
+        "200":
+          description: The user, now DISABLED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /users/{id}/password-reset:
     post:
       operationId: resetUserPassword
