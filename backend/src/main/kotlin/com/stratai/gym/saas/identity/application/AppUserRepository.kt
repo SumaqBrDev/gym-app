@@ -124,6 +124,9 @@ interface AppUserRepository {
     /** Leaves the member without an active program when [programId] is the one they follow. */
     fun clearActiveProgram(memberId: UserId, gymId: GymId, programId: UUID): Boolean
 
+    /** Sets the program the member follows and the first day it counts for, or clears both with null; false when there is no such member profile. */
+    fun setActiveProgram(memberId: UserId, gymId: GymId, programId: UUID?, since: LocalDate?): Boolean
+
     /** Sets the last day the member [memberId] of [gymId] may write; false when there is no such member profile. The user's version does not change. */
     fun setMembershipValidUntil(memberId: UserId, gymId: GymId, validUntil: LocalDate): Boolean
 

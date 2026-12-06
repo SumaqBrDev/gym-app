@@ -27,4 +27,4 @@ data class AppUser(
 )
 
 /** A TRAINER or MEMBER as a gym admin manages it: the account plus what only members have (assigned trainer, membership end). */
-data class UserDetail(val user: AppUser, val trainerId: UserId?, val membershipValidUntil: LocalDate?, val activeProgramId: UUID? = null)
+data class UserDetail(val user: AppUser, val trainerId: UserId?, val membershipValidUntil: LocalDate?, val activeProgramId: UUID? = null, val activeProgramSince: LocalDate? = null)

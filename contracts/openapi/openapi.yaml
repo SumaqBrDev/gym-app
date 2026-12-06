@@ -876,6 +876,45 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/active-program:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    put:
+      operationId: setMemberActiveProgram
+      summary: Choose the program the member follows
+      description: >-
+        Only the member may call it, for themselves: the staff assigns programs but never picks for the member, so a
+        TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member, another gym's member or an unknown id is
+        `404`. `programId` must be a program of that member that was not deleted, assigned by staff or their own;
+        any other program is `404`. The new program replaces the previous one in the same write; choosing the program
+        that is already active changes nothing and keeps its `since`. A null (or absent) `programId` leaves the member
+        without an active program. `since` is the day the program was chosen on the calendar of the gym (its
+        timezone), the first day that counts for the progress of that program. An expired member is `403`
+        `MEMBERSHIP_EXPIRED`. Any property not listed in the body is `400`.
+      tags: [programs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActiveProgramRequest"
+      responses:
+        "200":
+          description: The active program after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveProgram"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/membership:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -1893,6 +1932,25 @@ components:
           maxItems: 7
           items:
             $ref: "#/components/schemas/ProgramDayRequest"
+    ActiveProgramRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        programId:
+          type: [string, "null"]
+          format: uuid
+          description: The program to follow, or null (or absent) to follow none.
+    ActiveProgram:
+      type: object
+      required: [programId, since]
+      properties:
+        programId:
+          type: [string, "null"]
+          format: uuid
+        since:
+          type: [string, "null"]
+          format: date
+          description: The day the program was chosen, a date on the calendar of the gym; null when there is no active program.
     ProgramExercise:
       type: object
       required: [id, exerciseId, name, removed, sets, reps]

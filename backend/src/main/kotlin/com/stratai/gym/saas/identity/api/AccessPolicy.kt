@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.api
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.UserId
+import java.time.LocalDate
 import java.util.UUID
 import org.springframework.modulith.NamedInterface
 
@@ -96,9 +97,20 @@ interface MemberAccessReader {
     fun find(memberId: UserId): MemberAccess?
 }
 
+/** The program a member follows and the first day it counts for, a date on the calendar of their gym; both null when there is none. */
+@NamedInterface("api")
+data class ActiveProgramChoice(val programId: UUID?, val since: LocalDate?)
+
 /** What the programs do to the program a member follows, which is stored with the member's profile. */
 @NamedInterface("api")
 interface ActiveProgramLink {
     /** Leaves [memberId] without an active program if [programId] is it. */
     fun clearIfActive(memberId: UserId, programId: UUID)
+
+    /**
+     * Makes [programId] the program [memberId] follows, or with null leaves them without one; the previous one stops being
+     * it in the same write. A program that is already the active one keeps its date; a new one starts today, on the
+     * calendar of the member's gym. The caller has checked that the program is the member's.
+     */
+    fun choose(memberId: UserId, programId: UUID?): ActiveProgramChoice
 }

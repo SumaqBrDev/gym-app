@@ -11,6 +11,7 @@ import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
 import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
 import com.stratai.gym.saas.media.application.CompleteMediaUploadUseCase
 import com.stratai.gym.saas.media.application.RequestMediaUploadUseCase
+import com.stratai.gym.saas.programs.application.ChooseActiveProgramUseCase
 import com.stratai.gym.saas.programs.application.ManageProgramsUseCase
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
@@ -62,8 +63,8 @@ class MediaOperations(val request: RequestMediaUploadUseCase, val complete: Comp
 /** The catalog use cases the isolation cases drive directly, as the web adapter would. */
 class CatalogOperations(val browse: BrowseExercisesUseCase, val custom: ManageCustomExercisesUseCase, val global: ManageGlobalExercisesUseCase)
 
-/** The program use case the isolation cases drive directly, as the web adapter would. */
-class ProgramOperations(val manage: ManageProgramsUseCase)
+/** The program use cases the isolation cases drive directly, as the web adapter would. */
+class ProgramOperations(val manage: ManageProgramsUseCase, val active: ChooseActiveProgramUseCase)
 
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(

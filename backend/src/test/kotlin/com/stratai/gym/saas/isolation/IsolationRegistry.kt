@@ -177,6 +177,12 @@ object IsolationRegistry {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.delete(gyms.userB, gyms.programB) }
             }
         },
+        // A member of gym A chooses gym B's program for gym B's member: the member and the program do not exist for them.
+        "setMemberActiveProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "set gym B's member's active program") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.programs.active.choose(gyms.userB, gyms.programB) }
+            }
+        },
         // The global catalog belongs to the SUPERADMIN: a gym's own admin is refused by role before anything is looked up.
         "listPlatformExercises" to globalExerciseCase("listed the global catalog for management") { global, _ -> global.list(10, 0) },
         "createPlatformExercise" to globalExerciseCase("created a global exercise") { global, _ -> global.create(GlobalExerciseCommand(muscleGroup = "chest", equipment = "other")) },
