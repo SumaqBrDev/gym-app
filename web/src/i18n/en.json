@@ -1,0 +1,18 @@
+{
+  "app": {
+    "name": "Gym SaaS",
+    "tagline": "Gym management for every gym, in one place"
+  },
+  "common": {
+    "loading": "Loading..."
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Your session has expired. Please sign in again.",
+    "FORBIDDEN": "You do not have access to this resource.",
+    "NOT_FOUND": "We could not find what you were looking for.",
+    "VALIDATION_FAILED": "Some of the data you entered is not valid.",
+    "CONFLICT": "This action conflicts with the current state. Please refresh and try again.",
+    "INTERNAL_ERROR": "Something went wrong. Please try again later.",
+    "UNKNOWN": "Something went wrong. Please try again later."
+  }
+}

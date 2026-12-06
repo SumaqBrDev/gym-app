@@ -1,0 +1,18 @@
+{
+  "app": {
+    "name": "Gym SaaS",
+    "tagline": "Gestión de gimnasios, todo en un solo lugar"
+  },
+  "common": {
+    "loading": "Cargando..."
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Su sesión ha expirado. Inicie sesión nuevamente.",
+    "FORBIDDEN": "No tiene acceso a este recurso.",
+    "NOT_FOUND": "No pudimos encontrar lo que buscaba.",
+    "VALIDATION_FAILED": "Algunos de los datos ingresados no son válidos.",
+    "CONFLICT": "Esta acción entra en conflicto con el estado actual. Actualice la página e intente nuevamente.",
+    "INTERNAL_ERROR": "Algo salió mal. Intente nuevamente más tarde.",
+    "UNKNOWN": "Algo salió mal. Intente nuevamente más tarde."
+  }
+}
