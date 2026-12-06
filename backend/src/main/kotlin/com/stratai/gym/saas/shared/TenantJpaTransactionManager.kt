@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Joined transactions (REQUIRED inside an existing one) never reach [doBegin], so the context of
  * the outermost transaction wins. Nothing else in the codebase may call `set_config`.
  */
-class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactory) :
+open class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactory) :
     JpaTransactionManager(entityManagerFactory) {
 
     override fun doBegin(transaction: Any, definition: TransactionDefinition) {
@@ -30,13 +30,14 @@ class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactory) :
         try {
             val session: Session = holder.entityManager.unwrap(Session::class.java)
             session.doWork(Work { connection: Connection -> bind(connection, context) })
-        } catch (ex: RuntimeException) {
+        } catch (ex: Throwable) {
             abandon(transaction, holder)
             throw ex
         }
     }
 
-    private fun bind(connection: Connection, context: TenantContext) {
+    /** Open only so tests can inject a failing binding. */
+    protected open fun bind(connection: Connection, context: TenantContext) {
         connection.prepareStatement("select set_config('app.gym_id', ?, true), set_config('app.role', ?, true)")
             .use { statement ->
                 statement.setString(1, context.gymId?.value?.toString().orEmpty())

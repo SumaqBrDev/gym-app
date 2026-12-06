@@ -66,7 +66,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 - [x] 2.4 RED/GREEN: RLS policy pattern + raw SQL as `gym_app` without `app.gym_id` returns 0 rows (identity-access: Tenant isolation) [PR 2a ends]
 - [x] 2.5 RED/GREEN: `@TenantId` discriminator + `TenantJpaTransactionManager.doBegin()` `set_config` (D2, D3); `open-in-view=false`
 - [x] 2.6 RED/GREEN: parameterized isolation suite harness (two seeded gyms; cross-tenant id -> 404 `NOT_FOUND`); fails when an operation lacks a case
-- [ ] 2.7 ArchUnit: web adapters call only `@Transactional` use cases
+- [x] 2.7 ArchUnit: web adapters call only `@Transactional` use cases
 
 ## Phase 3: Identity and enforcement (PR 3a, PR 3b)
 

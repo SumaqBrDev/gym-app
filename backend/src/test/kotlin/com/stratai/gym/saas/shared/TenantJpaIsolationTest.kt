@@ -7,6 +7,7 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -164,13 +165,13 @@ class TenantJpaIsolationTest @Autowired constructor(
 
     @Test
     fun `set_config is only issued by the tenant transaction manager`() {
-        val offenders = java.nio.file.Files.walk(java.nio.file.Path.of("src/main")).use { paths ->
-            paths.filter { it.toString().endsWith(".kt") }
-                .filter { java.nio.file.Files.readString(it).contains("set_config(") }
-                .map { it.fileName.toString() }
-                .toList()
-        }
+        val main = TenantBindingScan.mainSources()
 
-        assertEquals(listOf("TenantJpaTransactionManager.kt"), offenders)
+        assertEquals(emptyList(), TenantBindingScan.offenders(main))
+        assertTrue(
+            java.nio.file.Files.readString(main.resolve("kotlin/com/stratai/gym/saas/shared/TenantJpaTransactionManager.kt"))
+                .contains("set_config("),
+            "the exempted file must be the one that really binds the tenant",
+        )
     }
 }
