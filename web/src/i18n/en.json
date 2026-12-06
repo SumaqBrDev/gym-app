@@ -341,7 +341,28 @@
       "back": "Back to exercises",
       "description": "Description",
       "noDescription": "No description.",
-      "readOnly": "This exercise belongs to the shared catalog and cannot be changed."
+      "readOnly": "This exercise belongs to the shared catalog and cannot be changed.",
+      "new": "New exercise",
+      "edit": "Edit",
+      "form": {
+        "createTitle": "New exercise",
+        "editTitle": "Edit {{name}}",
+        "name": "Name",
+        "nameRequired": "Enter a name.",
+        "media": "Image or video",
+        "mediaHint": "MP4 up to 50 MB; JPEG, PNG, WebP or GIF up to 5 MB.",
+        "mediaReady": "Media ready.",
+        "clearMedia": "Remove the current media",
+        "create": "Create exercise",
+        "save": "Save changes"
+      },
+      "delete": {
+        "button": "Delete",
+        "title": "Delete exercise",
+        "intro": "Delete {{name}}? If programs use it, it is archived instead: it disappears from the catalog but stays in those programs.",
+        "confirm": "Delete exercise",
+        "confirming": "Deleting..."
+      }
     }
   },
   "errors": {

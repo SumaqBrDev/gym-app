@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
@@ -5,11 +6,15 @@ import { getGetExerciseQueryKey, useGetExercise } from "../../../shared/api/gene
 import { ExerciseMedia } from "../../../shared/catalog/ExerciseMedia";
 import { equipmentKey, muscleGroupKey } from "../../../shared/catalog/labels";
 import { useSignedUrlRefreshOnError } from "../../../shared/media/useSignedUrlRefreshOnError";
+import { Button } from "../../../shared/ui/Button";
+import { DeleteExerciseButton } from "./DeleteExerciseButton";
+import { EditExercise } from "./EditExercise";
 
 /** `/admin/exercises/:id`: one exercise with its media; global exercises are read-only. */
 export function ExerciseDetailPage() {
   const { t } = useTranslation();
   const { id = "" } = useParams();
+  const [editing, setEditing] = useState(false);
   const { data: exercise, error } = useGetExercise(id);
   const refreshMedia = useSignedUrlRefreshOnError(exercise?.mediaUrl, getGetExerciseQueryKey(id));
   const code = errorCodeOf(error);
@@ -24,6 +29,14 @@ export function ExerciseDetailPage() {
     );
   }
   const global = exercise.scope === "GLOBAL";
+  if (editing && !global) {
+    return (
+      <section className="flex flex-col gap-gutter-lg">
+        <h1 className="font-headline text-headline-lg text-light-primary">{t("admin.exercises.form.editTitle", { name: exercise.name })}</h1>
+        <EditExercise exercise={exercise} onDone={() => setEditing(false)} />
+      </section>
+    );
+  }
   return (
     <section className="flex flex-col gap-gutter-lg">
       {back}
@@ -31,6 +44,12 @@ export function ExerciseDetailPage() {
         <h1 className="font-headline text-headline-lg text-light-primary">{exercise.name}</h1>
         <span className="rounded-md border border-light-outline-variant px-gutter-sm text-body-sm text-light-on-surface-variant">{t(global ? "admin.exercises.global" : "admin.exercises.custom")}</span>
       </div>
+      {global ? null : (
+        <div className="flex flex-wrap gap-gutter-sm">
+          <Button type="button" onClick={() => setEditing(true)}>{t("admin.exercises.edit")}</Button>
+          <DeleteExerciseButton exercise={exercise} />
+        </div>
+      )}
       {global ? <p className="text-body-md text-light-on-surface-variant">{t("admin.exercises.readOnly")}</p> : null}
       <dl className="grid gap-gutter-md md:grid-cols-2">
         <div className="flex flex-col gap-gutter-xs">

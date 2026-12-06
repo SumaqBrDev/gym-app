@@ -42,6 +42,13 @@ describe("ExercisesPage", () => {
     expect(requests[0]!.get("offset")).toBe("0");
   });
 
+  it("links to the form that creates a custom exercise", async () => {
+    listReplies(() => page([]));
+    await renderWithProviders(<ExercisesPage />);
+
+    expect(screen.getByRole("link", { name: "New exercise" })).toHaveAttribute("href", "/admin/exercises/new");
+  });
+
   it("shows loading, then an empty state without filters", async () => {
     listReplies(() => page([]));
     await renderWithProviders(<ExercisesPage />);

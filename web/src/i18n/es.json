@@ -341,7 +341,28 @@
       "back": "Volver a ejercicios",
       "description": "Descripción",
       "noDescription": "Sin descripción.",
-      "readOnly": "Este ejercicio pertenece al catálogo compartido y no se puede modificar."
+      "readOnly": "Este ejercicio pertenece al catálogo compartido y no se puede modificar.",
+      "new": "Nuevo ejercicio",
+      "edit": "Editar",
+      "form": {
+        "createTitle": "Nuevo ejercicio",
+        "editTitle": "Editar {{name}}",
+        "name": "Nombre",
+        "nameRequired": "Ingresá un nombre.",
+        "media": "Imagen o video",
+        "mediaHint": "MP4 de hasta 50 MB; JPEG, PNG, WebP o GIF de hasta 5 MB.",
+        "mediaReady": "Multimedia lista.",
+        "clearMedia": "Quitar la multimedia actual",
+        "create": "Crear ejercicio",
+        "save": "Guardar cambios"
+      },
+      "delete": {
+        "button": "Eliminar",
+        "title": "Eliminar ejercicio",
+        "intro": "¿Eliminar {{name}}? Si algún programa lo usa, se archiva en su lugar: desaparece del catálogo pero se mantiene en esos programas.",
+        "confirm": "Eliminar ejercicio",
+        "confirming": "Eliminando..."
+      }
     }
   },
   "errors": {

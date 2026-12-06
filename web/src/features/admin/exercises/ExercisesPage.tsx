@@ -7,6 +7,7 @@ import { useListExercises } from "../../../shared/api/generated/catalog/catalog"
 import type { Equipment, ListExercisesParams, MuscleGroup } from "../../../shared/api/generated/model";
 import { EQUIPMENT, equipmentKey, MUSCLE_GROUPS, muscleGroupKey } from "../../../shared/catalog/labels";
 import { Button } from "../../../shared/ui/Button";
+import { LinkButton } from "../../../shared/ui/LinkButton";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useDebouncedValue } from "../../../shared/ui/useDebouncedValue";
@@ -83,7 +84,10 @@ export function ExercisesPage() {
 
   return (
     <section className="flex flex-col gap-gutter-lg">
-      <h1 className="font-headline text-headline-lg text-light-primary">{t("admin.exercises.title")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <h1 className="font-headline text-headline-lg text-light-primary">{t("admin.exercises.title")}</h1>
+        <LinkButton to="/admin/exercises/new">{t("admin.exercises.new")}</LinkButton>
+      </div>
       <div className="grid gap-gutter-md md:grid-cols-3">
         <TextField label={t("admin.exercises.search")} type="search" value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} />
         <SelectField label={t("admin.exercises.muscleGroup")} value={muscleGroup} onChange={(event) => { setMuscleGroup(event.target.value as MuscleGroup | ""); setOffset(0); }}>
