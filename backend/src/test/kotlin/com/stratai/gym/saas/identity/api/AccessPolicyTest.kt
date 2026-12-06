@@ -73,4 +73,14 @@ class AccessPolicyTest {
         assertFalse(AccessPolicy.canReadMember(principal(Role.MEMBER, userId = member.memberId), foreign))
         assertFalse(AccessPolicy.canReadMember(principal(Role.TRAINER, userId = trainer), foreign))
     }
+
+    @Test
+    fun `only the assigned trainer and the admin of the gym write a member's programs`() {
+        assertTrue(AccessPolicy.canManageMemberPrograms(principal(Role.TRAINER, userId = trainer), member))
+        assertTrue(AccessPolicy.canManageMemberPrograms(principal(Role.GYM_ADMIN), member))
+        assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.TRAINER), member), "another trainer")
+        assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.GYM_ADMIN, gymId = otherGym), member), "another gym")
+        assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.MEMBER, userId = member.memberId), member), "members only build their own, a later rule")
+        assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.SUPERADMIN, gymId = null), member))
+    }
 }

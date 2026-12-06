@@ -3,15 +3,16 @@ package com.stratai.gym.saas.identity.api
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.UserId
+import java.util.UUID
 import org.springframework.modulith.NamedInterface
 
 /** The caller of an operation. */
 @NamedInterface("api")
 data class AccessPrincipal(val userId: UserId, val gymId: GymId?, val role: Role)
 
-/** The member whose data is being read and who is assigned to train them. */
+/** The member whose data is being read, who is assigned to train them, and the program they follow, if any. */
 @NamedInterface("api")
-data class MemberAccess(val memberId: UserId, val gymId: GymId, val trainerId: UserId?)
+data class MemberAccess(val memberId: UserId, val gymId: GymId, val trainerId: UserId?, val activeProgramId: UUID? = null)
 
 /** Cross-cutting authorization rules other modules apply before reading member data (identity-access: Roles). */
 @NamedInterface("api")
@@ -30,6 +31,10 @@ object AccessPolicy {
             Role.SUPERADMIN, Role.SYSTEM -> false
         }
     }
+
+    /** The staff writes the programs of a member: the TRAINER assigned to them and the GYM_ADMIN of their gym; nobody else yet. */
+    fun canManageMemberPrograms(principal: AccessPrincipal, member: MemberAccess): Boolean =
+        principal.role in PROGRAM_STAFF && canReadMember(principal, member)
 
     /**
      * GYM_ADMIN creates TRAINER and MEMBER accounts, in their own gym only (account-provisioning: Who creates
@@ -64,6 +69,7 @@ object AccessPolicy {
         principal.role == Role.SUPERADMIN && targetRole == Role.GYM_ADMIN
 
     private val GYM_ADMIN_MANAGED_ROLES = setOf(Role.TRAINER, Role.MEMBER)
+    private val PROGRAM_STAFF = setOf(Role.TRAINER, Role.GYM_ADMIN)
 }
 
 /**
@@ -74,4 +80,18 @@ object AccessPolicy {
 interface GymLanguageReader {
     /** The language of [gymId], or null when the gym is not visible to the caller. */
     fun languageOf(gymId: GymId): String?
+}
+
+/** Finds the member a request is about, as the caller's tenant sees it; joins the caller's transaction. */
+@NamedInterface("api")
+interface MemberAccessReader {
+    /** The MEMBER [memberId], or null when there is no such member in a gym the caller can see. */
+    fun find(memberId: UserId): MemberAccess?
+}
+
+/** What the programs do to the program a member follows, which is stored with the member's profile. */
+@NamedInterface("api")
+interface ActiveProgramLink {
+    /** Leaves [memberId] without an active program if [programId] is it. */
+    fun clearIfActive(memberId: UserId, programId: UUID)
 }
