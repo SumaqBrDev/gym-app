@@ -186,8 +186,8 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 15: Android foundation (PR 15)
 
-- [ ] 15.1 Create `android/` multi-module (`:app`, `:core:{network,auth,designsystem,i18n,analytics}`) using confirmed applicationId; `.github/workflows/android.yml`
-- [ ] 15.2 Generated Retrofit client module from `contracts/`; OkHttp token interceptor with 403 code routing
+- [x] 15.1 Create `android/` multi-module (`:app`, `:core:{network,auth,designsystem,i18n,analytics}`) using confirmed applicationId; `.github/workflows/android.yml`
+- [x] 15.2 Generated Retrofit client module from `contracts/`; OkHttp token interceptor with 403 code routing
 - [ ] 15.3 Clerk Android sign-in screen (gym code + username), blocked and change-password screens
 - [ ] 15.4 PostHog `identify(localUserId)` + `group("gym", gymId)`, no PII; `values-{es,en,pt-rBR}`; branding from `/me`
 
