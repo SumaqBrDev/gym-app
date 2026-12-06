@@ -6,7 +6,8 @@
   "common": {
     "loading": "Carregando...",
     "retry": "Tentar novamente",
-    "signOut": "Sair"
+    "signOut": "Sair",
+    "cancel": "Cancelar"
   },
   "auth": {
     "login": {
@@ -59,7 +60,60 @@
   },
   "platform": {
     "title": "Administração da plataforma",
-    "placeholder": "A gestão de academias e o painel da plataforma chegarão em breve."
+    "placeholder": "A gestão de academias e o painel da plataforma chegarão em breve.",
+    "nav": {
+      "label": "Plataforma",
+      "dashboard": "Painel",
+      "gyms": "Academias"
+    },
+    "gyms": {
+      "title": "Academias",
+      "new": "Nova academia",
+      "empty": "Ainda não há academias. Crie a primeira para começar.",
+      "validUntil": "Válida até {{date}}",
+      "status": {
+        "ACTIVE": "Ativa",
+        "INACTIVE": "Inativa"
+      },
+      "edit": "Editar {{name}}",
+      "editShort": "Editar",
+      "activate": "Ativar {{name}}",
+      "activateShort": "Ativar",
+      "deactivate": "Desativar {{name}}",
+      "deactivateShort": "Desativar",
+      "confirmActivate": "Ativar {{name}}? Os usuários poderão entrar novamente.",
+      "confirmDeactivate": "Desativar {{name}}? Os usuários perdem o acesso até que ela seja ativada de novo. Nenhum dado é excluído.",
+      "confirm": "Confirmar",
+      "form": {
+        "createTitle": "Nova academia",
+        "editTitle": "Editar academia",
+        "code": "Código da academia",
+        "codeHint": "De 3 a 20 letras minúsculas ou dígitos. Não pode ser alterado depois.",
+        "codeHintEdit": "O código da academia não pode ser alterado.",
+        "name": "Nome",
+        "language": "Idioma",
+        "languages": {
+          "es": "Español",
+          "en": "English",
+          "pt-BR": "Português (Brasil)"
+        },
+        "timezone": "Fuso horário",
+        "timezonePlaceholder": "Escolha um fuso horário",
+        "validUntil": "Válida até",
+        "create": "Criar academia",
+        "save": "Salvar alterações",
+        "saving": "Salvando...",
+        "errors": {
+          "codeInvalid": "Use de 3 a 20 letras minúsculas ou dígitos.",
+          "codeReserved": "Este código é reservado.",
+          "codeTaken": "Este código já está em uso. Escolha outro.",
+          "nameRequired": "Informe um nome.",
+          "nameTooLong": "O nome deve ter no máximo 100 caracteres.",
+          "timezoneRequired": "Escolha um fuso horário.",
+          "validUntilRequired": "Escolha o último dia de validade."
+        }
+      }
+    }
   },
   "admin": {
     "title": "Administração da academia",
@@ -73,6 +127,6 @@
     "CONFLICT": "Esta ação conflita com o estado atual. Atualize a página e tente novamente.",
     "INTERNAL_ERROR": "Algo deu errado. Tente novamente mais tarde.",
     "NETWORK": "Não conseguimos nos conectar. Verifique sua conexão e tente novamente.",
-    "UNKNOWN":"Algo deu errado. Tente novamente mais tarde."
+    "UNKNOWN": "Algo deu errado. Tente novamente mais tarde."
   }
 }

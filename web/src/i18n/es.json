@@ -6,7 +6,8 @@
   "common": {
     "loading": "Cargando...",
     "retry": "Intentar de nuevo",
-    "signOut": "Cerrar sesión"
+    "signOut": "Cerrar sesión",
+    "cancel": "Cancelar"
   },
   "auth": {
     "login": {
@@ -59,7 +60,60 @@
   },
   "platform": {
     "title": "Administración de la plataforma",
-    "placeholder": "La gestión de gimnasios y el panel de la plataforma llegarán pronto."
+    "placeholder": "La gestión de gimnasios y el panel de la plataforma llegarán pronto.",
+    "nav": {
+      "label": "Plataforma",
+      "dashboard": "Panel",
+      "gyms": "Gimnasios"
+    },
+    "gyms": {
+      "title": "Gimnasios",
+      "new": "Nuevo gimnasio",
+      "empty": "Aún no hay gimnasios. Cree el primero para comenzar.",
+      "validUntil": "Vigente hasta {{date}}",
+      "status": {
+        "ACTIVE": "Activo",
+        "INACTIVE": "Inactivo"
+      },
+      "edit": "Editar {{name}}",
+      "editShort": "Editar",
+      "activate": "Activar {{name}}",
+      "activateShort": "Activar",
+      "deactivate": "Desactivar {{name}}",
+      "deactivateShort": "Desactivar",
+      "confirmActivate": "¿Activar {{name}}? Sus usuarios podrán iniciar sesión nuevamente.",
+      "confirmDeactivate": "¿Desactivar {{name}}? Sus usuarios pierden el acceso hasta que se active de nuevo. No se elimina ningún dato.",
+      "confirm": "Confirmar",
+      "form": {
+        "createTitle": "Nuevo gimnasio",
+        "editTitle": "Editar gimnasio",
+        "code": "Código del gimnasio",
+        "codeHint": "De 3 a 20 letras minúsculas o dígitos. No se puede cambiar después.",
+        "codeHintEdit": "El código del gimnasio no se puede cambiar.",
+        "name": "Nombre",
+        "language": "Idioma",
+        "languages": {
+          "es": "Español",
+          "en": "English",
+          "pt-BR": "Português (Brasil)"
+        },
+        "timezone": "Zona horaria",
+        "timezonePlaceholder": "Elija una zona horaria",
+        "validUntil": "Vigente hasta",
+        "create": "Crear gimnasio",
+        "save": "Guardar cambios",
+        "saving": "Guardando...",
+        "errors": {
+          "codeInvalid": "Use de 3 a 20 letras minúsculas o dígitos.",
+          "codeReserved": "Este código está reservado.",
+          "codeTaken": "Este código ya está en uso. Elija otro.",
+          "nameRequired": "Ingrese un nombre.",
+          "nameTooLong": "El nombre debe tener como máximo 100 caracteres.",
+          "timezoneRequired": "Elija una zona horaria.",
+          "validUntilRequired": "Elija el último día de vigencia."
+        }
+      }
+    }
   },
   "admin": {
     "title": "Administración del gimnasio",
@@ -73,6 +127,6 @@
     "CONFLICT": "Esta acción entra en conflicto con el estado actual. Actualice la página e intente nuevamente.",
     "INTERNAL_ERROR": "Algo salió mal. Intente nuevamente más tarde.",
     "NETWORK": "No pudimos conectarnos. Revise su conexión e intente nuevamente.",
-    "UNKNOWN":"Algo salió mal. Intente nuevamente más tarde."
+    "UNKNOWN": "Algo salió mal. Intente nuevamente más tarde."
   }
 }

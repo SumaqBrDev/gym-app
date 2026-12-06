@@ -6,7 +6,8 @@
   "common": {
     "loading": "Loading...",
     "retry": "Try again",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "cancel": "Cancel"
   },
   "auth": {
     "login": {
@@ -59,7 +60,60 @@
   },
   "platform": {
     "title": "Platform administration",
-    "placeholder": "Gym management and the platform dashboard are coming soon."
+    "placeholder": "Gym management and the platform dashboard are coming soon.",
+    "nav": {
+      "label": "Platform",
+      "dashboard": "Dashboard",
+      "gyms": "Gyms"
+    },
+    "gyms": {
+      "title": "Gyms",
+      "new": "New gym",
+      "empty": "No gyms yet. Create the first one to get started.",
+      "validUntil": "Valid until {{date}}",
+      "status": {
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "edit": "Edit {{name}}",
+      "editShort": "Edit",
+      "activate": "Activate {{name}}",
+      "activateShort": "Activate",
+      "deactivate": "Deactivate {{name}}",
+      "deactivateShort": "Deactivate",
+      "confirmActivate": "Activate {{name}}? Its users will be able to sign in again.",
+      "confirmDeactivate": "Deactivate {{name}}? Its users lose access until it is activated again. No data is deleted.",
+      "confirm": "Confirm",
+      "form": {
+        "createTitle": "New gym",
+        "editTitle": "Edit gym",
+        "code": "Gym code",
+        "codeHint": "3 to 20 lowercase letters or digits. It cannot be changed later.",
+        "codeHintEdit": "The gym code cannot be changed.",
+        "name": "Name",
+        "language": "Language",
+        "languages": {
+          "es": "Español",
+          "en": "English",
+          "pt-BR": "Português (Brasil)"
+        },
+        "timezone": "Time zone",
+        "timezonePlaceholder": "Choose a time zone",
+        "validUntil": "Valid until",
+        "create": "Create gym",
+        "save": "Save changes",
+        "saving": "Saving...",
+        "errors": {
+          "codeInvalid": "Use 3 to 20 lowercase letters or digits.",
+          "codeReserved": "This code is reserved.",
+          "codeTaken": "This code is already in use. Choose another one.",
+          "nameRequired": "Enter a name.",
+          "nameTooLong": "The name must have at most 100 characters.",
+          "timezoneRequired": "Choose a time zone.",
+          "validUntilRequired": "Choose the last valid day."
+        }
+      }
+    }
   },
   "admin": {
     "title": "Gym administration",
@@ -73,6 +127,6 @@
     "CONFLICT": "This action conflicts with the current state. Please refresh and try again.",
     "INTERNAL_ERROR": "Something went wrong. Please try again later.",
     "NETWORK": "We could not connect. Check your connection and try again.",
-    "UNKNOWN":"Something went wrong. Please try again later."
+    "UNKNOWN": "Something went wrong. Please try again later."
   }
 }
