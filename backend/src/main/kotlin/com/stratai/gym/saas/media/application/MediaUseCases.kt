@@ -54,6 +54,18 @@ interface MediaRepository {
 
     /** How many uploads of [owner] still wait to be completed and whose signed URL is still valid at [now]. */
     fun countLivePending(owner: UserId, now: Instant): Long
+
+    /**
+     * Up to [limit] media with [status] that became stale before [cutoff] (see [MediaObject.staleSince]), oldest first,
+     * continuing after [after] when given. Meant for the `SYSTEM` role, which sees every gym's rows.
+     */
+    fun findStale(status: MediaStatus, cutoff: Instant, after: MediaObject?, limit: Int): List<MediaObject>
+
+    /**
+     * Deletes the media only if it still has [status] and is still stale before [cutoff], so an upload that completed in
+     * the meantime survives. A row an owner references (a foreign key) cannot be deleted and fails the statement.
+     */
+    fun deleteIfStale(id: UUID, status: MediaStatus, cutoff: Instant): Boolean
 }
 
 /** A new PENDING media and the signed URL its file must be uploaded to. */

@@ -31,6 +31,9 @@ data class MediaObject(
 ) {
     /** True while the signed PUT URL of this upload may still be used to replace the stored file. */
     fun inUploadWindow(now: Instant): Boolean = uploadExpiresAt != null && now.isBefore(uploadExpiresAt)
+
+    /** From when the cleanup counts the age of this media: the end of its upload window, or its creation for old rows. */
+    val staleSince: Instant get() = uploadExpiresAt ?: createdAt
 }
 
 /**

@@ -45,6 +45,15 @@ class JdbcMediaRepository(private val jdbc: JdbcTemplate) : MediaRepository {
         ),
     )
 
+    override fun findStale(status: MediaStatus, cutoff: Instant, after: MediaObject?, limit: Int): List<MediaObject> {
+        val keyset = if (after == null) "" else "and ($STALE_SINCE, id) > (?, ?)"
+        val args = listOfNotNull<Any>(status.name, Timestamp.from(cutoff)) + listOfNotNull<Any>(after?.let { Timestamp.from(it.staleSince) }, after?.id) + limit
+        return jdbc.query("select $COLUMNS from media_object where status = ? and $STALE_SINCE < ? $keyset order by $STALE_SINCE, id limit ?", { rs, _ -> rs.toMedia() }, *args.toTypedArray())
+    }
+
+    override fun deleteIfStale(id: UUID, status: MediaStatus, cutoff: Instant): Boolean =
+        jdbc.update("delete from media_object where id = ? and status = ? and $STALE_SINCE < ?", id, status.name, Timestamp.from(cutoff)) == 1
+
     private fun ResultSet.toMedia() = MediaObject(
         id = getObject("id", UUID::class.java),
         gymId = getObject("gym_id", UUID::class.java)?.let(::GymId),
@@ -60,6 +69,9 @@ class JdbcMediaRepository(private val jdbc: JdbcTemplate) : MediaRepository {
     )
 
     private companion object {
+        /** SQL twin of [MediaObject.staleSince]. */
+        const val STALE_SINCE = "coalesce(upload_expires_at, created_at)"
+
         const val COLUMNS = "id, gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id, created_at, etag, upload_expires_at"
     }
 }

@@ -27,6 +27,17 @@ storage:
     # `auto` is what R2 expects.
     region: ${S3_REGION:auto}
 
+media:
+  cleanup:
+    # `media.cleanup.enabled=false` turns the job off.
+    interval: PT15M
+    # Media deleted per kind and run.
+    batch-size: 100
+    # How long after its signed URL expired an upload that never completed is deleted.
+    pending-grace: PT1H
+    # How long a completed media nobody references is kept before it is deleted.
+    unreferenced-grace: PT24H
+
 clerk:
   # Both are mandatory (no defaults): startup fails loudly when either is missing.
   # Issuer of the session tokens and base of `/.well-known/jwks.json`, e.g. https://example.clerk.accounts.dev
