@@ -1,0 +1,80 @@
+package com.stratai.gym.saas.isolation
+
+import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.shared.TenantContextHolder
+import com.stratai.gym.saas.shared.probe.TenantProbeRepository
+import java.nio.file.Path
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionTemplate
+
+/**
+ * The tenant isolation suite: two seeded gyms, and for every operation of the OpenAPI contract a
+ * case in which gym A's principal targets gym B's resources and must get 404 `NOT_FOUND`.
+ * Adding an operation to the contract without registering a case fails the coverage test.
+ */
+@Import(TestcontainersConfiguration::class)
+@SpringBootTest
+class IsolationSuiteTest @Autowired constructor(
+    jdbc: JdbcTemplate,
+    tx: TransactionTemplate,
+    probes: TenantProbeRepository,
+) {
+    private val seeder = TwoGymSeeder(jdbc, tx, probes)
+
+    @Test
+    fun `every OpenAPI operation has an isolation case`() {
+        val report = IsolationCoverage.check(operations(), IsolationRegistry.cases)
+
+        assertTrue(report.complete, "missing isolation cases: ${report.missing}; stale cases: ${report.stale}")
+    }
+
+    @Test
+    fun `an operation added to the contract without a case fails the coverage check`() {
+        val report = IsolationCoverage.check(operations() + "brandNewOperation", IsolationRegistry.cases)
+
+        assertEquals(setOf("brandNewOperation"), report.missing)
+        assertTrue(!report.complete)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("covered")
+    fun `gym A cannot reach gym B through the operation`(name: String) {
+        val case = IsolationRegistry.allCovered.getValue(name)
+
+        assertEquals(IsolationOutcome.NotFound, case.attempt(seeder.seed()))
+    }
+
+    @Test
+    fun `harness detects a leak when the target belongs to the caller`() {
+        val gyms = seeder.seed()
+
+        val outcome = TenantContextHolder.with(gyms.a) { gyms.probes.lookup(gyms.probeA) }
+
+        assertTrue(outcome is IsolationOutcome.Leaked)
+    }
+
+    @Test
+    fun `a cross-tenant delete leaves the other gym's row untouched`() {
+        val gyms = seeder.seed()
+
+        TenantContextHolder.with(gyms.a) { gyms.probes.delete(gyms.probeB) }
+
+        assertNotNull(TenantContextHolder.with(gyms.b) { gyms.probes.find(gyms.probeB) })
+    }
+
+    private fun operations() = OpenApiOperations.read(Path.of("../contracts/openapi/openapi.yaml"))
+
+    companion object {
+        @JvmStatic
+        fun covered(): List<String> = IsolationRegistry.allCovered.keys.toList()
+    }
+}
