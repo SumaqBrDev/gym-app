@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -73,6 +73,34 @@ describe("LogoSection", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This file type is not accepted here.");
     expect(patches).toHaveLength(0);
+  });
+
+  it("clears the previous result as soon as a new upload starts", async () => {
+    await renderWithProviders(<Harness />);
+    const user = userEvent.setup({ applyAccept: false });
+    await user.upload(await screen.findByLabelText("Choose a logo"), png());
+    expect(await screen.findByText("Logo updated.")).toBeInTheDocument();
+
+    const gif = new File([new Uint8Array([1])], "logo.gif", { type: "image/gif" });
+    await user.upload(screen.getByLabelText("Choose a logo"), gif);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This file type is not accepted here.");
+    expect(screen.queryByText("Logo updated.")).not.toBeInTheDocument();
+  });
+
+  it("refreshes /me once when the signed logo URL no longer loads, without looping on the same URL", async () => {
+    logoUrl = "https://cdn.test/logo.png?sig=1";
+    await renderWithProviders(<Harness />);
+    const img = await screen.findByRole("img", { name: "Fit Central logo" });
+    expect(meCalls).toBe(1);
+
+    fireEvent.error(img);
+    await waitFor(() => expect(meCalls).toBe(2));
+    // /me answered the very same URL: further failures must not trigger more requests.
+    fireEvent.error(await screen.findByRole("img", { name: "Fit Central logo" }));
+    fireEvent.error(screen.getByRole("img", { name: "Fit Central logo" }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(meCalls).toBe(2);
   });
 
   it("does not link the gym when the upload fails", async () => {

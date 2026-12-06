@@ -8,12 +8,14 @@ interface MediaPickerProps {
   readonly purpose: UploadPurpose;
   readonly hint?: string;
   readonly disabled?: boolean;
+  /** Called when the user picks a file, before anything is validated or sent. */
+  readonly onStart?: () => void;
   /** Called with the id of the media once the upload was verified (READY). */
   readonly onUploaded: (mediaId: string) => void;
 }
 
 /** Labelled file input that uploads the chosen file for `purpose`; progress is announced politely and failures are shown as an alert. */
-export function MediaPicker({ label, purpose, hint, disabled, onUploaded }: Readonly<MediaPickerProps>) {
+export function MediaPicker({ label, purpose, hint, disabled, onStart, onUploaded }: Readonly<MediaPickerProps>) {
   const { t } = useTranslation();
   const id = useId();
   const hintId = `${id}-hint`;
@@ -23,6 +25,7 @@ export function MediaPicker({ label, purpose, hint, disabled, onUploaded }: Read
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
+    onStart?.();
     const mediaId = await upload(file, purpose);
     // Clearing the input lets the user pick the same file again after a failure.
     input.value = "";

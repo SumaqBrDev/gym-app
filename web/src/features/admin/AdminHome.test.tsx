@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -42,6 +42,24 @@ describe("AdminHome", () => {
     await renderShell("/admin/members");
 
     expect(await screen.findByRole("img", { name: "Fit Central logo" })).toHaveAttribute("src", "https://cdn.test/logo.png");
+  });
+
+  it("refreshes /me once when the signed header logo URL stops loading, and shows the fresh URL", async () => {
+    let meCalls = 0;
+    server.use(
+      http.get(`${BASE}/me`, () => {
+        meCalls += 1;
+        return HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: "en", gym: { code: "fitcentral", name: "Fit Central", logoMediaId: "m1", logoUrl: `https://cdn.test/logo.png?sig=${meCalls}`, timezone: "America/Lima" } });
+      }),
+    );
+    await renderShell("/admin/members");
+    const img = await screen.findByRole("img", { name: "Fit Central logo" });
+    expect(img).toHaveAttribute("src", "https://cdn.test/logo.png?sig=1");
+
+    fireEvent.error(img);
+
+    await waitFor(() => expect(screen.getByRole("img", { name: "Fit Central logo" })).toHaveAttribute("src", "https://cdn.test/logo.png?sig=2"));
+    expect(meCalls).toBe(2);
   });
 
   it("sends /admin and unknown admin paths to the members list", async () => {
