@@ -8,6 +8,7 @@ import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.UserId
 import java.sql.ResultSet
 import java.sql.Timestamp
+import java.time.Instant
 import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -21,18 +22,28 @@ class JdbcMediaRepository(private val jdbc: JdbcTemplate) : MediaRepository {
 
     override fun insert(media: MediaObject) {
         jdbc.update(
-            "insert into media_object (id, gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id, created_at) " +
-                "values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "insert into media_object (id, gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id, created_at, upload_expires_at) " +
+                "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             media.id, media.gymId?.value, media.storageKey, media.purpose.name, media.contentType, media.sizeBytes,
-            media.status.name, media.ownerUserId?.value, Timestamp.from(media.createdAt),
+            media.status.name, media.ownerUserId?.value, Timestamp.from(media.createdAt), media.uploadExpiresAt?.let(Timestamp::from),
         )
     }
 
     override fun findById(id: UUID): MediaObject? =
         jdbc.query("select $COLUMNS from media_object where id = ?", { rs, _ -> rs.toMedia() }, id).firstOrNull()
 
-    override fun markReady(id: UUID): Boolean =
-        jdbc.update("update media_object set status = 'READY' where id = ? and status = 'PENDING'", id) == 1
+    override fun findByIdForUpdate(id: UUID): MediaObject? =
+        jdbc.query("select $COLUMNS from media_object where id = ? for update", { rs, _ -> rs.toMedia() }, id).firstOrNull()
+
+    override fun markReady(id: UUID, etag: String?): Boolean =
+        jdbc.update("update media_object set status = 'READY', etag = ? where id = ? and status = 'PENDING'", etag, id) == 1
+
+    override fun countLivePending(owner: UserId, now: Instant): Long = checkNotNull(
+        jdbc.queryForObject(
+            "select count(*) from media_object where owner_user_id = ? and status = 'PENDING' and upload_expires_at > ?",
+            Long::class.java, owner.value, Timestamp.from(now),
+        ),
+    )
 
     private fun ResultSet.toMedia() = MediaObject(
         id = getObject("id", UUID::class.java),
@@ -44,9 +55,11 @@ class JdbcMediaRepository(private val jdbc: JdbcTemplate) : MediaRepository {
         status = MediaStatus.valueOf(getString("status")),
         ownerUserId = getObject("owner_user_id", UUID::class.java)?.let(::UserId),
         createdAt = getTimestamp("created_at").toInstant(),
+        etag = getString("etag"),
+        uploadExpiresAt = getTimestamp("upload_expires_at")?.toInstant(),
     )
 
     private companion object {
-        const val COLUMNS = "id, gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id, created_at"
+        const val COLUMNS = "id, gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id, created_at, etag, upload_expires_at"
     }
 }

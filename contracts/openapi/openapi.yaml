@@ -107,7 +107,8 @@ paths:
         the SUPERADMIN (global); PROGRESS_PHOTO and AVATAR by a MEMBER; any other role is `403`. Accepted types and
         sizes: GYM_LOGO PNG, JPEG or WebP up to 2 MB; PROGRESS_PHOTO PNG, JPEG or WebP up to 8 MB; AVATAR PNG, JPEG
         or WebP up to 5 MB; EXERCISE_MEDIA MP4 video up to 50 MB, or PNG, JPEG, WebP or GIF up to 5 MB. Anything else
-        is `400`. Any property not listed in the body is `400`.
+        is `400`. Any property not listed in the body is `400`. A user may have at most 20 announced uploads waiting to
+        be completed whose URL has not expired; the next one is `429` until one is completed or expires.
       tags: [media]
       requestBody:
         required: true
@@ -128,6 +129,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "403":
           $ref: "#/components/responses/ForbiddenOrBlocked"
+        "429":
+          $ref: "#/components/responses/TooManyPendingUploads"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /media/uploads/{id}:complete:
@@ -1322,6 +1325,27 @@ components:
         code:
           type: string
           enum: [GYM_CODE_TAKEN]
+    TooManyPendingUploadsProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 429 by `createMediaUpload` when the caller already has the most
+        announced uploads it may have waiting. It has its own `code` enum so that `ErrorCode` stays closed.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [TOO_MANY_PENDING_UPLOADS]
     ErrorCode:
       type: string
       description: Stable machine-readable error code; clients switch on this, never on `detail`.
@@ -1493,6 +1517,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/GymConflictProblem"
+    TooManyPendingUploads:
+      description: The caller already has 20 announced uploads waiting to be completed; complete one or wait for its URL to expire
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/TooManyPendingUploadsProblem"
     PasswordRejected:
       description: The identity provider refused the new password; the problem `detail` states why
       content:

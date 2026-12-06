@@ -15,6 +15,8 @@ spring:
     open-in-view: false
 
 storage:
+  # Announced uploads a user may have waiting to be completed (signed URL not yet expired) before `429`.
+  max-pending-uploads-per-user: 20
   s3:
     # Private S3-compatible bucket (Cloudflare R2 in production). Endpoint, bucket and keys are mandatory (no
     # defaults): startup fails loudly when any is missing. The bucket is provisioned out of band, never by the app.

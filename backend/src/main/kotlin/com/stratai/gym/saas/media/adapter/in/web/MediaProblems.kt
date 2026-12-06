@@ -34,6 +34,10 @@ class MediaProblems {
     @ExceptionHandler(MediaException.UploadMissing::class)
     fun uploadMissing(failure: MediaException.UploadMissing) = problem(HttpStatus.CONFLICT, "CONFLICT", "Conflict", failure.message)
 
+    @ExceptionHandler(MediaException.TooManyPending::class)
+    fun tooManyPending(failure: MediaException.TooManyPending) =
+        problem(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_PENDING_UPLOADS", "Too many pending uploads", failure.message)
+
     @ExceptionHandler(MediaException.Unavailable::class)
     fun unavailable(): ResponseEntity<ProblemDetail> =
         problem(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", "Service Unavailable", "A dependency is unavailable; retry")

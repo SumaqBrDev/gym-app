@@ -5,6 +5,7 @@ import com.stratai.gym.saas.TestJwts
 import com.stratai.gym.saas.TestcontainersConfiguration
 import com.stratai.gym.saas.media.S3TestConfiguration
 import com.stratai.gym.saas.media.S3TestStorage
+import com.stratai.gym.saas.media.api.MediaReader
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
@@ -13,6 +14,9 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -47,6 +51,7 @@ class MediaEndpointsTest @Autowired constructor(
     private val jwks: WireMockServer,
     private val jdbc: JdbcTemplate,
     private val tx: TransactionTemplate,
+    private val reader: MediaReader,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
     private val http = HttpClient.newHttpClient()
@@ -94,7 +99,7 @@ class MediaEndpointsTest @Autowired constructor(
         mvc.perform(post("/media/uploads/$id:complete").header(HttpHeaders.AUTHORIZATION, bearer(caller)))
 
     private fun row(id: String): Map<String, Any?>? = asSystem {
-        jdbc.queryForList("select gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id from media_object where id = ?::uuid", id).firstOrNull()
+        jdbc.queryForList("select gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id, etag, upload_expires_at from media_object where id = ?::uuid", id).firstOrNull()
     }
 
     private fun mediaCount() = checkNotNull(asSystem { jdbc.queryForObject("select count(*) from media_object", Long::class.java) })
@@ -292,6 +297,102 @@ class MediaEndpointsTest @Autowired constructor(
         assertEquals(200, put(upload))
 
         complete(admin, upload.id).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `completing records the etag of the stored object and the window the upload URL stays valid`() {
+        val admin = seedUser(seedGym(), "GYM_ADMIN")
+        val upload = created(admin, uploadBody())
+        val announced = row(upload.id)!!
+        assertNull(announced["etag"], "nothing is verified before the file arrives")
+        assertNotNull(announced["upload_expires_at"], "the window is noted when the URL is issued")
+        assertEquals(200, put(upload))
+
+        complete(admin, upload.id).andExpect(status().isOk)
+
+        val stored = S3TestStorage.client().use { it.headObject { r -> r.bucket(S3TestStorage.BUCKET).key(row(upload.id)!!["storage_key"] as String) } }
+        assertEquals(stored.eTag(), row(upload.id)!!["etag"])
+    }
+
+    @Test
+    fun `a file replaced through the still valid upload URL after READY is not served while the window is open`() {
+        val admin = seedUser(seedGym(), "GYM_ADMIN")
+        val upload = created(admin, uploadBody())
+        assertEquals(200, put(upload))
+        complete(admin, upload.id).andExpect(status().isOk)
+        assertNotNull(signedUrl(upload.id), "the verified file is served")
+
+        assertEquals(200, put(upload, ByteArray(png.size) { 7 }))
+
+        assertNull(signedUrl(upload.id), "same size and type but other bytes: the recorded ETag no longer matches")
+    }
+
+    private fun signedUrl(id: String): String? = asSystem { reader.signedGetUrl(UUID.fromString(id)) }
+
+    @Test
+    fun `at most 20 live uploads can be pending per user, and a completed or expired one does not count`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val other = seedUser(gym, "GYM_ADMIN")
+        repeat(20) { seedPending(gym, admin, "now() + interval '5 minutes'") }
+        repeat(3) { seedPending(gym, admin, "now() - interval '1 minute'") }
+
+        requestUpload(admin, uploadBody()).andExpect(status().isTooManyRequests).andExpect(jsonPath("$.code").value("TOO_MANY_PENDING_UPLOADS"))
+        requestUpload(other, uploadBody()).andExpect(status().isCreated)
+
+        val oneLive = checkNotNull(asSystem { jdbc.queryForObject("select id from media_object where owner_user_id = ? and upload_expires_at > now() limit 1", UUID::class.java, admin.id) })
+        asSystem { jdbc.update("update media_object set status = 'READY' where id = ?", oneLive) }
+        requestUpload(admin, uploadBody()).andExpect(status().isCreated)
+    }
+
+    private fun seedPending(gym: UUID, owner: Account, expires: String) {
+        asSystem {
+            jdbc.update(
+                "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id, upload_expires_at) " +
+                    "values (?, ?, 'GYM_LOGO', 'image/png', 1000, 'PENDING', ?, $expires)",
+                gym, "gym/$gym/gym_logo/${UUID.randomUUID()}", owner.id,
+            )
+        }
+    }
+
+    private fun completeConcurrently(caller: Account, id: String): List<Int> {
+        val pool = Executors.newFixedThreadPool(2)
+        val start = CountDownLatch(1)
+        try {
+            val calls = List(2) { pool.submit<Int> { start.await(); complete(caller, id).andReturn().response.status } }
+            start.countDown()
+            return calls.map { it.get(30, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `two concurrent completes of a good upload both answer 200 and leave the file in place`() {
+        val admin = seedUser(seedGym(), "GYM_ADMIN")
+        val upload = created(admin, uploadBody())
+        assertEquals(200, put(upload))
+
+        assertEquals(listOf(200, 200), completeConcurrently(admin, upload.id))
+
+        assertEquals("READY", row(upload.id)!!["status"])
+        assertNotNull(storageObject(row(upload.id)!!["storage_key"] as String))
+    }
+
+    @Test
+    fun `two concurrent completes of a mismatched upload both refuse it, delete it once and leave the media pending`() {
+        val admin = seedUser(seedGym(), "GYM_ADMIN")
+        val upload = created(admin, uploadBody())
+        val key = row(upload.id)!!["storage_key"] as String
+        S3TestStorage.client().use {
+            it.putObject({ r -> r.bucket(S3TestStorage.BUCKET).key(key).contentType("text/html") }, RequestBody.fromBytes(ByteArray(10)))
+        }
+
+        val statuses = completeConcurrently(admin, upload.id)
+
+        assertTrue(statuses.all { it == 400 || it == 409 } && 400 in statuses, "refused, never READY: $statuses")
+        assertEquals("PENDING", row(upload.id)!!["status"])
+        assertNull(storageObject(key))
     }
 
     @Test

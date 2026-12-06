@@ -24,7 +24,14 @@ data class MediaObject(
     val status: MediaStatus,
     val ownerUserId: UserId?,
     val createdAt: Instant,
-)
+    /** The ETag the storage reported when the upload was verified; null until then. */
+    val etag: String? = null,
+    /** When the signed PUT URL stops working; until then the file can still be replaced through it. Null for old rows. */
+    val uploadExpiresAt: Instant? = null,
+) {
+    /** True while the signed PUT URL of this upload may still be used to replace the stored file. */
+    fun inUploadWindow(now: Instant): Boolean = uploadExpiresAt != null && now.isBefore(uploadExpiresAt)
+}
 
 /**
  * The rules of media uploads (exercise-catalog: Media upload and access; tenant-management: Branding; body-tracking:

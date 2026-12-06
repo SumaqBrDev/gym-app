@@ -10,8 +10,8 @@ class PresignedUpload(val url: String, val headers: Map<String, String>, val exp
     override fun toString() = "PresignedUpload(expiresAt=$expiresAt)"
 }
 
-/** What the storage reports about an object that exists. */
-data class StoredObject(val sizeBytes: Long, val contentType: String?)
+/** What the storage reports about an object that exists; [etag] changes whenever the content does. */
+data class StoredObject(val sizeBytes: Long, val contentType: String?, val etag: String? = null)
 
 /** The storage could not answer (network, credentials, outage); it says nothing about whether an object exists. */
 class ObjectStorageUnavailableException(cause: Throwable) : RuntimeException("Object storage is unavailable", cause)
