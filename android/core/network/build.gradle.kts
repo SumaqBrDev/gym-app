@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.openapi.generator)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
 }
 
 val generatedApiDir = layout.buildDirectory.dir("generated/openapi")
@@ -68,6 +70,8 @@ dependencies {
     api(libs.okhttp)
     api(libs.kotlinx.serialization.json)
     api(libs.kotlinx.coroutines.core)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.retrofit.converter.scalars)
     // Only referenced by the generated ApiClient default builder, which we never use (see NetworkModule).
