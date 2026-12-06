@@ -11,6 +11,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
+import org.springframework.security.access.AccessDeniedException
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RestController
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -20,14 +23,38 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 /** Filter chain behaviour (identity-access: Token verification) through the real servlet stack. */
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, SecurityChainTest.DeniedEndpoint::class)
 @AutoConfigureMockMvc
 @SpringBootTest
 class SecurityChainTest @Autowired constructor(
     private val mvc: MockMvc,
     private val clerk: WireMockServer,
 ) {
+    /** Test-only endpoint that refuses every caller, to drive the 403 path of the chain. */
+    @RestController
+    class DeniedEndpoint {
+        @GetMapping("/test-only/denied")
+        fun denied(): String = throw AccessDeniedException("denied for the test")
+    }
+
     private fun bearer(token: String) = "Bearer $token"
+
+    @Test
+    fun `an authenticated caller that is refused gets a 403 FORBIDDEN problem`() {
+        mvc.perform(get("/test-only/denied").header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))))
+            .andExpect(status().isForbidden)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE))
+    }
+
+    @Test
+    fun `the same refusal without a token is a 401 not a 403`() {
+        mvc.perform(get("/test-only/denied"))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+    }
 
     @Test
     fun `a request without a bearer token is a 401 problem with the UNAUTHENTICATED code`() {
@@ -37,6 +64,19 @@ class SecurityChainTest @Autowired constructor(
             .andExpect(header().exists(HttpHeaders.WWW_AUTHENTICATE))
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
             .andExpect(jsonPath("$.status").value(401))
+    }
+
+    @Test
+    fun `the challenge is a plain Bearer without error details`() {
+        val expired = TestJwts.token(clerk.baseUrl(), expiresAt = Instant.now().minusSeconds(600))
+
+        mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(expired)))
+            .andExpect(status().isUnauthorized)
+            .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+        mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
+            .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+        mvc.perform(get("/anything"))
+            .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
     }
 
     @Test
