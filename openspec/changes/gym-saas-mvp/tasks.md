@@ -136,6 +136,8 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
   - PR 9a done: `/admin/settings` edits name and language (`PATCH /gym`), shows code and time zone read-only (platform-managed), refreshes `/me`. PENDING: logo upload (needs the media API, PR 10). Left unticked on purpose; tick after PR 10 wires the upload.
 - [ ] 9.2 Trainers/members management pages: create, regenerate password, assign trainer, membership validity
   - PR 9a: only the `/admin/*` shell (header with gym name, sign-out, nav) and shared `ResetPasswordDialog` exist. PR 9b: Members/Trainers nav + users list (filters/search/paging), detail, create, regenerate password, rename, deactivate (`banned` warning), delete member, assign trainer, membership validity.
+  - PR 9b done: Members/Trainers nav (`/admin` index goes to members), users list per role (status filter, debounced search, limit/offset paging, total), detail (status, must-change-password, trainer name, membership end), create dialog (Idempotency-Key per body, one-time password, in-flight/beforeunload guard), regenerate password, rename (`PATCH /users/{id}`). PENDING for PR 9c: deactivate (with `banned` warning), delete member, assign trainer (`PUT /members/{id}/trainer`), membership validity (`PUT /members/{id}/membership`). Left unticked until 9c.
+  - API gap: user detail carries only `trainerId` (no trainer name), so the detail page fetches the trainer with a second `GET /users/{id}`; a trainer's member count/list is not exposed.
   - API gap: `/me` exposes only `gym.logoMediaId` (no URL), so the header shows the gym name without the logo until the media API (PR 10).
 
 ## Phase 10: Catalog and media API (PR 10)
