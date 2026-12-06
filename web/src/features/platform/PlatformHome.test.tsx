@@ -7,6 +7,7 @@ import PlatformHome from "./PlatformHome";
 
 const signOut = vi.hoisted(() => vi.fn());
 vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut }));
+vi.mock("./DashboardPage", () => ({ DashboardPage: () => <p>dashboard page</p> }));
 vi.mock("./GymListPage", () => ({ GymListPage: () => <p>gym list page</p> }));
 vi.mock("./GymCreatePage", () => ({ GymCreatePage: () => <p>gym create page</p> }));
 vi.mock("./GymEditPage", () => ({ GymEditPage: () => <p>gym edit page</p> }));
@@ -40,6 +41,7 @@ describe("PlatformHome shell", () => {
   });
 
   it.each([
+    ["/platform", "dashboard page"],
     ["/platform/gyms", "gym list page"],
     ["/platform/gyms/new", "gym create page"],
     ["/platform/gyms/g1", "gym edit page"],
@@ -57,9 +59,4 @@ describe("PlatformHome shell", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the dashboard landing heading", async () => {
-    await renderPlatform("/platform");
-
-    expect(await screen.findByRole("heading", { name: "Platform administration" })).toBeInTheDocument();
-  });
 });
