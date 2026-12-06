@@ -972,7 +972,9 @@ paths:
             $ref: "#/components/schemas/ProgressPeriodKind"
         - name: date
           in: query
-          description: Any date of the wanted period, on the calendar of the gym; today there when omitted.
+          description: >-
+            Any date of the wanted period, on the calendar of the gym; today there when omitted. From 2000-01-01 to
+            2100-12-31; a date outside that range is `400`.
           schema:
             type: string
             format: date

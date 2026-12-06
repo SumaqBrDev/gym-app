@@ -43,4 +43,4 @@ class WorkoutController(private val log: LogWorkoutUseCase, private val today: V
 }
 
 /** The attendance body is not exactly `{attended}`. */
-class WorkoutRequestInvalid : RuntimeException("The body must be exactly {attended}")
+class WorkoutRequestInvalid(message: String = "The body must be exactly {attended}") : RuntimeException(message)

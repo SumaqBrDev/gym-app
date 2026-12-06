@@ -19,5 +19,14 @@ class ProgressController(private val progress: ViewProgressUseCase) {
         @PathVariable id: UUID,
         @RequestParam(defaultValue = "WEEK") period: PeriodKind,
         @RequestParam(required = false) date: LocalDate?,
-    ): MemberProgressResponse = progress.view(UserId(id), period, date).toResponse()
+    ): MemberProgressResponse {
+        // A date at the edge of the calendar has no week or month to resolve, so the range is bounded before any lookup.
+        if (date != null && date !in EARLIEST_DATE..LATEST_DATE) throw WorkoutRequestInvalid("The date must be between $EARLIEST_DATE and $LATEST_DATE")
+        return progress.view(UserId(id), period, date).toResponse()
+    }
+
+    private companion object {
+        val EARLIEST_DATE: LocalDate = LocalDate.of(2000, 1, 1)
+        val LATEST_DATE: LocalDate = LocalDate.of(2100, 12, 31)
+    }
 }

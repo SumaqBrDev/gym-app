@@ -307,4 +307,29 @@ class ProgressEndpointsTest @Autowired constructor(
         progress(gym.member, gym.member, "?period=YEAR").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         progress(gym.member, gym.member, "?date=tomorrow").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
     }
+
+    @Test
+    fun `a date outside 2000 to 2100 is a validation failure, never a server error`() {
+        val gym = gym()
+        follow(gym.member, mapOf(1 to 1))
+        at("2027-03-10T10:00:00Z")
+
+        listOf("1999-12-31", "2101-01-01", "9999-12-31", "+999999999-12-31", "-999999999-01-01").forEach {
+            progress(gym.member, gym.member, "?period=MONTH&date=$it").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+        listOf("2000-01-01", "2100-12-31").forEach { progress(gym.member, gym.member, "?period=WEEK&date=$it").andExpect(status().isOk) }
+    }
+
+    @Test
+    fun `a program that cannot be resolved any more is no program and has no id`() {
+        val gym = gym()
+        val plan = follow(gym.member, mapOf(1 to 2))
+        at("2027-03-10T10:00:00Z")
+        asSystem { jdbc.update("update program set archived_at = now() where id = ?", plan.programId) }
+
+        val result = body(progress(gym.member, gym.member))
+
+        assertEquals("NO_PROGRAM", result["state"].asString())
+        assertTrue(result["programId"].isNull && result["percent"].isNull)
+    }
 }
