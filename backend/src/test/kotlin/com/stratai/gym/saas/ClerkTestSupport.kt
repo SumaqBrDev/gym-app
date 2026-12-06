@@ -1,0 +1,85 @@
+package com.stratai.gym.saas
+
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.okJson
+import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import com.nimbusds.jose.JOSEObjectType
+import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.MACSigner
+import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.KeyUse
+import com.nimbusds.jose.jwk.RSAKey
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
+import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.SignedJWT
+import java.time.Instant
+import java.util.Date
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.test.context.DynamicPropertyRegistrar
+
+/** Locally signed Clerk-like session tokens. The matching public key is what the fake JWKS endpoint serves. */
+object TestJwts {
+    const val ALLOWED_PARTY = "http://localhost:5173"
+    const val OTHER_ALLOWED_PARTY = "http://localhost:8081"
+    const val KEY_ID = "test-key-1"
+    const val DEFAULT_SUBJECT = "user_default"
+
+    private val trusted: RSAKey = newKey(KEY_ID)
+
+    /** A key the JWKS endpoint does not serve, for forged signatures. */
+    val untrusted: RSAKey = newKey(KEY_ID)
+
+    private fun newKey(keyId: String): RSAKey =
+        RSAKeyGenerator(2048).keyID(keyId).keyUse(KeyUse.SIGNATURE).algorithm(JWSAlgorithm.RS256).generate()
+
+    /** The JWKS document published by the fake Clerk frontend API. */
+    fun jwks(): String = JWKSet(trusted.toPublicJWK()).toString()
+
+    /** Signs a token; null [subject] or [azp] omit the claim. */
+    fun token(
+        issuer: String,
+        subject: String? = DEFAULT_SUBJECT,
+        azp: String? = ALLOWED_PARTY,
+        expiresAt: Instant = Instant.now().plusSeconds(60),
+        notBefore: Instant? = null,
+        signWith: RSAKey = trusted,
+    ): String {
+        val claims = JWTClaimsSet.Builder().issuer(issuer).expirationTime(Date.from(expiresAt))
+        subject?.let(claims::subject)
+        azp?.let { claims.claim("azp", it) }
+        notBefore?.let { claims.notBeforeTime(Date.from(it)) }
+        val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signWith.keyID).type(JOSEObjectType.JWT).build()
+        return SignedJWT(header, claims.build()).apply { sign(RSASSASigner(signWith)) }.serialize()
+    }
+
+    /** A symmetric (HS256) token naming the trusted key id, to prove the algorithm is pinned to RS256. */
+    fun hmacToken(issuer: String): String {
+        val claims = JWTClaimsSet.Builder().issuer(issuer).subject(DEFAULT_SUBJECT)
+            .expirationTime(Date.from(Instant.now().plusSeconds(60))).claim("azp", ALLOWED_PARTY).build()
+        val header = JWSHeader.Builder(JWSAlgorithm.HS256).keyID(KEY_ID).build()
+        return SignedJWT(header, claims).apply { sign(MACSigner(ByteArray(32) { it.toByte() })) }.serialize()
+    }
+}
+
+/** Fake Clerk frontend API: WireMock serving the JWKS, wired into the application properties. */
+@TestConfiguration(proxyBeanMethods = false)
+class ClerkTestConfiguration {
+
+    @Bean(destroyMethod = "stop")
+    fun clerkFrontendApi(): WireMockServer = WireMockServer(options().dynamicPort()).apply {
+        start()
+        stubFor(get(urlEqualTo("/.well-known/jwks.json")).willReturn(okJson(TestJwts.jwks())))
+    }
+
+    @Bean
+    fun clerkProperties(server: WireMockServer): DynamicPropertyRegistrar =
+        DynamicPropertyRegistrar { registry ->
+            registry.add("clerk.frontend-api") { server.baseUrl() }
+            registry.add("clerk.allowed-parties") { "${TestJwts.ALLOWED_PARTY}, ${TestJwts.OTHER_ALLOWED_PARTY}" }
+        }
+}

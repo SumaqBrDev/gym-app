@@ -1,0 +1,63 @@
+package com.stratai.gym.saas.identity.adapter.`in`.security
+
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import org.junit.jupiter.api.Test
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.context.annotation.Configuration
+
+/** The Clerk settings are mandatory: without them the application must not start (fail loudly). */
+class ClerkPropertiesTest {
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(ClerkProperties::class)
+    class Config
+
+    private val runner = ApplicationContextRunner().withUserConfiguration(Config::class.java)
+
+    @Test
+    fun `a missing frontend api stops the context`() {
+        runner.withPropertyValues("clerk.allowed-parties=http://localhost:5173").run { context ->
+            assertNotNull(context.startupFailure)
+        }
+    }
+
+    @Test
+    fun `a missing allowed parties list stops the context`() {
+        runner.withPropertyValues("clerk.frontend-api=https://clerk.example.com").run { context ->
+            assertNotNull(context.startupFailure)
+        }
+    }
+
+    @Test
+    fun `blank values stop the context`() {
+        runner.withPropertyValues("clerk.frontend-api= ", "clerk.allowed-parties=a").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues("clerk.frontend-api=https://c.example.com", "clerk.allowed-parties= , ")
+            .run { assertNotNull(it.startupFailure) }
+    }
+
+    @Test
+    fun `an unresolved environment placeholder stops the context`() {
+        runner.withPropertyValues(
+            "clerk.frontend-api=\${CLERK_FRONTEND_API_NOT_SET_FOR_TEST}",
+            "clerk.allowed-parties=http://localhost:5173",
+        ).run { assertNotNull(it.startupFailure) }
+    }
+
+    @Test
+    fun `issuer drops the trailing slash and the jwks url is derived from it`() {
+        runner.withPropertyValues(
+            "clerk.frontend-api=https://clerk.example.com/",
+            "clerk.allowed-parties=http://localhost:5173, http://localhost:8081 ,",
+        ).run { context ->
+            val clerk = context.getBean(ClerkProperties::class.java)
+
+            assertEquals("https://clerk.example.com", clerk.issuer)
+            assertEquals("https://clerk.example.com/.well-known/jwks.json", clerk.jwksUri)
+            assertEquals(setOf("http://localhost:5173", "http://localhost:8081"), clerk.parties)
+            assertTrue(context.startupFailure == null)
+        }
+    }
+}

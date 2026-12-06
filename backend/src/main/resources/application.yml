@@ -13,3 +13,10 @@ spring:
     password: ${DB_OWNER_PASSWORD}
   jpa:
     open-in-view: false
+
+clerk:
+  # Both are mandatory (no defaults): startup fails loudly when either is missing.
+  # Issuer of the session tokens and base of `/.well-known/jwks.json`, e.g. https://example.clerk.accounts.dev
+  frontend-api: ${CLERK_FRONTEND_API}
+  # Comma-separated origins allowed in the token `azp` claim.
+  allowed-parties: ${CLERK_ALLOWED_PARTIES}
