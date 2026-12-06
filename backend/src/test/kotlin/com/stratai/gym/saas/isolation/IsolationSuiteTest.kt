@@ -7,6 +7,7 @@ import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.probe.TenantProbeRepository
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
+import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
 import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -34,8 +35,9 @@ class IsolationSuiteTest @Autowired constructor(
     provision: ProvisionUserUseCase,
     resetPassword: ResetPasswordUseCase,
     gyms: ManageGymsUseCase,
+    dashboard: ViewPlatformDashboardUseCase,
 ) {
-    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword), gyms)
+    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword), gyms, dashboard)
 
     @Test
     fun `every OpenAPI operation has an isolation case`() {

@@ -15,7 +15,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Maps the failures of the platform gym endpoints to RFC 9457 problems with the stable `code` of the contract.
  * Details are messages the use case wrote for callers; nothing of the request body is echoed back.
  */
-@RestControllerAdvice(assignableTypes = [PlatformGymController::class])
+@RestControllerAdvice(assignableTypes = [PlatformGymController::class, PlatformDashboardController::class])
 class PlatformProblems {
 
     @ExceptionHandler(GymException.NotAllowed::class, AccessDeniedException::class)

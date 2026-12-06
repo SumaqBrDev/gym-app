@@ -385,6 +385,27 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /platform/dashboard:
+    get:
+      operationId: getPlatformDashboard
+      summary: Platform-wide gym metrics and the gyms about to expire (SUPERADMIN only)
+      description: >-
+        Computed at request time. Each gym is judged in its own timezone. It exposes only counts and administrative
+        data: no member is ever named.
+      tags: [platform]
+      responses:
+        "200":
+          description: The dashboard
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformDashboard"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /platform/gyms/{id}:deactivate:
     parameters:
       - $ref: "#/components/parameters/GymId"
@@ -588,6 +609,91 @@ components:
         logoMediaId:
           type: [string, "null"]
           format: uuid
+    PlatformDashboard:
+      type: object
+      required: [gyms, users, membersByGym, expiringSoon]
+      properties:
+        gyms:
+          $ref: "#/components/schemas/DashboardGymCounts"
+        users:
+          $ref: "#/components/schemas/DashboardUserCounts"
+        membersByGym:
+          type: array
+          description: The MEMBER accounts of every gym, ordered by gym code. A gym without members is listed with 0.
+          items:
+            $ref: "#/components/schemas/DashboardGymMembers"
+        expiringSoon:
+          type: array
+          description: ACTIVE gyms whose validity ends within 15 days, today included, ordered by validity.
+          items:
+            $ref: "#/components/schemas/DashboardExpiringGym"
+    DashboardGymCounts:
+      type: object
+      description: >-
+        `active` is ACTIVE and not expired, so `expiringSoon` is a subset of it; `expired` is ACTIVE with a validity
+        in the past; `inactive` is INACTIVE whatever its validity.
+      required: [total, active, inactive, expired, expiringSoon]
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        inactive:
+          type: integer
+        expired:
+          type: integer
+        expiringSoon:
+          type: integer
+    DashboardUserCounts:
+      type: object
+      description: Usable (ACTIVE) accounts by role across the platform.
+      required: [gymAdmins, trainers, members]
+      properties:
+        gymAdmins:
+          type: integer
+        trainers:
+          type: integer
+        members:
+          type: integer
+    DashboardGymMembers:
+      type: object
+      required: [gymId, code, name, members]
+      properties:
+        gymId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        members:
+          type: integer
+    DashboardExpiringGym:
+      type: object
+      required: [gymId, code, name, logoMediaId, validUntil, daysLeft, adminUsernames]
+      properties:
+        gymId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        logoMediaId:
+          type: [string, "null"]
+          format: uuid
+        validUntil:
+          type: string
+          format: date
+        daysLeft:
+          type: integer
+          minimum: 0
+          description: Days from today, in the gym's timezone, to `validUntil`; 0 when it ends today.
+        adminUsernames:
+          type: array
+          description: Logins of the gym's usable GYM_ADMIN accounts; empty when it has none.
+          items:
+            type: string
     GymList:
       type: object
       required: [items]

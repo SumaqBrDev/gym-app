@@ -87,6 +87,8 @@ Tenant id is **never** accepted from clients on tenant routes; it comes from the
 | Body | `GET/PATCH /members/{id}/body`, `/members/{id}/photos` list/create/delete | MEMBER, TRAINER (read), GYM_ADMIN (read) |
 | Media | `POST /media/uploads`, `POST /media/uploads/{id}:complete` | by purpose |
 
+Platform notes: a SUPERADMIN may create a gym's `GYM_ADMIN` while the gym is `INACTIVE` (set up before activation, intended); its idempotency keys are stored as `platform:{key}` so they never collide with the gym's own (client key at most 246 characters). `GET /platform/dashboard` is a native-SQL read model in `tenancy` (`JdbcPlatformDashboardReader`), read-only and run as SUPERADMIN (privileged in RLS). It reads `app_user` for counts and admin logins, a table-level coupling only (no `identity` type is imported; ModularityTest holds) and no member column is selected. Gym counts use each gym's timezone (`today = (now at time zone gym.timezone)::date`): `active` = ACTIVE and `valid_until >= today` (so it includes the expiring ones), `expired` = ACTIVE and `valid_until < today`, `inactive` = INACTIVE, `expiringSoon` = ACTIVE and `valid_until` in `today..today+15`. User counts are ACTIVE accounts by role plus MEMBER counts per gym.
+
 Error codes: `GYM_INACTIVE`, `GYM_EXPIRED`, `USER_DISABLED`, `PASSWORD_CHANGE_REQUIRED`, `MEMBERSHIP_EXPIRED` (non-GET blocked, read-only), `USERNAME_TAKEN`, `NOT_FOUND` (also returned for cross-tenant ids, never 403).
 
 ## Sequence diagrams

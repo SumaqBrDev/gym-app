@@ -36,6 +36,12 @@ object IsolationRegistry {
         },
         // Platform operations span tenants by design and belong to the SUPERADMIN alone: a gym's own admin, whatever
         // gym id it supplies, is refused before anything is looked up.
+        // The dashboard aggregates across every gym, so a gym's own admin must be refused by role before anything is read.
+        "getPlatformDashboard" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = GymException.NotAllowed::class.java, leak = "read the platform dashboard") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.dashboard.view() }
+            }
+        },
         "createGym" to platformCase("created a gym") { gyms, _ ->
             gyms.create(CreateGymCommand("zz" + UUID.randomUUID().toString().take(8).replace("-", ""), "Leak", "en", "UTC", LocalDate.now().plusDays(1)))
         },
