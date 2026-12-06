@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.adapter.out.clerk
 import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.IdentityProvider
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
+import com.stratai.gym.saas.identity.application.UpdatePasswordResult
 import com.stratai.gym.saas.shared.UserId
 import java.net.http.HttpClient
 import org.springframework.http.HttpHeaders
@@ -65,17 +66,58 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         if (!response.status.is2xxSuccessful && response.status.value() != NOT_FOUND) unexpected("delete user", response.status)
     }
 
-    /** Clerk reports 422 with a list of field errors; only the two known causes are actionable. */
-    private fun classifyRejection(body: String): CreateUserResult {
-        // toList() first: JsonNode declares its own `map`, which would shadow the Kotlin one.
-        val errors = parse(body, "create user").path("errors").toList()
-        val codes = errors.map { it.stringField("code").orEmpty() }
-        val params = errors.map { it.path("meta").stringField("param_name").orEmpty() }
+    override fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult {
+        val body = json.writeValueAsString(mapOf("password" to password, "skip_password_checks" to false))
+        val response = call("update password") {
+            client.patch().uri("/v1/users/{id}", providerUserId).contentType(MediaType.APPLICATION_JSON).body(body)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
         return when {
-            "form_identifier_exists" in codes -> CreateUserResult.UsernameTaken
-            "password" in params -> CreateUserResult.PasswordRejected
+            response.status.is2xxSuccessful -> UpdatePasswordResult.Updated
+            response.status.value() == UNPROCESSABLE && fieldErrors(response.body, "update password").params.contains("password") ->
+                UpdatePasswordResult.Rejected
+            else -> unexpected("update password", response.status)
+        }
+    }
+
+    override fun revokeSessions(providerUserId: String) {
+        val list = call("list sessions") {
+            client.get().uri("/v1/sessions?user_id={id}&status=active&limit={limit}", providerUserId, SESSION_PAGE_SIZE)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        if (!list.status.is2xxSuccessful) unexpected("list sessions", list.status)
+        // Clerk answers with a bare array or, on newer API versions, a page with the items under `data`.
+        val root = parse(list.body, "list sessions")
+        val sessions = (if (root.isArray) root else root.path("data")).toList().mapNotNull { it.stringField("id") }
+        sessions.forEach { sessionId ->
+            val response = call("revoke session") {
+                client.post().uri("/v1/sessions/{id}/revoke", sessionId)
+                    .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+            }
+            // A session that vanished meanwhile is as good as revoked.
+            if (!response.status.is2xxSuccessful && response.status.value() != NOT_FOUND) unexpected("revoke session", response.status)
+        }
+    }
+
+    /** Clerk reports 422 with a list of field errors; only the known causes are actionable. */
+    private fun classifyRejection(body: String): CreateUserResult {
+        val errors = fieldErrors(body, "create user")
+        return when {
+            "form_identifier_exists" in errors.codes -> CreateUserResult.UsernameTaken
+            "password" in errors.params -> CreateUserResult.PasswordRejected
             else -> throw IdentityProviderUnavailableException("Clerk rejected create user with an unrecognised 422")
         }
+    }
+
+    private class FieldErrors(val codes: List<String>, val params: List<String>)
+
+    private fun fieldErrors(body: String, operation: String): FieldErrors {
+        // toList() first: JsonNode declares its own `map`, which would shadow the Kotlin one.
+        val errors = parse(body, operation).path("errors").toList()
+        return FieldErrors(
+            codes = errors.map { it.stringField("code").orEmpty() },
+            params = errors.map { it.path("meta").stringField("param_name").orEmpty() },
+        )
     }
 
     private fun parse(body: String, operation: String): JsonNode =
@@ -102,5 +144,7 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
     private companion object {
         const val UNPROCESSABLE = 422
         const val NOT_FOUND = 404
+        /** A user holds a handful of sessions; Clerk's default page is 10, so ask for more to make one call enough. */
+        const val SESSION_PAGE_SIZE = 100
     }
 }

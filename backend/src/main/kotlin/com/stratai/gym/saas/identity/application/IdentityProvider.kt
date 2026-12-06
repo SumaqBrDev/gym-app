@@ -14,6 +14,14 @@ sealed interface CreateUserResult {
     data object UsernameTaken : CreateUserResult
 }
 
+/** Outcome of setting a user's password in the identity provider; transport failures are exceptions instead. */
+sealed interface UpdatePasswordResult {
+    data object Updated : UpdatePasswordResult
+
+    /** The provider refused the password (breached, too weak or too short). */
+    data object Rejected : UpdatePasswordResult
+}
+
 /**
  * The provider could not be asked or did not give a usable answer (timeout, 5xx, rejected
  * credentials, unexpected response). The call may or may not have taken effect on the provider.
@@ -34,4 +42,10 @@ interface IdentityProvider {
 
     /** Deletes the user; deleting one that no longer exists succeeds. */
     fun deleteUser(providerUserId: String)
+
+    /** Replaces the user's password. The provider's own checks (length, breach list) stay on, hence [UpdatePasswordResult.Rejected]. */
+    fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult
+
+    /** Ends every active session of the user, so a replaced password also stops working for whoever holds a session. */
+    fun revokeSessions(providerUserId: String)
 }

@@ -60,8 +60,28 @@ class FakeIdentityProvider : IdentityProvider {
         existing.values.remove(providerUserId)
     }
 
+    /** Every password set through [updatePassword], in order, as (provider id, password). */
+    val updates = CopyOnWriteArrayList<Pair<String, String>>()
+    val updateScript = ArrayDeque<UpdatePasswordResult>()
+    val revoked = CopyOnWriteArrayList<String>()
+
+    /** Makes [revokeSessions] fail, as an outage between the password update and the revocation would. */
+    @Volatile var revokeFails = false
+
+    override fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult {
+        updates += providerUserId to password
+        if (down) throw IdentityProviderUnavailableException("down")
+        return updateScript.removeFirstOrNull() ?: UpdatePasswordResult.Updated
+    }
+
+    override fun revokeSessions(providerUserId: String) {
+        if (down || revokeFails) throw IdentityProviderUnavailableException("down")
+        revoked += providerUserId
+    }
+
     fun reset() {
         created.clear(); deleted.clear(); script.clear(); existing.clear(); down = false; onCreate = null
+        updates.clear(); updateScript.clear(); revoked.clear(); revokeFails = false
     }
 }
 

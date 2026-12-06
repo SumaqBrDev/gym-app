@@ -9,13 +9,17 @@ import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.okJson
+import com.github.tomakehurst.wiremock.client.WireMock.patch
+import com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
+import com.stratai.gym.saas.identity.application.UpdatePasswordResult
 import com.stratai.gym.saas.shared.UserId
 import java.time.Duration
 import java.util.UUID
@@ -127,6 +131,85 @@ class ClerkIdentityProviderTest {
         server.stubFor(delete(urlEqualTo("/v1/users/user_err")).willReturn(aResponse().withStatus(502)))
         assertFailsWith<IdentityProviderUnavailableException> { provider.deleteUser("user_err") }
         assertTrue(server.findAll(deleteRequestedFor(urlEqualTo("/v1/users/user_err"))).size == 1)
+    }
+
+    @Test
+    fun `updatePassword patches the user with the password and keeps Clerk's password checks on`() {
+        server.stubFor(patch(urlEqualTo("/v1/users/user_abc")).willReturn(okJson("""{"id":"user_abc"}""")))
+
+        assertEquals(UpdatePasswordResult.Updated, provider.updatePassword("user_abc", PASSWORD))
+
+        server.verify(
+            patchRequestedFor(urlEqualTo("/v1/users/user_abc"))
+                .withHeader("Authorization", equalTo("Bearer $SECRET"))
+                .withRequestBody(equalToJson("""{"password":"$PASSWORD","skip_password_checks":false}""")),
+        )
+    }
+
+    @Test
+    fun `a breached, weak or short new password is reported as rejected`() {
+        listOf("form_password_pwned", "form_password_length_too_short", "form_password_not_strong_enough").forEach { code ->
+            server.stubFor(patch(urlEqualTo("/v1/users/user_abc")).willReturn(clerkError(422, code, "password")))
+
+            assertEquals(UpdatePasswordResult.Rejected, provider.updatePassword("user_abc", PASSWORD), code)
+        }
+    }
+
+    @Test
+    fun `an unrecognised rejection, a missing user and server errors fail updatePassword without echoing secrets`() {
+        val failures = listOf(
+            clerkError(422, "form_param_format_invalid", "username"),
+            aResponse().withStatus(404).withBody("password=$PASSWORD"),
+            aResponse().withStatus(503).withBody("password=$PASSWORD"),
+        ).map { response ->
+            server.stubFor(patch(urlEqualTo("/v1/users/user_abc")).willReturn(response))
+            assertFailsWith<IdentityProviderUnavailableException> { provider.updatePassword("user_abc", PASSWORD) }
+        }
+
+        failures.forEach { failure ->
+            val text = generateSequence<Throwable>(failure) { it.cause }.joinToString { it.message.orEmpty() }
+            assertFalse(text.contains(SECRET) || text.contains(PASSWORD), "failure leaked a credential: $text")
+        }
+    }
+
+    @Test
+    fun `revokeSessions revokes every active session of the user`() {
+        server.stubFor(
+            get(urlPathEqualTo("/v1/sessions")).withQueryParam("user_id", equalTo("user_abc"))
+                .withQueryParam("status", equalTo("active"))
+                .willReturn(okJson("""[{"id":"sess_1"},{"id":"sess_2"}]""")),
+        )
+        server.stubFor(post(urlPathMatching("/v1/sessions/sess_./revoke")).willReturn(okJson("""{"status":"revoked"}""")))
+
+        provider.revokeSessions("user_abc")
+
+        server.verify(1, postRequestedFor(urlEqualTo("/v1/sessions/sess_1/revoke")).withHeader("Authorization", containing("Bearer")))
+        server.verify(1, postRequestedFor(urlEqualTo("/v1/sessions/sess_2/revoke")))
+    }
+
+    @Test
+    fun `revokeSessions understands a paginated list and does nothing when there is no active session`() {
+        server.stubFor(get(urlPathEqualTo("/v1/sessions")).willReturn(okJson("""{"data":[{"id":"sess_9"}],"total_count":1}""")))
+        server.stubFor(post(urlEqualTo("/v1/sessions/sess_9/revoke")).willReturn(okJson("{}")))
+        provider.revokeSessions("user_abc")
+        server.verify(1, postRequestedFor(urlEqualTo("/v1/sessions/sess_9/revoke")))
+
+        server.resetRequests()
+        server.stubFor(get(urlPathEqualTo("/v1/sessions")).willReturn(okJson("[]")))
+        provider.revokeSessions("user_abc")
+        assertTrue(server.findAll(postRequestedFor(urlPathMatching("/v1/sessions/.*"))).isEmpty())
+    }
+
+    @Test
+    fun `revokeSessions fails when listing or revoking fails, and treats an already gone session as revoked`() {
+        server.stubFor(get(urlPathEqualTo("/v1/sessions")).willReturn(aResponse().withStatus(500)))
+        assertFailsWith<IdentityProviderUnavailableException> { provider.revokeSessions("user_abc") }
+
+        server.stubFor(get(urlPathEqualTo("/v1/sessions")).willReturn(okJson("""[{"id":"sess_1"},{"id":"sess_2"}]""")))
+        server.stubFor(post(urlEqualTo("/v1/sessions/sess_1/revoke")).willReturn(aResponse().withStatus(404)))
+        server.stubFor(post(urlEqualTo("/v1/sessions/sess_2/revoke")).willReturn(aResponse().withStatus(502)))
+        assertFailsWith<IdentityProviderUnavailableException> { provider.revokeSessions("user_abc") }
+        server.verify(1, postRequestedFor(urlEqualTo("/v1/sessions/sess_2/revoke")))
     }
 
     private companion object {
