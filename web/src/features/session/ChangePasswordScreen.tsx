@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { changeMyPassword } from "../../shared/api/generated/identity/identity";
 import { ApiError } from "../../shared/api/mutator";
@@ -21,12 +21,24 @@ export function ChangePasswordScreen() {
   const [newPassword, setNewPassword] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  const [signOutFailure, setSignOutFailure] = useState<string | null>(null);
+
+  /** Signs out and, when Clerk cannot, keeps the user informed with a retry instead of a dead screen. */
+  const leave = useCallback(
+    async (redirectUrl?: string) => {
+      setSignOutFailure(null);
+      const signedOut = await signOut(redirectUrl);
+      if (!signedOut) setSignOutFailure(redirectUrl ?? "/");
+    },
+    [signOut],
+  );
+
   const mutation = useMutation({
     mutationFn: () => changeMyPassword({ currentPassword, newPassword }),
     onSuccess: () => {
       setCurrentPassword("");
       setNewPassword("");
-      return signOut(SIGNED_OUT_URL);
+      return leave(SIGNED_OUT_URL);
     },
     onError: () => {
       setCurrentPassword("");
@@ -36,14 +48,14 @@ export function ChangePasswordScreen() {
 
   const unauthenticated = mutation.error instanceof ApiError && mutation.error.status === 401;
   useEffect(() => {
-    if (unauthenticated) void signOut();
-  }, [unauthenticated, signOut]);
+    if (unauthenticated) void leave();
+  }, [unauthenticated, leave]);
 
   const apiCode = mutation.error instanceof ApiError ? mutation.error.code : mutation.error ? "UNKNOWN" : null;
   const apiMessage = apiCode
     ? t([`session.passwordChange.${apiCode}`, `errors.${apiCode}`, "errors.UNKNOWN"])
     : null;
-  const apiAlert = validationError ? null : apiMessage;
+  const apiAlert = signOutFailure ? t("session.passwordChange.signOutFailed") : validationError ? null : apiMessage;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,11 +93,16 @@ export function ChangePasswordScreen() {
             {apiAlert}
           </p>
         ) : null}
+        {signOutFailure ? (
+          <Button type="button" variant="secondary" onClick={() => void leave(signOutFailure)}>
+            {t("common.retry")}
+          </Button>
+        ) : null}
         <Button type="submit" disabled={mutation.isPending || mutation.isSuccess}>
           {mutation.isPending ? t("session.passwordChange.submitting") : t("session.passwordChange.submit")}
         </Button>
       </form>
-      <Button variant="secondary" onClick={() => void signOut()}>
+      <Button variant="secondary" onClick={() => void leave()}>
         {t("common.signOut")}
       </Button>
     </Screen>

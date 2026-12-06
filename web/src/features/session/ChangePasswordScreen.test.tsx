@@ -83,6 +83,31 @@ describe("ChangePasswordScreen", () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   });
 
+  it("shows an error with a retry when sign-out fails after a successful change", async () => {
+    server.use(http.post(`${BASE}/me/password`, () => new HttpResponse(null, { status: 204 })));
+    signOut.mockResolvedValueOnce(false);
+    await renderWithProviders(<ChangePasswordScreen />);
+
+    await submit("old-pass-1", "new-pass-123");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not sign you out");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(signOut).toHaveBeenCalledTimes(2);
+    expect(signOut).toHaveBeenLastCalledWith("/?notice=password-changed");
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("shows an error with a retry when sign-out fails after a 401", async () => {
+    rejectWith(401, "UNAUTHENTICATED");
+    signOut.mockResolvedValueOnce(false);
+    await renderWithProviders(<ChangePasswordScreen />);
+
+    await submit("old-pass-1", "new-pass-123");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not sign you out");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
   it("clears both password fields after a rejected attempt", async () => {
     rejectWith(422, "CURRENT_PASSWORD_INVALID");
     await renderWithProviders(<ChangePasswordScreen />);

@@ -52,6 +52,7 @@
       "newPasswordHint": "Entre 8 e 128 caracteres.",
       "submit": "Alterar senha",
       "submitting": "Alterando...",
+      "signOutFailed": "Não foi possível encerrar sua sessão. Tente novamente.",
       "tooShort": "A nova senha deve ter pelo menos 8 caracteres.",
       "tooLong": "A nova senha deve ter no máximo 128 caracteres.",
       "CURRENT_PASSWORD_INVALID": "A senha atual não está correta.",

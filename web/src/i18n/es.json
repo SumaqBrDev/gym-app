@@ -52,6 +52,7 @@
       "newPasswordHint": "Entre 8 y 128 caracteres.",
       "submit": "Cambiar contraseña",
       "submitting": "Cambiando...",
+      "signOutFailed": "No pudimos cerrar su sesión. Inténtelo de nuevo.",
       "tooShort": "La nueva contraseña debe tener al menos 8 caracteres.",
       "tooLong": "La nueva contraseña debe tener como máximo 128 caracteres.",
       "CURRENT_PASSWORD_INVALID": "La contraseña actual no es correcta.",

@@ -52,6 +52,7 @@
       "newPasswordHint": "Between 8 and 128 characters.",
       "submit": "Change password",
       "submitting": "Changing...",
+      "signOutFailed": "We could not sign you out. Try again.",
       "tooShort": "The new password must have at least 8 characters.",
       "tooLong": "The new password must have at most 128 characters.",
       "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
