@@ -28,7 +28,7 @@ beforeEach(() => {
     m2: { id: "m2", role: "MEMBER", ...base, trainerId: null, membershipValidUntil: null },
   };
   getCalls = {};
-  server.use(http.get(`${BASE}/users/:id`, ({ params }) => {
+  server.use(http.get(`${BASE}/users`, () => HttpResponse.json({ items: [], total: 0, limit: 100, offset: 0 })), http.get(`${BASE}/users/:id`, ({ params }) => {
     const id = String(params.id);
     getCalls[id] = (getCalls[id] ?? 0) + 1;
     return users[id] ? HttpResponse.json(users[id]) : problem(404, "NOT_FOUND");
@@ -52,7 +52,7 @@ describe("UserDetailPage", () => {
     expect(screen.getByText("bea")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Must change password").nextElementSibling).toHaveTextContent("Yes");
-    expect(await screen.findByText("Tom Ruiz")).toBeInTheDocument();
+    expect(await screen.findByText("Tom Ruiz", { selector: "dd" })).toBeInTheDocument();
     expect(screen.getByText("Jan 31, 2027")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to members" })).toHaveAttribute("href", "/admin/members");
   });

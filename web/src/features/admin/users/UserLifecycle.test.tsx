@@ -209,3 +209,92 @@ describe("membership validity", () => {
     expect(screen.queryByLabelText("New end date")).not.toBeInTheDocument();
   });
 });
+
+describe("assign trainer", () => {
+  const trainer = (n: number) => ({ id: `t${n}`, role: "TRAINER", ...base, username: `trainer${n}`, displayName: `Trainer ${n}` });
+  let listRequests: URLSearchParams[];
+  let listTotal: number;
+
+  beforeEach(() => {
+    listRequests = [];
+    listTotal = 2;
+    server.use(http.get(`${BASE}/users`, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      listRequests.push(params);
+      const items = params.get("q") === "zed" ? [] : [trainer(1), trainer(2)];
+      return HttpResponse.json({ items, total: params.get("q") === "zed" ? 0 : listTotal, limit: 100, offset: 0 });
+    }));
+  });
+
+  it("lists active trainers, assigns the chosen one and refreshes the detail", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put(`${BASE}/members/m1/trainer`, async ({ request }) => {
+      const body = (await request.json()) as { trainerId: string | null };
+      bodies.push(body);
+      users.m1 = { ...users.m1!, trainerId: body.trainerId };
+      return HttpResponse.json(users.m1);
+    }));
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    const select = await screen.findByLabelText("Trainer");
+    await screen.findByRole("option", { name: "Trainer 2" });
+    expect(listRequests[0]!.get("role")).toBe("TRAINER");
+    expect(listRequests[0]!.get("status")).toBe("ACTIVE");
+    expect(screen.getByRole("button", { name: "Save trainer" })).toBeDisabled();
+    await actor.selectOptions(select, "t2");
+    await actor.click(screen.getByRole("button", { name: "Save trainer" }));
+
+    expect(await screen.findByText("Trainer saved.")).toBeInTheDocument();
+    expect(bodies).toEqual([{ trainerId: "t2" }]);
+  });
+
+  it("unassigns the current trainer by sending null", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put(`${BASE}/members/m2/trainer`, async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json({ ...users.m2!, trainerId: null }); }));
+    await renderAt("/admin/members/m2");
+    const actor = userEvent.setup();
+    const select = await screen.findByLabelText("Trainer");
+    await screen.findByRole("option", { name: "Trainer 1" });
+    expect(select).toHaveValue("t1");
+    await actor.selectOptions(select, "");
+    await actor.click(screen.getByRole("button", { name: "Save trainer" }));
+
+    await waitFor(() => expect(bodies).toEqual([{ trainerId: null }]));
+  });
+
+  it("searches trainers with a debounce and says when none match", async () => {
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    await screen.findByRole("option", { name: "Trainer 1" });
+    await actor.type(screen.getByLabelText("Search trainers"), "zed");
+
+    await waitFor(() => expect(listRequests.at(-1)!.get("q")).toBe("zed"));
+    expect(listRequests.filter((params) => params.get("q") !== null && params.get("q") !== "zed")).toHaveLength(0);
+    expect(await screen.findByText("No active trainers match your search.")).toBeInTheDocument();
+  });
+
+  it("tells the admin to narrow the search when more trainers exist than are shown", async () => {
+    listTotal = 250;
+    await renderAt("/admin/members/m1");
+
+    expect(await screen.findByText("Showing the first 2 trainers. Narrow the search to find others.")).toBeInTheDocument();
+  });
+
+  it("shows trainer not available on a 400", async () => {
+    server.use(http.put(`${BASE}/members/m1/trainer`, () => problem(400, "VALIDATION_FAILED")));
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    await screen.findByRole("option", { name: "Trainer 1" });
+    await actor.selectOptions(screen.getByLabelText("Trainer"), "t1");
+    await actor.click(screen.getByRole("button", { name: "Save trainer" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That trainer is not available. Choose another one.");
+  });
+
+  it("is not offered for trainers", async () => {
+    await renderAt("/admin/trainers/t1");
+
+    await screen.findByRole("heading", { name: "Tom Ruiz" });
+    expect(screen.queryByLabelText("Search trainers")).not.toBeInTheDocument();
+  });
+});

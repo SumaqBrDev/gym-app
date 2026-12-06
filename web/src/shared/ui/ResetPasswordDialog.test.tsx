@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test/renderWithProviders";
@@ -24,6 +24,7 @@ describe("ResetPasswordDialog", () => {
   // Unmounting an active guard asks the browser to step back; let that settle so it cannot leak into the next test.
   afterEach(async () => {
     cleanup();
+    await waitFor(() => expect((window.history.state as { navGuard?: boolean } | null)?.navGuard).not.toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
