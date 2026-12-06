@@ -1,13 +1,25 @@
+import { useAuth } from "@clerk/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
+import { LoginForm } from "./features/auth/LoginForm";
+import { SessionGate } from "./features/session/SessionGate";
+import { Screen } from "./shared/ui/Screen";
 
-/** Application shell; role-based route trees and login arrive in the next slices. */
+/** Top-level gate: loading, login, or the signed-in session (role-based routes). */
 export function App() {
   const { t } = useTranslation();
+  const { isLoaded, isSignedIn } = useAuth();
+  const [params] = useSearchParams();
+  const queryClient = useQueryClient();
 
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-gutter-sm px-page-margin">
-      <h1 className="font-headline text-headline-lg text-light-primary">{t("app.name")}</h1>
-      <p className="text-body-md text-light-on-surface-variant">{t("app.tagline")}</p>
-    </main>
-  );
+  // Never let the next user see the previous user's cached data.
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) queryClient.clear();
+  }, [isLoaded, isSignedIn, queryClient]);
+
+  if (!isLoaded) return <Screen title={t("common.loading")} />;
+  if (!isSignedIn) return <LoginForm notice={params.get("notice") === "password-changed" ? "passwordChanged" : undefined} />;
+  return <SessionGate />;
 }

@@ -14,12 +14,15 @@ interface Options {
 export async function renderWithProviders(ui: ReactElement, { language = "en", route = "/" }: Options = {}) {
   const i18n = await createI18n(language);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const view = render(
+  const wrap = (node: ReactElement) => (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+        <MemoryRouter initialEntries={[route]}>{node}</MemoryRouter>
       </QueryClientProvider>
-    </I18nextProvider>,
+    </I18nextProvider>
   );
-  return { ...view, i18n, queryClient };
+  const view = render(wrap(ui));
+  /** Re-renders inside the same providers (same query client and i18n instance). */
+  const rerenderUi = (node: ReactElement) => view.rerender(wrap(node));
+  return { ...view, i18n, queryClient, rerenderUi };
 }

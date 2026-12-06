@@ -19,7 +19,7 @@ Set them in a local `.env.local` (never committed).
 | Variable | Purpose |
 |----------|---------|
 | `VITE_API_BASE_URL` | Backend base URL, for example `http://localhost:8080`. Empty means same origin (production, behind Caddy). |
-| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (used from the login slice onward). |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (required: the app throws a clear error at startup without it). |
 
 ## API client (orval)
 
@@ -31,7 +31,7 @@ explicitly so a contract change that breaks generation fails the PR.
 Generated code calls `apiFetch` (`src/shared/api/mutator.ts`), which:
 
 - prefixes `VITE_API_BASE_URL`;
-- attaches `Authorization: Bearer <token>` from a pluggable provider: `configureApi({ getToken })` (Clerk wires it in the login slice);
+- attaches `Authorization: Bearer <token>` from a pluggable provider: `configureApi({ getToken })` (`AuthProvider` wires Clerk's `getToken`);
 - turns every non-2xx response into an `ApiError` with `status`, `code` (stable machine code from the RFC 9457 `application/problem+json` body, `UNKNOWN` if absent), `title` and `detail`. UI copy comes from `errors.<code>` in the i18n files, never from `detail`.
 
 ## i18n
@@ -41,3 +41,10 @@ Generated code calls `apiFetch` (`src/shared/api/mutator.ts`), which:
 ## Design tokens
 
 Colors, fonts, radii, spacing and type scale from the Stitch prototypes in `proto/` live in the `@theme` block of `src/styles.css`.
+
+## Auth and routing
+
+- Login (`src/features/auth`) has gym code, username and password, and signs in to Clerk with `{gymCode}_{username}` (trimmed, lowercase; design D10/D11). The superadmin uses the reserved gym code `platform` (Clerk username `platform_{username}`). Every credential failure shows one generic message, so the form never reveals whether the gym code or the username was wrong.
+- Accounts have no email, so a sign-in that asks for a second factor or client trust (`needs_second_factor`, `needs_client_trust`, pending session tasks) cannot use the email-code step: the user sees a "contact your gym administrator" message. Keep MFA and client trust disabled in the Clerk instance.
+- `SessionGate` resolves `GET /me`: `SUPERADMIN` gets the lazy `/platform/*` tree, `GYM_ADMIN` the lazy `/admin/*` tree, `TRAINER`/`MEMBER` a "use the mobile app" screen. `403 GYM_INACTIVE|GYM_EXPIRED|USER_DISABLED` show the blocked screen; `403 PASSWORD_CHANGE_REQUIRED` or `flags.mustChangePassword` show the forced password change (`POST /me/password`, then the user signs in again because the backend revokes every session); `401` signs out back to login. The interface language follows `/me` `locale`.
+
