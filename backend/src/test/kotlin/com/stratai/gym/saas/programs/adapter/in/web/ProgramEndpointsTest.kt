@@ -189,11 +189,10 @@ class ProgramEndpointsTest @Autowired constructor(
             call(stranger, HttpMethod.PUT, "$path/$program", program(day(1, exercise(globals[0])))).andExpect(status().isNotFound)
             call(stranger, HttpMethod.DELETE, "$path/$program").andExpect(status().isNotFound)
         }
-        // Members read programs, and until members build their own the staff alone writes them.
-        call(otherMember, HttpMethod.POST, path, program(day(1, exercise(globals[0])))).andExpect(status().isForbidden)
-        call(gym.member, HttpMethod.POST, path, program(day(1, exercise(globals[0])))).andExpect(status().isForbidden)
-        call(gym.member, HttpMethod.PUT, "$path/$program", program(day(1, exercise(globals[0])))).andExpect(status().isForbidden)
-        call(gym.member, HttpMethod.DELETE, "$path/$program").andExpect(status().isForbidden)
+        // A member writes only their own programs: another member's path does not exist for them.
+        call(otherMember, HttpMethod.POST, path, program(day(1, exercise(globals[0])))).andExpect(status().isNotFound)
+        call(otherMember, HttpMethod.PUT, "$path/$program", program(day(1, exercise(globals[0])))).andExpect(status().isNotFound)
+        call(otherMember, HttpMethod.DELETE, "$path/$program").andExpect(status().isNotFound)
         val superadmin = seedUser(null, "SUPERADMIN")
         call(superadmin, HttpMethod.GET, path).andExpect(status().isForbidden)
         call(superadmin, HttpMethod.POST, path, program(day(1, exercise(globals[0])))).andExpect(status().isForbidden)
@@ -341,5 +340,92 @@ class ProgramEndpointsTest @Autowired constructor(
         val shown = body(call(gym.member, HttpMethod.GET, "/members/${gym.member.id}/programs/${created["id"].asString()}"))["days"][0]["exercises"]
         assertEquals(listOf(true, false), shown.values().map { it["removed"].asBoolean() })
         call(gym.admin, HttpMethod.DELETE, "/exercises/$used").andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `a member builds, edits and deletes their own programs, which the trainer and the admin read but do not edit`() {
+        val gym = gym()
+        val path = "/members/${gym.member.id}/programs"
+        val own = body(call(gym.member, HttpMethod.POST, path, program(day(2, exercise(globals[0])), day(4, exercise(globals[1])))).andExpect(status().isCreated))
+
+        assertEquals("SELF", own["source"].asString())
+        assertEquals(gym.member.id.toString(), own["createdBy"].asString())
+        assertEquals(false, own["active"].asBoolean(), "building a program does not make it the active one")
+        assertEquals(listOf(2, 4), own["days"].values().map { it["weekday"].asInt() })
+        listOf(gym.trainer, gym.admin).forEach { call(it, HttpMethod.GET, "$path/${own["id"].asString()}").andExpect(status().isOk).andExpect(jsonPath("$.source").value("SELF")) }
+
+        val edited = body(call(gym.member, HttpMethod.PUT, "$path/${own["id"].asString()}", program(day(2, exercise(globals[2])), name = "Mine v2")).andExpect(status().isOk))
+        assertEquals("Mine v2", edited["name"].asString())
+        assertEquals(own["days"][0]["id"].asString(), edited["days"][0]["id"].asString(), "same weekday, same day")
+        call(gym.admin, HttpMethod.PUT, "$path/${own["id"].asString()}", program(day(1, exercise(globals[0])))).andExpect(status().isForbidden)
+        call(gym.trainer, HttpMethod.DELETE, "$path/${own["id"].asString()}").andExpect(status().isForbidden)
+
+        call(gym.member, HttpMethod.DELETE, "$path/${own["id"].asString()}").andExpect(status().isNoContent)
+        call(gym.member, HttpMethod.GET, "$path/${own["id"].asString()}").andExpect(status().isNotFound)
+        assertEquals(1, count("select count(*) from program where id = ?::uuid and archived_at is not null", own["id"].asString()))
+    }
+
+    @Test
+    fun `a member does not edit or delete the programs assigned to them, and assigning one leaves the active program alone`() {
+        val gym = gym()
+        val path = "/members/${gym.member.id}/programs"
+        val own = body(call(gym.member, HttpMethod.POST, path, program(day(1, exercise(globals[0])), name = "Mine")).andExpect(status().isCreated))["id"].asString()
+        asSystem { jdbc.update("update member_profile set active_program_id = ?::uuid, active_program_since = current_date where user_id = ?", own, gym.member.id) }
+
+        val assigned = createProgram(gym.trainer, gym.member)["id"].asString()
+
+        assertEquals(false, body(call(gym.member, HttpMethod.GET, "$path/$assigned"))["active"].asBoolean())
+        assertEquals(own, asSystem { jdbc.queryForObject("select active_program_id from member_profile where user_id = ?", UUID::class.java, gym.member.id) }.toString())
+        call(gym.member, HttpMethod.PUT, "$path/$assigned", program(day(1, exercise(globals[0])))).andExpect(status().isForbidden)
+        call(gym.member, HttpMethod.DELETE, "$path/$assigned").andExpect(status().isForbidden)
+        assertEquals(0, count("select count(*) from program where id = ?::uuid and (archived_at is not null or name <> 'Hypertrophy')", assigned))
+    }
+
+    @Test
+    fun `an expired member reads their programs but cannot create, edit or delete them`() {
+        val gym = gym()
+        val path = "/members/${gym.member.id}/programs"
+        // Seeded and expired before the member's first call, so no cached principal still believes the membership is valid.
+        val own = UUID.randomUUID().toString()
+        asSystem {
+            jdbc.update("insert into program (id, gym_id, member_id, source, name, days_per_week) values (?::uuid, ?, ?, 'SELF', 'Hypertrophy', 1)", own, gym.id, gym.member.id)
+            jdbc.update("update member_profile set membership_valid_until = current_date - 1 where user_id = ?", gym.member.id)
+        }
+
+        call(gym.member, HttpMethod.GET, path).andExpect(status().isOk)
+        call(gym.member, HttpMethod.GET, "$path/$own").andExpect(status().isOk)
+        call(gym.member, HttpMethod.POST, path, program(day(1, exercise(globals[0])))).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("MEMBERSHIP_EXPIRED"))
+        call(gym.member, HttpMethod.PUT, "$path/$own", program(day(1, exercise(globals[0])), name = "Late")).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("MEMBERSHIP_EXPIRED"))
+        call(gym.member, HttpMethod.DELETE, "$path/$own").andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("MEMBERSHIP_EXPIRED"))
+        assertEquals(1, count("select count(*) from program where member_id = ? and name = 'Hypertrophy' and archived_at is null", gym.member.id))
+        // The staff is not bound by the membership of the member.
+        createProgram(gym.trainer, gym.member)
+    }
+
+    @Test
+    fun `a member has at most 20 programs of their own and the staff can still assign programs`() {
+        val gym = gym()
+        val path = "/members/${gym.member.id}/programs"
+        asSystem {
+            repeat(19) { jdbc.update("insert into program (gym_id, member_id, source, name, days_per_week) values (?, ?, 'SELF', 'Filler', 1)", gym.id, gym.member.id) }
+        }
+        val last = body(call(gym.member, HttpMethod.POST, path, program(day(1, exercise(globals[0])))).andExpect(status().isCreated))["id"].asString()
+
+        call(gym.member, HttpMethod.POST, path, program(day(1, exercise(globals[0]))))
+            .andExpect(status().isConflict).andExpect(jsonPath("$.code").value("TOO_MANY_PROGRAMS"))
+        assertEquals(20, count("select count(*) from program where member_id = ? and source = 'SELF'", gym.member.id))
+        createProgram(gym.trainer, gym.member)
+
+        call(gym.member, HttpMethod.DELETE, "$path/$last").andExpect(status().isNoContent)
+        call(gym.member, HttpMethod.POST, path, program(day(1, exercise(globals[0])))).andExpect(status().isCreated)
+    }
+
+    @Test
+    fun `a program body over 64 KB is refused as malformed without being read`() {
+        val gym = gym()
+        val huge = program(day(1, exercise(globals[0])), name = "x".repeat(70 * 1024))
+
+        call(gym.admin, HttpMethod.POST, "/members/${gym.member.id}/programs", huge).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        assertEquals(0, count("select count(*) from program where member_id = ?", gym.member.id))
     }
 }

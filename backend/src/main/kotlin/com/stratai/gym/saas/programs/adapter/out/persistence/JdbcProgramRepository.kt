@@ -35,8 +35,11 @@ class JdbcProgramRepository(private val jdbc: JdbcTemplate) : ProgramRepository,
     override fun findById(id: UUID): Program? =
         withStructure(jdbc.query("select $COLUMNS from program where id = ? and archived_at is null", { rs, _ -> rs.toProgram() }, id)).firstOrNull()
 
-    override fun findByIdForUpdate(id: UUID): Program? =
-        withStructure(jdbc.query("select $COLUMNS from program where id = ? and archived_at is null for update", { rs, _ -> rs.toProgram() }, id)).firstOrNull()
+    override fun countOfMember(memberId: UserId, source: ProgramSource): Int =
+        checkNotNull(jdbc.queryForObject("select count(*) from program where member_id = ? and source = ? and archived_at is null", Int::class.java, memberId.value, source.name))
+
+    override fun findByIdForUpdate(memberId: UserId, id: UUID): Program? =
+        withStructure(jdbc.query("select $COLUMNS from program where id = ? and member_id = ? and archived_at is null for update", { rs, _ -> rs.toProgram() }, id, memberId.value)).firstOrNull()
 
     override fun insert(program: Program) {
         jdbc.update(

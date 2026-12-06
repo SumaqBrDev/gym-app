@@ -762,12 +762,16 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
     post:
       operationId: createMemberProgram
-      summary: Create and assign a program to a member (their assigned TRAINER or the GYM_ADMIN of their gym)
+      summary: Create a program for a member (their assigned TRAINER or the GYM_ADMIN of their gym assign it; the member builds their own)
       description: >-
-        The program has source `TRAINER` and does not become the member's active program. `daysPerWeek` must equal the
-        number of days, whose weekdays are distinct ISO weekdays (Monday = 1); every day has at least one exercise.
-        Exercises must be global or of the caller's gym and not retired. Any other trainer, another gym's admin or an
-        unknown member is `404`; a MEMBER or SUPERADMIN is `403`. Any property not listed in the body is `400`.
+        Staff creates a program with source `TRAINER`, assigned to the member; the member creates one for themselves
+        with source `SELF`. Neither becomes the member's active program: the member chooses it. `daysPerWeek` must
+        equal the number of days (at most 7), whose weekdays are distinct ISO weekdays (Monday = 1); every day has at
+        least one exercise. Exercises must be global or of the caller's gym and not retired. The body is at most 64 KB
+        (a larger one is `400`). A member has at most 20 non-deleted programs of each source: one more is `409`
+        `TOO_MANY_PROGRAMS`. An expired member (membership past its last day) is `403` `MEMBERSHIP_EXPIRED`. Any
+        other trainer, another gym's admin, another member or an unknown member is `404`; a SUPERADMIN is `403`. Any
+        property not listed in the body is `400`.
       tags: [programs]
       requestBody:
         required: true
@@ -790,6 +794,8 @@ paths:
           $ref: "#/components/responses/ForbiddenOrBlocked"
         "404":
           $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/TooManyPrograms"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/programs/{programId}:
@@ -818,14 +824,15 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
     put:
       operationId: replaceMemberProgram
-      summary: Replace the content of a program (their assigned TRAINER or the GYM_ADMIN of their gym)
+      summary: Replace the content of a program (staff the ones it assigned, the member their own)
       description: >-
         The body is the whole program. A day is the same day when its weekday is the same. An exercise the program
         already has is named by its `id` and then keeps it (and the logs that refer to it); an exercise without `id` is
         new. A day or an exercise the body leaves out is retired, not deleted, so past logs stay valid. An `id` that is
         not an exercise of that very day, or that now names another catalog exercise, is `400`. An exercise that was
-        retired in the catalog may stay when named by its `id` but cannot be added. A program the member made for
-        themselves is `403`.
+        retired in the catalog may stay when named by its `id` but cannot be added. Staff may not change a program the
+        member made for themselves, nor the member one that was assigned to them: both are `403`. An expired member is
+        `403` `MEMBERSHIP_EXPIRED`. The body is at most 64 KB.
       tags: [programs]
       requestBody:
         required: true
@@ -852,10 +859,11 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
     delete:
       operationId: deleteMemberProgram
-      summary: Delete a program (their assigned TRAINER or the GYM_ADMIN of their gym)
+      summary: Delete a program (staff the ones it assigned, the member their own)
       description: >-
         The program is archived: it disappears from the member's programs and, when it was their active program, the
-        member is left without one. Its history stays. A program the member made for themselves is `403`.
+        member is left without one. Its history stays. Staff may not delete a program the member made for themselves, nor
+        the member one that was assigned to them: both are `403`. An expired member is `403` `MEMBERSHIP_EXPIRED`.
       tags: [programs]
       responses:
         "204":
@@ -2094,6 +2102,27 @@ components:
         code:
           type: string
           enum: [TOO_MANY_PENDING_UPLOADS]
+    TooManyProgramsProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 409 by `createMemberProgram` when the member already has the most
+        programs of that source they may have. It has its own `code` enum so that `ErrorCode` stays closed.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [TOO_MANY_PROGRAMS]
     ErrorCode:
       type: string
       description: Stable machine-readable error code; clients switch on this, never on `detail`.
@@ -2271,6 +2300,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/TooManyPendingUploadsProblem"
+    TooManyPrograms:
+      description: The member already has 20 non-deleted programs of that source; delete one first
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/TooManyProgramsProblem"
     PasswordRejected:
       description: The identity provider refused the new password; the problem `detail` states why
       content:

@@ -27,7 +27,10 @@ class ProgramProblems {
     @ExceptionHandler(ProgramException.Invalid::class)
     fun invalid(failure: ProgramException.Invalid) = problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", failure.message)
 
-    @ExceptionHandler(HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class)
+    @ExceptionHandler(ProgramException.TooMany::class)
+    fun tooMany(failure: ProgramException.TooMany) = problem(HttpStatus.CONFLICT, "TOO_MANY_PROGRAMS", "Too many programs", failure.message)
+
+    @ExceptionHandler(HttpMessageNotReadableException::class,MethodArgumentTypeMismatchException::class)
     fun malformed() = problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", "The request is malformed")
 
     private fun problem(status: HttpStatus, code: String, title: String, detail: String? = null): ResponseEntity<ProblemDetail> {
