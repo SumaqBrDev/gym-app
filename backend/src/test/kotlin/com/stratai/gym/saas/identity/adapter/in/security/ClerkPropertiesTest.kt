@@ -165,6 +165,25 @@ class ClerkPropertiesTest {
     }
 
     @Test
+    fun `loopback http origins are accepted without the insecure flag but every other http origin is not`() {
+        listOf("http://localhost", "http://localhost:5173", "http://127.0.0.1", "http://127.0.0.1:3000").forEach { origin ->
+            runner.withPropertyValues("clerk.frontend-api=https://clerk.example.com", "clerk.allowed-parties=$origin, https://app.example.com")
+                .run { context ->
+                    assertTrue(context.startupFailure == null, "expected $origin to be accepted: ${context.startupFailure}")
+                    assertTrue(origin in context.getBean(ClerkProperties::class.java).parties)
+                }
+        }
+        listOf(
+            "http://localhost.evil.com",
+            "http://127.0.0.1.evil.com",
+            "http://127.0.0.2:3000",
+            "http://[::1]:3000",
+            "http://0.0.0.0:3000",
+            "http://LOCALHOST.example.com",
+        ).forEach { partiesFail(it) }
+    }
+
+    @Test
     fun `scheme host and port origins are accepted and trimmed`() {
         runner.withPropertyValues(
             "clerk.frontend-api=https://clerk.example.com",

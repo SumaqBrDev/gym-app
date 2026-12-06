@@ -86,8 +86,9 @@ data class ClerkProperties(
                 "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) entry '$party' must be an origin: scheme://host[:port] " +
                     "with no path, query, fragment or user info (wildcards and 'null' are not origins)"
             }
-            require(allowInsecureIssuer || party.startsWith("https://", ignoreCase = true)) {
-                "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) entry '$party' must use https (clerk.allow-insecure-issuer exists for tests only)"
+            require(allowInsecureIssuer || party.startsWith("https://", ignoreCase = true) || isLoopbackHttp(party)) {
+                "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) entry '$party' must use https " +
+                    "(only http://localhost and http://127.0.0.1 are exempt; clerk.allow-insecure-issuer exists for tests only)"
             }
         }
     }
@@ -107,6 +108,16 @@ data class ClerkProperties(
             uri.rawUserInfo == null
     }.getOrDefault(false)
 
+    /**
+     * `http://localhost[:port]` and `http://127.0.0.1[:port]` only, for local development: a loopback
+     * origin cannot be reached by anyone else, so plain http leaks nothing. The host must match
+     * exactly, so `localhost.evil.com` or `127.0.0.2` stay https-only.
+     */
+    private fun isLoopbackHttp(origin: String): Boolean = runCatching {
+        val uri = java.net.URI(origin)
+        uri.scheme.equals("http", ignoreCase = true) && uri.host?.lowercase() in LOOPBACK_HOSTS
+    }.getOrDefault(false)
+
     private fun isAbsoluteHttpUri(value: String): Boolean = runCatching {
         val uri = java.net.URI(value)
         uri.scheme in setOf("http", "https") && !uri.host.isNullOrEmpty()
@@ -114,6 +125,7 @@ data class ClerkProperties(
 
     private companion object {
         val logger: Logger = LoggerFactory.getLogger(ClerkProperties::class.java)
+        val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1")
         val MAX_TIMEOUT: Duration = Duration.ofSeconds(10)
         val MIN_CACHE_TTL: Duration = Duration.ofSeconds(30)
         val MAX_CACHE_TTL: Duration = Duration.ofHours(1)

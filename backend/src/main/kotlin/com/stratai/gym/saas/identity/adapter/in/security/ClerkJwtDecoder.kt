@@ -1,6 +1,5 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
-import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.KeySourceException
 import com.nimbusds.jose.jwk.source.CachingJWKSetSource
 import com.nimbusds.jose.jwk.source.JWKSetBasedJWKSource
@@ -12,6 +11,9 @@ import com.nimbusds.jose.util.DefaultResourceRetriever
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier
 import java.net.URI
 import java.time.Duration
+import java.util.concurrent.Executors
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.slf4j.LoggerFactory
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
@@ -27,6 +29,10 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 object ClerkJwtDecoder {
 
     private val requiredClaims = setOf("exp", "iat")
+    private val refreshThreads = ThreadFactory { task ->
+        Thread(task, "clerk-jwks-refresh-" + threadCounter.incrementAndGet()).apply { isDaemon = true }
+    }
+    private val threadCounter = AtomicInteger()
     private const val JWKS_SIZE_LIMIT_BYTES = 50 * 1024
     private const val MAX_REFRESH_AHEAD_MILLIS = 30_000L
 
@@ -39,7 +45,8 @@ object ClerkJwtDecoder {
      * algorithm is pinned so a symmetric token cannot be validated against a public key.
      */
     fun create(clerk: ClerkProperties): JwtDecoder {
-        val nimbus = NimbusJwtDecoder.withJwkSource(jwkSource(clerk))
+        val keys = jwkSource(clerk)
+        val nimbus = NimbusJwtDecoder.withJwkSource(keys)
             .jwsAlgorithm(SignatureAlgorithm.RS256)
             // Required at the Nimbus layer: Spring's Jwt invents `iat` from `exp` when it is absent,
             // so a validator on the decoded Jwt could never tell that the claim was missing.
@@ -55,7 +62,8 @@ object ClerkJwtDecoder {
                     ),
                 )
             }
-        return SigningKeysUnavailableTranslator(nimbus)
+        // The returned decoder is AutoCloseable: Spring closes it with the context, which stops the key refresh threads.
+        return SigningKeysUnavailableTranslator(nimbus, keys)
     }
 
     /**
@@ -65,7 +73,7 @@ object ClerkJwtDecoder {
      * minimum interval, and the last good set is served if a TTL refresh fails (see
      * [GuardedJwkSetSource], which also explains why Nimbus' own rate limiter is not used).
      */
-    private fun jwkSource(clerk: ClerkProperties): JWKSource<SecurityContext> {
+    private fun jwkSource(clerk: ClerkProperties): JWKSetBasedJWKSource<SecurityContext> {
         val jwks = clerk.jwks
         val retriever = DefaultResourceRetriever(
             jwks.connectTimeout.toMillis().toInt(),
@@ -78,7 +86,19 @@ object ClerkJwtDecoder {
         val refreshAheadMillis = minOf(MAX_REFRESH_AHEAD_MILLIS, (ttl - refreshTimeout) / 2)
         val cache: JWKSetSource<SecurityContext> =
             if (refreshAheadMillis > 0) {
-                RefreshAheadCachingJWKSetSource(fetch, ttl, refreshTimeout, refreshAheadMillis, false, null)
+                // Named daemon threads, shut down when the source is closed (the default overload
+                // would leave its two executors running after the application context is gone).
+                RefreshAheadCachingJWKSetSource(
+                    fetch,
+                    ttl,
+                    refreshTimeout,
+                    refreshAheadMillis,
+                    Executors.newSingleThreadExecutor(refreshThreads),
+                    true,
+                    null,
+                    Executors.newSingleThreadScheduledExecutor(refreshThreads),
+                    true,
+                )
             } else {
                 CachingJWKSetSource(fetch, ttl, refreshTimeout, null)
             }
@@ -106,10 +126,14 @@ internal class SigningKeysUnavailableException(message: String, cause: Throwable
  */
 internal class SigningKeysUnavailableTranslator(
     private val delegate: JwtDecoder,
+    private val resources: AutoCloseable = AutoCloseable {},
     private val nanoTime: () -> Long = System::nanoTime,
-) : JwtDecoder {
+) : JwtDecoder, AutoCloseable {
 
     private val lastWarnedAt = AtomicReference<Long?>(null)
+
+    /** Releases what the decoder holds (the key refresh executors); called by Spring on context shutdown. */
+    override fun close() = resources.close()
 
     override fun decode(token: String): Jwt =
         try {
