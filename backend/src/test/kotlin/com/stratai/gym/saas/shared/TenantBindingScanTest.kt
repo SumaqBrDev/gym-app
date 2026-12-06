@@ -28,7 +28,19 @@ class TenantBindingScanTest {
         write("a/Bad.java", "String q = \"SELECT SET_CONFIG ('app.role', ?, true)\";")
         write("db/bad.sql", "select Set_Config('app.gym_id', '', false);")
 
-        assertEquals(setOf("Bad.kt", "Bad.java", "bad.sql"), TenantBindingScan.offenders(root).toSet())
+        assertEquals(setOf("a/Bad.kt", "a/Bad.java", "db/bad.sql"), TenantBindingScan.offenders(root).toSet())
+    }
+
+    @Test
+    fun `flags yaml and properties configuration such as a connection init sql`() {
+        write("resources/application.yml", "spring:\n  datasource:\n    hikari:\n      connection-init-sql: set app.role = 'SYSTEM'")
+        write("resources/application.yaml", "init: \"select set_config('app.gym_id', 'x', false)\"")
+        write("resources/application.properties", "spring.datasource.hikari.connection-init-sql=SET app.gym_id = 'x'")
+
+        assertEquals(
+            setOf("resources/application.yml", "resources/application.yaml", "resources/application.properties"),
+            TenantBindingScan.offenders(root).toSet(),
+        )
     }
 
     @Test
@@ -36,7 +48,7 @@ class TenantBindingScanTest {
         write("db/one.sql", "SET LOCAL app.gym_id = 'x';")
         write("db/two.sql", "set   app.role = 'SYSTEM';")
 
-        assertEquals(setOf("one.sql", "two.sql"), TenantBindingScan.offenders(root).toSet())
+        assertEquals(setOf("db/one.sql", "db/two.sql"), TenantBindingScan.offenders(root).toSet())
     }
 
     @Test
