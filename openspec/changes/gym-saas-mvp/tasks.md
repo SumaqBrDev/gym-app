@@ -93,7 +93,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 - [x] 5.1 RED/GREEN: `/platform/gyms` CRUD, `:activate|:deactivate`, validity (Gym creation, Gym update, activation and validity)
   - MUST publish `shared.GymStatusChanged(gymId)` on activate, deactivate and validity changes so blocking and unblocking take effect at once. Until then staleness is TTL-only (60 s).
-- [ ] 5.2 RED/GREEN: `POST /platform/gyms/{id}/admins` and `/platform/users/{id}/password-reset`
+- [x] 5.2 RED/GREEN: `POST /platform/gyms/{id}/admins` and `/platform/users/{id}/password-reset`
 - [ ] 5.3 RED/GREEN: `GET /platform/dashboard` metrics + 15-day expiring-soon list, no member PII (superadmin-dashboard)
 - [ ] 5.4 Add isolation-suite cases and OpenAPI paths for all new operations
 
