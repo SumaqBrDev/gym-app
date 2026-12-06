@@ -915,6 +915,136 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/today:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getMemberToday
+      summary: The workout of a member today, with the make-up of yesterday's missed day
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read it; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. "Today" is the date on the
+        calendar of the gym (its timezone), never the client's or the server's. `state` is `SCHEDULED` when the
+        active program has a day on today's weekday (`today` holds it, with each exercise's `completed` flag),
+        `REST_DAY` when it has none (`today` is null) and `NO_PROGRAM` when the member follows no program. `makeUp`
+        holds yesterday's scheduled day with only the exercises still not logged, whatever `state` is, and is null
+        when yesterday was not a scheduled day of the program, was before the program was chosen, or is fully done.
+        It is a read, so an expired member may call it.
+      tags: [training]
+      responses:
+        "200":
+          description: Today's workout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodayWorkout"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/workouts/{scheduledDate}/exercises/{programExerciseId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/ScheduledDate"
+      - $ref: "#/components/parameters/ProgramExerciseId"
+    put:
+      operationId: logMemberExercise
+      summary: Check off an exercise of the active program for a scheduled date
+      description: >-
+        Only the member may call it, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another
+        member, another gym's member or an unknown id is `404`. The request has no body; a body, if one is sent, is
+        ignored. `scheduledDate` is the date of the plan the exercise fulfills and must be today or yesterday on the
+        calendar of the gym, fall on the ISO weekday of the exercise's program day, and not be before the day the
+        program was chosen; otherwise the answer is `422` `LOG_DATE_NOT_ALLOWED`. The date the work was performed on
+        is always the server's date in the gym timezone. An exercise that is not part of the member's active program
+        (or a member without one) is `404`. Repeating the request changes nothing and is a success. An expired member
+        is `403` `MEMBERSHIP_EXPIRED`.
+      tags: [training]
+      responses:
+        "200":
+          description: The exercise is logged for that scheduled date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoggedExercise"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/LogDateNotAllowed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: unlogMemberExercise
+      summary: Take the check off an exercise
+      description: >-
+        Same callers and the same window as the check-off: a `scheduledDate` that is not today or yesterday is `422`
+        `LOG_DATE_NOT_ALLOWED`. Removing a log that does not exist is a success. An expired member is `403`
+        `MEMBERSHIP_EXPIRED`.
+      tags: [training]
+      responses:
+        "204":
+          description: The exercise is not logged for that scheduled date
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/LogDateNotAllowed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/workouts/{scheduledDate}/attendance:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/ScheduledDate"
+    put:
+      operationId: setMemberAttendance
+      summary: Say whether the member attended the scheduled day, whether or not they checked off exercises
+      description: >-
+        Same callers and the same date rules as the check-off, with the day taken from the weekday of
+        `scheduledDate` in the active program: a date on which the program has no day is `422`
+        `LOG_DATE_NOT_ALLOWED`. A day counts as attended when this toggle is on or at least one of its exercises is
+        logged, so `attended` in the answer stays true while an exercise is logged whatever was sent. Any property not
+        listed in the body is `400`. An expired member is `403` `MEMBERSHIP_EXPIRED`.
+      tags: [training]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceRequest"
+      responses:
+        "200":
+          description: Whether the day counts as attended now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attendance"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/LogDateNotAllowed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/membership:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -1284,6 +1414,22 @@ components:
       name: programId
       in: path
       required: true
+      schema:
+        type: string
+        format: uuid
+    ScheduledDate:
+      name: scheduledDate
+      in: path
+      required: true
+      description: The date of the plan the work fulfills, on the calendar of the gym; only today and yesterday are accepted.
+      schema:
+        type: string
+        format: date
+    ProgramExerciseId:
+      name: programExerciseId
+      in: path
+      required: true
+      description: The `id` of an exercise of a day of the member's active program (a `ProgramExercise`).
       schema:
         type: string
         format: uuid
@@ -2027,6 +2173,102 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Program"
+    AttendanceRequest:
+      type: object
+      additionalProperties: false
+      required: [attended]
+      properties:
+        attended:
+          type: boolean
+    Attendance:
+      type: object
+      required: [scheduledDate, attended]
+      properties:
+        scheduledDate:
+          type: string
+          format: date
+        attended:
+          type: boolean
+          description: Whether the day counts as attended now, which is when the toggle is on or at least one exercise of it is logged.
+    LoggedExercise:
+      type: object
+      required: [scheduledDate, performedOn, programExerciseId, completed]
+      properties:
+        scheduledDate:
+          type: string
+          format: date
+        performedOn:
+          type: string
+          format: date
+          description: The date of the first log of that scheduled day, set by the server on the calendar of the gym; one day after `scheduledDate` for a make-up.
+        programExerciseId:
+          type: string
+          format: uuid
+        completed:
+          type: boolean
+          enum: [true]
+    WorkoutExercise:
+      type: object
+      required: [programExerciseId, exerciseId, name, sets, reps, completed]
+      properties:
+        programExerciseId:
+          type: string
+          format: uuid
+        exerciseId:
+          type: string
+          format: uuid
+        name:
+          type: [string, "null"]
+          description: The name in the language of the gym; null if the catalog lost the exercise.
+        sets:
+          type: integer
+        reps:
+          type: integer
+        completed:
+          type: boolean
+    WorkoutDay:
+      type: object
+      required: [scheduledDate, programDayId, label, attended, exercises]
+      properties:
+        scheduledDate:
+          type: string
+          format: date
+        programDayId:
+          type: string
+          format: uuid
+        label:
+          type: string
+        attended:
+          type: boolean
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutExercise"
+    WorkoutState:
+      type: string
+      enum: [SCHEDULED, REST_DAY, NO_PROGRAM]
+    TodayWorkout:
+      type: object
+      required: [date, state, programId, today, makeUp]
+      properties:
+        date:
+          type: string
+          format: date
+          description: Today on the calendar of the gym.
+        state:
+          $ref: "#/components/schemas/WorkoutState"
+        programId:
+          type: [string, "null"]
+          format: uuid
+          description: The active program; null when the member follows none.
+        today:
+          oneOf:
+            - $ref: "#/components/schemas/WorkoutDay"
+            - type: "null"
+        makeUp:
+          oneOf:
+            - $ref: "#/components/schemas/WorkoutDay"
+            - type: "null"
     ExerciseTranslation:
       type: object
       additionalProperties: false
@@ -2181,6 +2423,27 @@ components:
         code:
           type: string
           enum: [TOO_MANY_PROGRAMS]
+    LogDateNotAllowedProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 422 by the workout logging operations when the scheduled date is
+        not one the member may record. It has its own `code` enum so that `ErrorCode` stays closed.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [LOG_DATE_NOT_ALLOWED]
     ErrorCode:
       type: string
       description: Stable machine-readable error code; clients switch on this, never on `detail`.
@@ -2364,6 +2627,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/TooManyProgramsProblem"
+    LogDateNotAllowed:
+      description: The scheduled date is not today or yesterday on the gym's calendar, is not the weekday of the exercise's day, or is before the program was chosen
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/LogDateNotAllowedProblem"
     PasswordRejected:
       description: The identity provider refused the new password; the problem `detail` states why
       content:

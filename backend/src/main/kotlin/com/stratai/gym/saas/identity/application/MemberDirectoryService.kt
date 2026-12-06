@@ -28,7 +28,7 @@ class MemberDirectoryService(
         val detail = users.findDetail(memberId) ?: return null
         val gymId = detail.user.gymId ?: return null
         if (detail.user.role != Role.MEMBER) return null
-        return MemberAccess(memberId, gymId, detail.trainerId, detail.activeProgramId)
+        return MemberAccess(memberId, gymId, detail.trainerId, detail.activeProgramId, detail.activeProgramSince)
     }
 
     override fun clearIfActive(memberId: UserId, programId: UUID) {
