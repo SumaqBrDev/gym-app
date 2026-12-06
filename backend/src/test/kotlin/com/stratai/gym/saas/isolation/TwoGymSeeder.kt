@@ -9,6 +9,7 @@ import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserId
 import com.stratai.gym.saas.shared.probe.TenantProbe
 import com.stratai.gym.saas.shared.probe.TenantProbeRepository
+import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
@@ -39,6 +40,7 @@ class TwoGymSeeder(
     private val tx: TransactionTemplate,
     private val probes: TenantProbeRepository,
     val identity: IdentityOperations,
+    val gyms: ManageGymsUseCase,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 

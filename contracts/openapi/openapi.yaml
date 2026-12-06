@@ -155,7 +155,169 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /platform/gyms:
+    post:
+      operationId: createGym
+      summary: Create a gym (SUPERADMIN only)
+      description: >-
+        Creates an ACTIVE gym. The `code` is trimmed and lowercased (3 to 20 lowercase letters or digits, never
+        `platform`), unique in any casing and immutable afterwards. `timezone` is an IANA region identifier and
+        `validUntil` cannot be before today in that timezone. The first gym admin is created separately.
+      tags: [platform]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGymRequest"
+      responses:
+        "201":
+          description: The gym was created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gym"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "409":
+          $ref: "#/components/responses/GymConflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    get:
+      operationId: listGyms
+      summary: List every gym, ordered by code (SUPERADMIN only)
+      tags: [platform]
+      responses:
+        "200":
+          description: The gyms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/gyms/{id}:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: getGym
+      summary: Read one gym (SUPERADMIN only)
+      tags: [platform]
+      responses:
+        "200":
+          description: The gym
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gym"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateGym
+      summary: Edit name, language, timezone and validity of a gym (SUPERADMIN only)
+      description: >-
+        Absent fields stay as they are; the code and the status cannot be edited here (use the activate and
+        deactivate operations). A timezone or validity change takes effect on the gym's users at once. Moving
+        `validUntil` into the past expires the gym on purpose.
+      tags: [platform]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGymRequest"
+      responses:
+        "200":
+          description: The updated gym
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gym"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/gyms/{id}:activate:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    post:
+      operationId: activateGym
+      summary: Reactivate a gym; its users can sign in again with their existing credentials (SUPERADMIN only)
+      description: Idempotent. Access stays blocked while `validUntil` is in the past.
+      tags: [platform]
+      responses:
+        "200":
+          description: The gym, now ACTIVE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gym"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/gyms/{id}:deactivate:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    post:
+      operationId: deactivateGym
+      summary: Deactivate a gym; its users are refused at once and no data is deleted (SUPERADMIN only)
+      description: Idempotent.
+      tags: [platform]
+      responses:
+        "200":
+          description: The gym, now INACTIVE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gym"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
+  parameters:
+    GymId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   headers:
     NoStore:
       description: Always `no-store`, because the body carries a password and must not be cached.
@@ -280,6 +442,99 @@ components:
           type: string
           minLength: 8
           maxLength: 128
+    GymLanguage:
+      type: string
+      enum: [es, en, pt-BR]
+    GymStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+    Gym:
+      type: object
+      required: [id, code, name, language, timezone, status, validUntil, logoMediaId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          pattern: "^[a-z0-9]{3,20}$"
+        name:
+          type: string
+        language:
+          $ref: "#/components/schemas/GymLanguage"
+        timezone:
+          type: string
+          description: IANA region identifier, for example `America/Lima`.
+        status:
+          $ref: "#/components/schemas/GymStatus"
+        validUntil:
+          type: string
+          format: date
+          description: Last valid day, in the gym's timezone.
+        logoMediaId:
+          type: [string, "null"]
+          format: uuid
+    GymList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gym"
+    CreateGymRequest:
+      type: object
+      required: [code, name, language, timezone, validUntil]
+      properties:
+        code:
+          type: string
+          description: Trimmed and lowercased; 3 to 20 lowercase letters or digits; `platform` is reserved.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        language:
+          $ref: "#/components/schemas/GymLanguage"
+        timezone:
+          type: string
+        validUntil:
+          type: string
+          format: date
+    UpdateGymRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        language:
+          $ref: "#/components/schemas/GymLanguage"
+        timezone:
+          type: string
+        validUntil:
+          type: string
+          format: date
+    GymConflictProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 409 by `createGym` when the code is already taken. It has
+        its own `code` enum so that `ErrorCode` stays closed for the other statuses. Same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [GYM_CODE_TAKEN]
     ErrorCode:
       type: string
       description: Stable machine-readable error code; clients switch on this, never on `detail`.
@@ -445,6 +700,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProvisioningConflictProblem"
+    GymConflict:
+      description: The gym code is already used by another gym (codes are unique in any casing)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/GymConflictProblem"
     PasswordRejected:
       description: The identity provider refused the new password; the problem `detail` states why
       content:

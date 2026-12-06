@@ -4,8 +4,13 @@ import com.stratai.gym.saas.identity.application.PasswordException
 import com.stratai.gym.saas.identity.application.ProvisionResult
 import com.stratai.gym.saas.identity.application.ProvisionUserCommand
 import com.stratai.gym.saas.identity.application.ProvisioningException
+import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContextHolder
+import com.stratai.gym.saas.tenancy.application.CreateGymCommand
+import com.stratai.gym.saas.tenancy.application.GymException
+import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
+import com.stratai.gym.saas.tenancy.application.UpdateGymCommand
 import java.time.LocalDate
 import java.util.UUID
 
@@ -29,7 +34,23 @@ object IsolationRegistry {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.resetPassword.resetPassword(gyms.userB) }
             }
         },
+        // Platform operations span tenants by design and belong to the SUPERADMIN alone: a gym's own admin, whatever
+        // gym id it supplies, is refused before anything is looked up.
+        "createGym" to platformCase("created a gym") { gyms, _ ->
+            gyms.create(CreateGymCommand("zz" + UUID.randomUUID().toString().take(8).replace("-", ""), "Leak", "en", "UTC", LocalDate.now().plusDays(1)))
+        },
+        "listGyms" to platformCase("listed the gyms") { gyms, _ -> gyms.list() },
+        "getGym" to platformCase("read gym B") { gyms, target -> gyms.get(target) },
+        "updateGym" to platformCase("edited gym B") { gyms, target -> gyms.update(target, UpdateGymCommand(name = "Leak")) },
+        "activateGym" to platformCase("activated gym B") { gyms, target -> gyms.activate(target) },
+        "deactivateGym" to platformCase("deactivated gym B") { gyms, target -> gyms.deactivate(target) },
     )
+
+    private fun platformCase(leak: String, call: (ManageGymsUseCase, GymId) -> Any?) = IsolationCase.Covered { gyms ->
+        outcomeOf(expectedRefusal = GymException.NotAllowed::class.java, leak = leak) {
+            TenantContextHolder.with(gyms.adminA) { call(gyms.probes.gyms, gyms.b.gymId!!) }
+        }
+    }
 
     /** Further cases of operations above that are not an operation of their own, so they stay out of the coverage check. */
     private val additionalCases: Map<String, IsolationCase.Covered> = mapOf(
