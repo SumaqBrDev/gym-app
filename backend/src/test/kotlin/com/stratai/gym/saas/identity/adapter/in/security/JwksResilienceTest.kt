@@ -7,7 +7,13 @@ import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.okJson
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.RemoteKeySourceException
+import com.nimbusds.jose.jwk.source.JWKSetUnavailableException
 import com.nimbusds.jose.jwk.KeyUse
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
@@ -20,7 +26,11 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import org.springframework.security.oauth2.jwt.BadJwtException
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtException
 
 /**
  * The JWKS fetch must never hang a request or be driven by attacker-chosen `kid` values: bounded
@@ -50,22 +60,86 @@ class JwksResilienceTest {
     private fun jwksFetches() = clerkApi.findAll(getRequestedFor(jwksUrl)).size
 
     @Test
-    fun `a slow JWKS endpoint fails fast as an invalid token instead of hanging`() {
+    fun `a slow JWKS endpoint fails fast as unavailable keys instead of hanging`() {
         clerkApi.stubFor(get(jwksUrl).willReturn(okJson(TestJwts.jwks()).withFixedDelay(5_000)))
         val decoder = decoder(ClerkProperties.Jwks(connectTimeout = Duration.ofMillis(300), readTimeout = Duration.ofMillis(300)))
 
         val started = System.nanoTime()
-        assertFailsWith<BadJwtException> { decoder.decode(TestJwts.token(clerkApi.baseUrl())) }
+        assertFailsWith<SigningKeysUnavailableException> { decoder.decode(TestJwts.token(clerkApi.baseUrl())) }
         val elapsed = Duration.ofNanos(System.nanoTime() - started)
 
         assertTrue(elapsed < Duration.ofSeconds(3), "expected a fast failure but took $elapsed")
     }
 
     @Test
-    fun `a failing JWKS endpoint is an invalid token`() {
+    fun `a failing JWKS endpoint is unavailable keys, not an invalid token`() {
         clerkApi.stubFor(get(jwksUrl).willReturn(aResponse().withStatus(503)))
 
-        assertFailsWith<BadJwtException> { decoder().decode(TestJwts.token(clerkApi.baseUrl())) }
+        assertFailsWith<SigningKeysUnavailableException> { decoder().decode(TestJwts.token(clerkApi.baseUrl())) }
+    }
+
+    @Test
+    fun `an unknown key id is an invalid token while Clerk answers and unavailable keys once the refetch is throttled`() {
+        clerkApi.stubFor(get(jwksUrl).willReturn(okJson(TestJwts.jwks())))
+        val decoder = decoder()
+
+        val refetched = assertFailsWith<BadJwtException> { decoder.decode(forgedToken()) }
+        val throttled = assertFailsWith<BadJwtException> { decoder.decode(forgedToken()) }
+
+        assertTrue(refetched !is SigningKeysUnavailableException, "no matching key is a bad token")
+        assertTrue(throttled is SigningKeysUnavailableException, "a throttled refetch is a key source failure")
+    }
+
+    @Test
+    fun `a token that cannot be parsed or verified stays a plain invalid token`() {
+        clerkApi.stubFor(get(jwksUrl).willReturn(okJson(TestJwts.jwks())))
+        val decoder = decoder()
+
+        val malformed = assertFailsWith<BadJwtException> { decoder.decode("not-a-jwt") }
+        val expired = assertFailsWith<BadJwtException> {
+            decoder.decode(TestJwts.token(clerkApi.baseUrl(), expiresAt = java.time.Instant.now().minusSeconds(600)))
+        }
+
+        assertTrue(malformed !is SigningKeysUnavailableException)
+        assertTrue(expired !is SigningKeysUnavailableException)
+    }
+
+    /** Fake clock for the log rate limit; a stub decoder that fails like a key source outage. */
+    private class Outage : JwtDecoder {
+        override fun decode(token: String): Jwt =
+            throw JwtException("decode failed", RemoteKeySourceException("Couldn't retrieve remote JWK set", JWKSetUnavailableException("down")))
+    }
+
+    private fun outageWarnings(times: List<Long>): List<String> {
+        val logger = LoggerFactory.getLogger(SigningKeysUnavailableTranslator::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            val clock = times.iterator()
+            val translator = SigningKeysUnavailableTranslator(Outage()) { clock.next() }
+            repeat(times.size) { assertFailsWith<SigningKeysUnavailableException> { translator.decode("t") } }
+        } finally {
+            logger.detachAppender(appender)
+        }
+        return appender.list.filter { it.level == Level.WARN }.map { it.formattedMessage }
+    }
+
+    @Test
+    fun `key source failures are logged as a warning at most once per minute`() {
+        val seconds = { s: Long -> Duration.ofSeconds(s).toNanos() }
+
+        val warnings = outageWarnings(listOf(seconds(0), seconds(1), seconds(30), seconds(59), seconds(61), seconds(62)))
+
+        assertEquals(2, warnings.size, "expected the first and the one after a minute but saw $warnings")
+    }
+
+    @Test
+    fun `an unrelated decoding failure is not mistaken for a key source outage`() {
+        val translator = SigningKeysUnavailableTranslator(JwtDecoder { throw JwtException("some crypto problem", IllegalStateException("x")) }) { 0L }
+
+        val failure = assertFailsWith<BadJwtException> { translator.decode("t") }
+
+        assertTrue(failure !is SigningKeysUnavailableException)
     }
 
     @Test

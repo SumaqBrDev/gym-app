@@ -62,6 +62,7 @@ components:
         - VALIDATION_FAILED
         - CONFLICT
         - INTERNAL_ERROR
+        - SERVICE_UNAVAILABLE
     Problem:
       type: object
       description: RFC 9457 problem details with a stable `code` extension.

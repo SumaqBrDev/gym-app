@@ -54,8 +54,16 @@ The token MUST also carry `exp`, `iat` and `sub`, MUST be signed with RS256, and
 - THEN the response is 401
 
 #### Scenario: Key set unavailable
-- WHEN the Clerk key set cannot be fetched within the timeout
-- THEN the response is 401 and the request does not hang
+- WHEN the Clerk key set cannot be fetched within the timeout, or the refetch for an unknown `kid` is throttled
+- THEN the response is 503 with code `SERVICE_UNAVAILABLE` and a `Retry-After` header, the request does not hang, and a malformed or otherwise bad token is still 401
+
+#### Scenario: Known keys survive a Clerk outage
+- WHEN the key cache expires while Clerk is unreachable
+- THEN tokens of already known keys keep validating from the last good key set (for up to one hour)
+
+#### Scenario: Forged key ids cannot block a key rotation
+- WHEN tokens with random `kid` values flood the API and Clerk publishes a new signing key
+- THEN tokens of the new key validate within one refetch interval
 
 ### Requirement: Roles
 

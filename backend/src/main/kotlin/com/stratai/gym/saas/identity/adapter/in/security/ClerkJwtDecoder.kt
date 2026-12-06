@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
 import com.nimbusds.jose.jwk.source.JWKSource
+import com.nimbusds.jose.KeySourceException
 import com.nimbusds.jose.jwk.source.CachingJWKSetSource
 import com.nimbusds.jose.jwk.source.JWKSetBasedJWKSource
 import com.nimbusds.jose.jwk.source.JWKSetSource
@@ -11,6 +12,7 @@ import com.nimbusds.jose.util.DefaultResourceRetriever
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier
 import java.net.URI
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicReference
 import org.slf4j.LoggerFactory
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
@@ -53,7 +55,7 @@ object ClerkJwtDecoder {
                     ),
                 )
             }
-        return UnavailableKeysAsInvalidToken(nimbus)
+        return SigningKeysUnavailableTranslator(nimbus)
     }
 
     /**
@@ -85,21 +87,60 @@ object ClerkJwtDecoder {
 }
 
 /**
- * A key set that cannot be fetched or a refetch that is throttled means the token cannot be verified,
- * so the caller is unauthenticated (401) rather than the request failing with a 500.
+ * The signing keys could not be obtained (Clerk is unreachable, slow, returned garbage, or the refetch
+ * is throttled), so nothing can be said about the token. [ProblemResponses] answers it with a 503 and
+ * `Retry-After`, not a 401: the caller did nothing wrong and should retry.
+ *
+ * It extends [BadJwtException] on purpose. Spring Security turns a plain `JwtException` into an
+ * `AuthenticationServiceException`, which the bearer token filter rethrows past the entry point as a
+ * 500; a `BadJwtException` becomes an `InvalidBearerTokenException` that reaches the entry point with
+ * this exception in its cause chain.
  */
-private class UnavailableKeysAsInvalidToken(private val delegate: JwtDecoder) : JwtDecoder {
+internal class SigningKeysUnavailableException(message: String, cause: Throwable) : BadJwtException(message, cause)
+
+/**
+ * Separates "the token is bad" (a [BadJwtException], 401) from "the keys could not be obtained"
+ * (a [SigningKeysUnavailableException], 503). The failure is logged as a warning at most once per
+ * [WARN_INTERVAL_NANOS]; the rest go to debug, so an outage cannot flood the log (the request path
+ * is unauthenticated, so anyone can trigger it).
+ */
+internal class SigningKeysUnavailableTranslator(
+    private val delegate: JwtDecoder,
+    private val nanoTime: () -> Long = System::nanoTime,
+) : JwtDecoder {
+
+    private val lastWarnedAt = AtomicReference<Long?>(null)
+
     override fun decode(token: String): Jwt =
         try {
             delegate.decode(token)
         } catch (invalid: BadJwtException) {
             throw invalid
         } catch (unverifiable: JwtException) {
-            logger.warn("A token could not be verified: {}", unverifiable.javaClass.simpleName)
+            if (unverifiable.causedByKeySource()) {
+                logFailure(unverifiable)
+                throw SigningKeysUnavailableException("The signing keys are unavailable", unverifiable)
+            }
             throw BadJwtException("The token could not be verified", unverifiable)
         }
 
+    private fun Throwable.causedByKeySource(): Boolean =
+        generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is KeySourceException }
+
+    private fun logFailure(failure: JwtException) {
+        val now = nanoTime()
+        val previous = lastWarnedAt.get()
+        val warn = (previous == null || now - previous >= WARN_INTERVAL_NANOS) && lastWarnedAt.compareAndSet(previous, now)
+        if (warn) {
+            logger.warn("The Clerk signing keys are unavailable ({}); further failures are logged at debug", failure.javaClass.simpleName)
+        } else {
+            logger.debug("The Clerk signing keys are unavailable", failure)
+        }
+    }
+
     private companion object {
-        val logger = LoggerFactory.getLogger(UnavailableKeysAsInvalidToken::class.java)
+        val logger = LoggerFactory.getLogger(SigningKeysUnavailableTranslator::class.java)
+        val WARN_INTERVAL_NANOS = Duration.ofMinutes(1).toNanos()
+        const val MAX_CAUSE_DEPTH = 10
     }
 }

@@ -23,14 +23,30 @@ object ProblemResponses {
     /**
      * 401 UNAUTHENTICATED with a bare `WWW-Authenticate: Bearer` challenge. The resource server's
      * default would add `error_description`, which leaks why the token was refused (for example
-     * which claim failed), so only the scheme is advertised.
+     * which claim failed), so only the scheme is advertised. When the failure is that the signing
+     * keys are unavailable ([SigningKeysUnavailableException]) it is a 503 SERVICE_UNAVAILABLE with
+     * `Retry-After` instead.
      */
-    val unauthenticated = AuthenticationEntryPoint { _, response, _ ->
-        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BEARER_CHALLENGE)
-        write(response, HttpStatus.UNAUTHORIZED, "Unauthorized", "UNAUTHENTICATED")
+    val unauthenticated = AuthenticationEntryPoint { _, response, failure ->
+        if (failure.causedBy<SigningKeysUnavailableException>()) {
+            // Not the caller's fault: the keys to verify the token could not be obtained. No challenge, retry later.
+            response.setHeader(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
+            write(response, HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", "SERVICE_UNAVAILABLE")
+        } else {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BEARER_CHALLENGE)
+            write(response, HttpStatus.UNAUTHORIZED, "Unauthorized", "UNAUTHENTICATED")
+        }
     }
 
     private const val BEARER_CHALLENGE = "Bearer"
+
+    /** The smallest refetch interval production accepts, so a client retrying after this waits for a fresh window at worst once. */
+    private const val RETRY_AFTER_SECONDS = "5"
+
+    private inline fun <reified T : Throwable> Throwable?.causedBy(): Boolean =
+        generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is T }
+
+    private const val MAX_CAUSE_DEPTH = 10
 
     /** 403 FORBIDDEN for an authenticated caller that may not do this. */
     val forbidden = AccessDeniedHandler { _, response, _ ->

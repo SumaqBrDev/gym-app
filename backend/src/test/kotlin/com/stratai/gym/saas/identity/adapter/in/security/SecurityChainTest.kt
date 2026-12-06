@@ -1,6 +1,13 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.okJson
+import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.jwk.KeyUse
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
+import com.github.tomakehurst.wiremock.client.WireMock.get as stubGet
 import com.stratai.gym.saas.TestJwts
 import com.stratai.gym.saas.TestcontainersConfiguration
 import java.time.Instant
@@ -39,6 +46,8 @@ class SecurityChainTest @Autowired constructor(
         @GetMapping("/test-only/denied")
         fun denied(): String = throw AccessDeniedException("denied for the test")
     }
+
+    private val jwks = urlEqualTo("/.well-known/jwks.json")
 
     private fun bearer(token: String) = "Bearer $token"
 
@@ -167,6 +176,64 @@ class SecurityChainTest @Autowired constructor(
         mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+    }
+
+    /**
+     * Runs [block] with the fake Clerk answering 503. A valid token is verified first so the guard
+     * holds a last good key set: the other tests of this shared context keep validating known keys
+     * (served stale) during the minute Clerk is left alone after the failure.
+     */
+    private fun withClerkDown(block: () -> Unit) {
+        mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))))
+            .andExpect(status().isNotFound)
+        clerk.stubFor(stubGet(jwks).willReturn(aResponse().withStatus(503)))
+        try {
+            block()
+        } finally {
+            clerk.stubFor(stubGet(jwks).willReturn(okJson(TestJwts.jwks())))
+        }
+    }
+
+    private fun unpublishedKeyToken() = TestJwts.token(
+        clerk.baseUrl(),
+        signWith = RSAKeyGenerator(2048).keyID("not-published").keyUse(KeyUse.SIGNATURE).algorithm(JWSAlgorithm.RS256).generate(),
+    )
+
+    @Test
+    fun `when the key source fails the response is a 503 SERVICE_UNAVAILABLE problem with Retry-After, not a 401`() {
+        withClerkDown {
+            // The first unknown key id reaches the failing Clerk, the second is throttled: both are the key source's fault.
+            repeat(2) {
+                mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(unpublishedKeyToken())))
+                    .andExpect(status().isServiceUnavailable)
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+                    .andExpect(jsonPath("$.status").value(503))
+                    .andExpect(header().string(HttpHeaders.RETRY_AFTER, "5"))
+                    .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE))
+            }
+        }
+    }
+
+    @Test
+    fun `genuinely bad tokens stay 401 while the key source is down`() {
+        withClerkDown {
+            val expired = TestJwts.token(clerk.baseUrl(), expiresAt = Instant.now().minusSeconds(600))
+            listOf(expired, "not-a-jwt").forEach {
+                mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(it)))
+                    .andExpect(status().isUnauthorized)
+                    .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                    .andExpect(header().doesNotExist(HttpHeaders.RETRY_AFTER))
+            }
+        }
+    }
+
+    @Test
+    fun `a valid token of a known key is still accepted while the key source is down`() {
+        withClerkDown {
+            mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))))
+                .andExpect(status().isNotFound)
+        }
     }
 
     @Test
