@@ -6,6 +6,7 @@
     <application
         android:name=".GymApplication"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="Gym"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">

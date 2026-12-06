@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val apiBaseUrl = providers.gradleProperty("apiBaseUrl")
+
 android {
     namespace = "com.stratai.gym.saas"
     compileSdk {
@@ -17,15 +19,21 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
-
-        // Override with -PapiBaseUrl=... ; the default reaches a backend on the host machine from the emulator.
-        val apiBaseUrl = providers.gradleProperty("apiBaseUrl").getOrElse("http://10.0.2.2:8080/")
-        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
+        debug {
+            // Reaches a backend on the host machine from the emulator; -PapiBaseUrl overrides it.
+            val url = apiBaseUrl.getOrElse("http://10.0.2.2:8080/")
+            buildConfigField("String", "API_BASE_URL", "\"$url\"")
+        }
         release {
+            // Release has no default: a missing or non-https value fails verifyReleaseApiBaseUrl.
+            val url = apiBaseUrl.getOrElse("")
+            buildConfigField("String", "API_BASE_URL", "\"$url\"")
+            // R8 stays off for now; proguard-rules.pro holds the keep rules needed to turn it on.
             isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
@@ -34,6 +42,21 @@ android {
         compose = true
     }
 }
+
+// Release builds must never ship with a cleartext or missing backend URL. The check hangs off preReleaseBuild, so
+// it only runs when a release variant is actually built, not for debug builds, unit tests or lint.
+val verifyReleaseApiBaseUrl = tasks.register("verifyReleaseApiBaseUrl") {
+    val url = apiBaseUrl.orElse("")
+    doFirst {
+        if (!url.get().startsWith("https://")) {
+            throw GradleException(
+                "Release builds require -PapiBaseUrl=https://... (got '${url.get()}'). " +
+                    "Example: ./gradlew assembleRelease -PapiBaseUrl=https://api.example.com/",
+            )
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyReleaseApiBaseUrl) }
 
 dependencies {
     implementation(project(":core:network"))
@@ -52,4 +75,6 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    testImplementation(libs.junit)
 }
