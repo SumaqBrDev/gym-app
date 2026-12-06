@@ -17,6 +17,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import com.stratai.gym.saas.identity.application.BanResult
 import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
 import com.stratai.gym.saas.identity.application.ProviderUser
@@ -170,6 +171,34 @@ class ClerkIdentityProviderTest {
         server.stubFor(delete(urlEqualTo("/v1/users/user_err")).willReturn(aResponse().withStatus(502)))
         assertFailsWith<IdentityProviderUnavailableException> { provider.deleteUser("user_err") }
         assertTrue(server.findAll(deleteRequestedFor(urlEqualTo("/v1/users/user_err"))).size == 1)
+    }
+
+    @Test
+    fun `banUser bans the Clerk user, which revokes its sessions, and treats not found as done`() {
+        server.stubFor(post(urlEqualTo("/v1/users/user_abc/ban")).willReturn(okJson("""{"id":"user_abc","banned":true}""")))
+        assertEquals(BanResult.Banned, provider.banUser("user_abc"))
+        server.verify(postRequestedFor(urlEqualTo("/v1/users/user_abc/ban")).withHeader("Authorization", equalTo("Bearer $SECRET")))
+
+        server.stubFor(post(urlEqualTo("/v1/users/user_gone/ban")).willReturn(aResponse().withStatus(404)))
+        assertEquals(BanResult.Banned, provider.banUser("user_gone"))
+    }
+
+    @Test
+    fun `banUser reports a plan without the ban feature as unavailable, not as a failure`() {
+        server.stubFor(post(urlEqualTo("/v1/users/user_abc/ban")).willReturn(aResponse().withStatus(402).withBody("""{"errors":[{"code":"feature_not_enabled"}]}""")))
+
+        assertEquals(BanResult.NotAvailable, provider.banUser("user_abc"))
+    }
+
+    @Test
+    fun `banUser fails on server errors, unusable credentials and an unreachable provider`() {
+        listOf(500, 502, 401, 403, 429).forEach { status ->
+            server.stubFor(post(urlEqualTo("/v1/users/user_err/ban")).willReturn(aResponse().withStatus(status)))
+
+            assertFailsWith<IdentityProviderUnavailableException>("HTTP $status") { provider.banUser("user_err") }
+        }
+        server.stop()
+        assertFailsWith<IdentityProviderUnavailableException> { provider.banUser("user_err") }
     }
 
     @Test

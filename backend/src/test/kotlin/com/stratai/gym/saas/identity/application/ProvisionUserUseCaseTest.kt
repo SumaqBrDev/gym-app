@@ -92,6 +92,19 @@ class FakeIdentityProvider : IdentityProvider {
         held.values.removeIf { it.providerUserId == providerUserId }
     }
 
+    /** Every provider id banned through [banUser], in order. */
+    val banned = CopyOnWriteArrayList<String>()
+
+    /** What [banUser] answers; set to throw by [banDown]. */
+    @Volatile var banResult = BanResult.Banned
+    @Volatile var banDown = false
+
+    override fun banUser(providerUserId: String): BanResult {
+        banned += providerUserId
+        if (banDown) throw IdentityProviderUnavailableException("down")
+        return banResult
+    }
+
     /** Every password set through [updatePassword], in order, as (provider id, password). */
     val updates = CopyOnWriteArrayList<Pair<String, String>>()
     val updateScript = ArrayDeque<UpdatePasswordResult>()
@@ -123,6 +136,7 @@ class FakeIdentityProvider : IdentityProvider {
         lookups.clear(); lookupDown = false; onFind = null
         held.clear(); usernameLookups.clear(); deleteDown = false
         updates.clear(); updateScript.clear(); verifications.clear(); currentPassword = null; onUpdate = null
+        banned.clear(); banResult = BanResult.Banned; banDown = false
     }
 }
 

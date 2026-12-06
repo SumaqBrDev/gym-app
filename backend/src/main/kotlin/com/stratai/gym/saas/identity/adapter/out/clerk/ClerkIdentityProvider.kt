@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.identity.adapter.out.clerk
 
+import com.stratai.gym.saas.identity.application.BanResult
 import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.IdentityProvider
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
@@ -80,6 +81,19 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         if (!response.status.is2xxSuccessful && response.status.value() != NOT_FOUND) unexpected("delete user", response.status)
     }
 
+    override fun banUser(providerUserId: String): BanResult {
+        val response = call("ban user") {
+            client.post().uri("/v1/users/{id}/ban", providerUserId)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        return when {
+            response.status.is2xxSuccessful || response.status.value() == NOT_FOUND -> BanResult.Banned
+            // Clerk answers 402 when the instance's plan does not include banning.
+            response.status.value() == PAYMENT_REQUIRED -> BanResult.NotAvailable
+            else -> unexpected("ban user", response.status)
+        }
+    }
+
     override fun verifyPassword(providerUserId: String, password: String): Boolean {
         val body = json.writeValueAsString(mapOf("password" to password))
         val response = call("verify password") {
@@ -155,5 +169,6 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         const val UNPROCESSABLE = 422
         const val NOT_FOUND = 404
         const val BAD_REQUEST = 400
+        const val PAYMENT_REQUIRED = 402
     }
 }

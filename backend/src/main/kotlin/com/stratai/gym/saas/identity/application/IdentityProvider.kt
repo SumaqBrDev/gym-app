@@ -22,6 +22,15 @@ sealed interface UpdatePasswordResult {
     data object Rejected : UpdatePasswordResult
 }
 
+/** Outcome of banning a user in the identity provider; transport failures are exceptions instead. */
+enum class BanResult {
+    /** The user is banned (or no longer exists there): the provider revoked its sessions and refuses further sign-ins. */
+    Banned,
+
+    /** The provider's plan does not offer banning; the local DISABLED status is then the only enforcement. */
+    NotAvailable,
+}
+
 /** A user as the provider holds it: its own id and the external id (our local user id) it was tagged with, if any. */
 data class ProviderUser(val providerUserId: String, val externalId: String?)
 
@@ -51,6 +60,13 @@ interface IdentityProvider {
 
     /** Deletes the user; deleting one that no longer exists succeeds. */
     fun deleteUser(providerUserId: String)
+
+    /**
+     * Bans the user: its sessions are revoked and it cannot sign in again. Idempotent; banning one that no longer exists
+     * is [BanResult.Banned]. A plan without the feature is [BanResult.NotAvailable]; anything else that fails is an
+     * [IdentityProviderUnavailableException].
+     */
+    fun banUser(providerUserId: String): BanResult
 
     /**
      * Whether [password] is the user's current password. A wrong password is a normal answer (false), not a failure.
