@@ -133,7 +133,10 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 ## Phase 9: Gym admin web (PR 9)
 
 - [ ] 9.1 Branding settings page (logo upload, language, timezone) with tests
+  - PR 9a done: `/admin/settings` edits name and language (`PATCH /gym`), shows code and time zone read-only (platform-managed), refreshes `/me`. PENDING: logo upload (needs the media API, PR 10). Left unticked on purpose; tick after PR 10 wires the upload.
 - [ ] 9.2 Trainers/members management pages: create, regenerate password, assign trainer, membership validity
+  - PR 9a: only the `/admin/*` shell (header with gym name, sign-out, nav) and shared `ResetPasswordDialog` exist. PR 9b: Members/Trainers nav + users list (filters/search/paging), detail, create, regenerate password, rename, deactivate (`banned` warning), delete member, assign trainer, membership validity.
+  - API gap: `/me` exposes only `gym.logoMediaId` (no URL), so the header shows the gym name without the logo until the media API (PR 10).
 
 ## Phase 10: Catalog and media API (PR 10)
 
