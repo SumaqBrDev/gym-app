@@ -48,7 +48,11 @@ export function GymEditPage() {
         initial={{ code: gym.code, name: gym.name, language: gym.language, timezone: gym.timezone, validUntil: gym.validUntil }}
         submitting={mutation.isPending}
         formError={saveCode ? t([`errors.${saveCode}`, "errors.UNKNOWN"]) : null}
-        onSubmit={(values) => mutation.mutate({ id, data: buildGymPatch(gym, values) })}
+        onSubmit={(values) => {
+          const patch = buildGymPatch(gym, values);
+          // Nothing differs from the stored gym: an empty PATCH would be a pointless (or rejected) request.
+          if (Object.keys(patch).length > 0) mutation.mutate({ id, data: patch });
+        }}
       />
     </section>
   );

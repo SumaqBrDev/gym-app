@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Gym } from "../../shared/api/generated/model";
-import { buildGymPatch, listTimeZones, validateGymForm, type GymFormValues } from "./gymFormRules";
+import { buildGymPatch, listTimeZones, sameGymValues, validateGymForm, type GymFormValues } from "./gymFormRules";
 
 const valid: GymFormValues = { code: "fitcentral", name: "Fit Central", language: "es", timezone: "America/Lima", validUntil: "2027-01-31" };
 
@@ -59,6 +59,17 @@ describe("buildGymPatch", () => {
 
   it("is empty when nothing changed", () => {
     expect(buildGymPatch(gym, valid)).toEqual({});
+  });
+});
+
+describe("sameGymValues", () => {
+  it("compares the trimmed name so surrounding whitespace is not a change", () => {
+    expect(sameGymValues(valid, { ...valid, name: "  Fit Central " })).toBe(true);
+  });
+
+  it("detects a real difference in any field", () => {
+    expect(sameGymValues(valid, { ...valid, timezone: "America/Bogota" })).toBe(false);
+    expect(sameGymValues(valid, { ...valid, name: "Fit Central 2" })).toBe(false);
   });
 });
 

@@ -50,6 +50,11 @@ export function buildGymPatch(original: Gym, values: GymFormValues): UpdateGymRe
   return patch;
 }
 
+/** Field-by-field equality where the name is compared trimmed, mirroring what is actually sent. */
+export function sameGymValues(a: GymFormValues, b: GymFormValues): boolean {
+  return (Object.keys(a) as (keyof GymFormValues)[]).every((key) => (key === "name" ? a.name.trim() === b.name.trim() : a[key] === b[key]));
+}
+
 /** Sorted IANA zones from the runtime; `current` stays selectable even if the runtime does not list it. */
 export function listTimeZones(current?: string): string[] {
   const zones = Intl.supportedValuesOf("timeZone");

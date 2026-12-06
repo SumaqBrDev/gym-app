@@ -7,6 +7,7 @@ import {
   GYM_LANGUAGES,
   listTimeZones,
   normalizeGymCode,
+  sameGymValues,
   validateGymForm,
   type GymFormErrors,
   type GymFormValues,
@@ -30,7 +31,7 @@ export function GymForm({ mode, initial, submitting, formError, codeError, onSub
   const [errors, setErrors] = useState<GymFormErrors>({});
   const isEdit = mode === "edit";
   const timeZones = listTimeZones(initial.timezone);
-  const unchanged = (Object.keys(initial) as (keyof GymFormValues)[]).every((key) => values[key] === initial[key]);
+  const unchanged = sameGymValues(values, initial);
   const message = (key: keyof GymFormValues) => {
     const errorKey = errors[key];
     return errorKey ? t(`platform.gyms.form.errors.${errorKey}`) : undefined;

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -59,6 +59,26 @@ describe("GymEditPage", () => {
 
     expect(await screen.findByText("gym list page")).toBeInTheDocument();
     expect(body).toEqual({ name: "Fit Central Lima" });
+  });
+
+  it("treats a whitespace-only name change as no change", async () => {
+    await renderEdit();
+
+    await userEvent.setup().type(await screen.findByLabelText("Name"), "  ");
+
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  it("never sends an empty PATCH when the form is submitted without changes", async () => {
+    let patches = 0;
+    server.use(http.patch(`${BASE}/platform/gyms/g1`, () => { patches += 1; return HttpResponse.json(gym); }));
+    await renderEdit();
+
+    const form = (await screen.findByLabelText("Name")).closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toBeInTheDocument());
+    expect(patches).toBe(0);
   });
 
   it("reports a failed save as a form error and stays on the page", async () => {
