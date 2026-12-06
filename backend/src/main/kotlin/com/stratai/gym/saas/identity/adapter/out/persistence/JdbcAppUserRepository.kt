@@ -8,6 +8,7 @@ import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.UserId
 import java.sql.ResultSet
+import java.time.Duration
 import java.time.LocalDate
 import java.util.UUID
 import org.springframework.dao.DuplicateKeyException
@@ -66,17 +67,34 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         }
     }
 
-    override fun activate(id: UserId, clerkUserId: String) = requireOneRow(
+    override fun findByIdForUpdate(id: UserId): AppUser? =
+        jdbc.query(
+            "select id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password " +
+                "from app_user where id = ? for update",
+            { rs, _ -> rs.toAppUser() },
+            id.value,
+        ).firstOrNull()
+
+    override fun resume(id: UserId, staleAfter: Duration): Boolean =
+        jdbc.update(
+            "update app_user set status = 'PENDING', updated_at = now(), version = version + 1 where id = ? " +
+                "and (status = 'FAILED' or (status = 'PENDING' and updated_at < now() - make_interval(secs => ?)))",
+            id.value, staleAfter.toMillis() / 1000.0,
+        ) == 1
+
+    override fun activate(id: UserId, clerkUserId: String): Boolean =
         jdbc.update(
             "update app_user set clerk_user_id = ?, status = 'ACTIVE', must_change_password = true, " +
-                "version = version + 1 where id = ?",
+                "updated_at = now(), version = version + 1 " +
+                "where id = ? and status = 'PENDING' and clerk_user_id is null",
             clerkUserId, id.value,
-        ),
-        id,
-    )
+        ) == 1
 
     override fun setStatus(id: UserId, status: UserStatus) = requireOneRow(
-        jdbc.update("update app_user set status = ?, version = version + 1 where id = ?", status.name, id.value),
+        jdbc.update(
+            "update app_user set status = ?, updated_at = now(), version = version + 1 where id = ?",
+            status.name, id.value,
+        ),
         id,
     )
 

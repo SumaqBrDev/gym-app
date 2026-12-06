@@ -8,9 +8,11 @@ import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.UserChanged
 import com.stratai.gym.saas.shared.UserId
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.LocalDate
 import java.util.UUID
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
@@ -77,6 +79,8 @@ class ProvisionUserUseCase(
     private val passwords: PasswordGenerator,
     private val events: ApplicationEventPublisher,
     private val tx: TransactionTemplate,
+    /** A PENDING user untouched for this long was abandoned (crash, lost failure mark) and may be resumed. */
+    @Value("\${identity.provisioning.pending-timeout:PT2M}") private val pendingTimeout: Duration,
 ) {
     fun provision(command: ProvisionUserCommand): ProvisionResult {
         val username = command.username.trim().lowercase()
@@ -106,9 +110,11 @@ class ProvisionUserUseCase(
             return Start.Register(checkNotNull(users.findById(id)), gym.code)
         }
         if (earlier.fingerprint != fingerprint(command)) throw ProvisioningException.IdempotencyKeyReused()
-        val user = checkNotNull(users.findById(earlier.userId)) { "Idempotency key points at a missing user" }
-        if (user.status != UserStatus.FAILED) return Start.Existing(user)
-        changeStatus(user.id, UserStatus.PENDING)
+        // The row lock queues concurrent retries of one key; the conditional resume then lets exactly one
+        // of them take the user over. Everyone else sees what the winner left and replays it.
+        val user = checkNotNull(users.findByIdForUpdate(earlier.userId)) { "Idempotency key points at a missing user" }
+        if (!users.resume(user.id, pendingTimeout)) return Start.Existing(user)
+        events.publishEvent(UserChanged(user.id))
         return Start.Register(user.copy(status = UserStatus.PENDING), gym.code)
     }
 
@@ -147,20 +153,35 @@ class ProvisionUserUseCase(
     }
 
     private fun link(user: AppUser, providerUserId: String, password: String): ProvisionResult {
+        var linked = false
         try {
             tx.executeWithoutResult {
-                users.activate(user.id, providerUserId)
-                events.publishEvent(UserChanged(user.id))
+                linked = users.activate(user.id, providerUserId)
+                if (linked) events.publishEvent(UserChanged(user.id))
             }
         } catch (e: RuntimeException) {
             // The Clerk user must not outlive a failed local write; if even that fails the reconciler finds it by external_id.
             runCatching { identity.deleteUser(providerUserId) }.onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
             throw failed(user, e)
         }
+        if (!linked) return lostRace(user, providerUserId)
         return ProvisionResult.Created(
             user.copy(clerkUserId = providerUserId, status = UserStatus.ACTIVE, mustChangePassword = true),
             password,
         )
+    }
+
+    /**
+     * Another request linked the user first (a takeover of a stale PENDING user overlapped with us).
+     * Only the Clerk user THIS request created is deleted; the user's state belongs to the winner, so
+     * the outcome is a replay of whatever it is now.
+     */
+    private fun lostRace(user: AppUser, ourProviderUserId: String): ProvisionResult {
+        runCatching { identity.deleteUser(ourProviderUserId) }
+            .onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
+        val current = tx.execute { users.findById(user.id) }
+            ?: throw ProvisioningException.Unavailable("Provisioning was superseded by another request")
+        return ProvisionResult.Replayed(current)
     }
 
     /** Marks the user FAILED for the reconciler and returns the retryable error to throw. */

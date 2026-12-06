@@ -5,6 +5,7 @@ import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.UserId
+import java.time.Duration
 import java.time.LocalDate
 
 /** A username is already used by another user of the same gym (compared case-insensitively). */
@@ -34,8 +35,22 @@ interface AppUserRepository {
         membershipValidUntil: LocalDate?,
     )
 
-    /** Links the Clerk user and makes the user ACTIVE; the user must change the generated password. */
-    fun activate(id: UserId, clerkUserId: String)
+    /** Like [findById] but locks the row until the transaction ends, so concurrent resumes of one user queue up. */
+    fun findByIdForUpdate(id: UserId): AppUser?
+
+    /**
+     * Moves a FAILED user, or a PENDING one untouched for [staleAfter], back to PENDING and touches it.
+     * Returns false (changing nothing) when the user is in any other state, which means another request
+     * owns it. Call it after [findByIdForUpdate] so the decision is made on the locked row.
+     */
+    fun resume(id: UserId, staleAfter: Duration): Boolean
+
+    /**
+     * Links the Clerk user and makes the user ACTIVE; the user must change the generated password.
+     * Only a PENDING user without a Clerk id qualifies: returns false (changing nothing) when another
+     * request got there first or the user is gone.
+     */
+    fun activate(id: UserId, clerkUserId: String): Boolean
 
     fun setStatus(id: UserId, status: UserStatus)
 

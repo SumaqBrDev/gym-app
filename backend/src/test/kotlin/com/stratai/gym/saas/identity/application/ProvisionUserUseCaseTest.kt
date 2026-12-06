@@ -10,6 +10,7 @@ import com.stratai.gym.saas.shared.UserChanged
 import com.stratai.gym.saas.shared.UserId
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -35,11 +36,15 @@ class FakeIdentityProvider : IdentityProvider {
     val created = CopyOnWriteArrayList<Triple<String, String, UserId>>()
     val deleted = CopyOnWriteArrayList<String>()
     val script = ArrayDeque<() -> CreateUserResult>()
-    var existing: MutableMap<UserId, String> = mutableMapOf()
-    var down = false
+    val existing = ConcurrentHashMap<UserId, String>()
+    @Volatile var down = false
+
+    /** Runs inside every `createUser` call, after it is recorded; concurrency tests park callers here. */
+    @Volatile var onCreate: (() -> Unit)? = null
 
     override fun createUser(username: String, password: String, externalId: UserId): CreateUserResult {
         created += Triple(username, password, externalId)
+        onCreate?.invoke()
         if (down) throw IdentityProviderUnavailableException("down")
         val result = script.removeFirstOrNull()?.invoke() ?: CreateUserResult.Created("user_${UUID.randomUUID()}")
         if (result is CreateUserResult.Created) existing[externalId] = result.providerUserId
@@ -54,7 +59,7 @@ class FakeIdentityProvider : IdentityProvider {
     }
 
     fun reset() {
-        created.clear(); deleted.clear(); script.clear(); existing = mutableMapOf(); down = false
+        created.clear(); deleted.clear(); script.clear(); existing.clear(); down = false; onCreate = null
     }
 }
 
@@ -208,6 +213,84 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         assertEquals(1, rows(gym).size)
         assertEquals(UserStatus.ACTIVE, retried.user.status)
         assertEquals(16, retried.initialPassword.length)
+    }
+
+    /** Leaves the user PENDING as a crash between the steps would, last touched [minutesAgo] minutes ago. */
+    private fun strandAsPending(gym: GymId, minutesAgo: Long) {
+        asSystem {
+            jdbc.update(
+                "update app_user set status = 'PENDING', updated_at = now() - make_interval(mins => ?) where gym_id = ?",
+                minutesAgo.toInt(), gym.value,
+            )
+        }
+    }
+
+    @Test
+    fun `a PENDING user stranded past the timeout is resumed by the same idempotency key`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.down = true
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym, key = key) }
+        clerk.down = false
+        strandAsPending(gym, minutesAgo = 10)
+
+        val retried = assertIs<ProvisionResult.Created>(provision(gym, key = key))
+
+        assertEquals(UserStatus.ACTIVE, retried.user.status)
+        assertEquals(1, rows(gym).size)
+    }
+
+    @Test
+    fun `a recently touched PENDING user is in progress elsewhere so the retry replays it without calling Clerk`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.down = true
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym, key = key) }
+        clerk.down = false
+        clerk.created.clear()
+        strandAsPending(gym, minutesAgo = 0)
+
+        val replay = assertIs<ProvisionResult.Replayed>(provision(gym, key = key))
+
+        assertEquals(UserStatus.PENDING, replay.user.status)
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `losing the link to another request deletes only our own Clerk user and replays the winner`() {
+        val (gym, _) = seedGym()
+        // While we are inside Clerk, another request links the user to its own Clerk user.
+        clerk.onCreate = {
+            asSystem {
+                jdbc.update(
+                    "update app_user set status = 'ACTIVE', clerk_user_id = 'user_winner' where gym_id = ?",
+                    gym.value,
+                )
+            }
+        }
+
+        val result = assertIs<ProvisionResult.Replayed>(provision(gym))
+
+        assertEquals("user_winner", result.user.clerkUserId)
+        assertEquals(1, clerk.deleted.size, "exactly our own Clerk user is compensated")
+        assertNotEquals("user_winner", clerk.deleted.single())
+        assertEquals("user_winner", rows(gym).single()["clerk_user_id"])
+        assertEquals("ACTIVE", rows(gym).single()["status"])
+    }
+
+    @Test
+    fun `every status change moves updated_at forward`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.down = true
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym, key = key) }
+        asSystem { jdbc.update("update app_user set updated_at = now() - interval '1 hour' where gym_id = ?", gym.value) }
+        clerk.down = false
+
+        provision(gym, key = key)
+
+        val recent = count("select count(*) from app_user where gym_id = ? and updated_at > now() - interval '1 minute'", gym.value)
+        assertEquals(1, recent, "the resume and the activation must both touch updated_at")
     }
 
     @Test
