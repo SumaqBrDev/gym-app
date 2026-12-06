@@ -212,7 +212,7 @@ class PlatformGymEndpointsTest @Autowired constructor(
         val id = createGym(createBody(code))
         val until = LocalDate.now().plusDays(400)
 
-        call(superadmin, patch("/platform/gyms/$id"), """{"code":"hijacked","name":"Renamed","language":"es","timezone":"America/Lima","validUntil":"$until"}""")
+        call(superadmin, patch("/platform/gyms/$id"), """{"name":"Renamed","language":"es","timezone":"America/Lima","validUntil":"$until"}""")
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(code))
             .andExpect(jsonPath("$.name").value("Renamed"))
@@ -223,6 +223,37 @@ class PlatformGymEndpointsTest @Autowired constructor(
         assertEquals("es", stored["language"])
         assertEquals("America/Lima", stored["timezone"])
         assertEquals(until.toString(), stored["valid_until"].toString())
+    }
+
+    @Test
+    fun `an update naming the code, the status or any unknown property is rejected and changes nothing`() {
+        val id = createGym()
+
+        listOf("""{"code":"hijacked","name":"Renamed"}""", """{"status":"INACTIVE"}""", """{"name":"Renamed","color":"red"}""").forEach { body ->
+            call(superadmin, patch("/platform/gyms/$id"), body).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+
+        assertEquals("Fit Central", row(id)["name"])
+        assertEquals("ACTIVE", row(id)["status"])
+    }
+
+    @Test
+    fun `a null property is treated as absent`() {
+        val id = createGym()
+
+        call(superadmin, patch("/platform/gyms/$id"), """{"name":null,"language":"es"}""").andExpect(status().isOk)
+
+        assertEquals("Fit Central", row(id)["name"])
+        assertEquals("es", row(id)["language"])
+    }
+
+    @Test
+    fun `a superadmin who must still change the password is refused on the platform paths`() {
+        val pending = seedUser(null, "SUPERADMIN")
+        asSystem { jdbc.update("update app_user set must_change_password = true where id = ?", pending.id) }
+
+        call(pending, get("/platform/gyms")).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"))
+        call(pending, post("/platform/gyms"), createBody()).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"))
     }
 
     @Test

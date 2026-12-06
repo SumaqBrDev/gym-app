@@ -502,6 +502,11 @@ components:
           format: date
     UpdateGymRequest:
       type: object
+      description: >-
+        Fields to change; a property that is null or absent is left as it is. The code never changes and the status
+        moves only through `activateGym` and `deactivateGym`, so any other property, `code` and `status` included,
+        is rejected with 400.
+      additionalProperties: false
       properties:
         name:
           type: string
