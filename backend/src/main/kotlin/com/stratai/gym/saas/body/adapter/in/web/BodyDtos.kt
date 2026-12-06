@@ -63,6 +63,6 @@ class AddPhotoRequest(
 data class ProgressPhotoResponse(val id: UUID, val mediaId: UUID, val takenAt: Instant, val weightKg: BigDecimal?, val url: String?)
 
 /** Mirrors `ProgressPhotoList`. */
-data class ProgressPhotoListResponse(val items: List<ProgressPhotoResponse>)
+data class ProgressPhotoListResponse(val items: List<ProgressPhotoResponse>, val truncated: Boolean)
 
 fun PhotoView.toResponse() = ProgressPhotoResponse(photo.id, photo.mediaId, photo.takenAt, photo.weightKg, url)

@@ -108,6 +108,41 @@ class PhotoEndpointsTest @Autowired constructor(mvc: MockMvc, jwks: WireMockServ
     }
 
     @Test
+    fun `replacing the avatar discards the previous one, row and object, and keeps the new one`() {
+        val gym = support.gym()
+        val first = support.media(gym.id, gym.member.id, purpose = "AVATAR", stored = true)
+        val second = support.media(gym.id, gym.member.id, purpose = "AVATAR", stored = true)
+        fun setAvatar(id: UUID) = support.call(gym.member, HttpMethod.PATCH, "/members/${gym.member.id}/body", """{"avatarMediaId":"$id"}""").andExpect(status().isOk)
+
+        setAvatar(first.id)
+        setAvatar(first.id)
+        assertEquals(1L, support.asSystem { jdbc.queryForObject("select count(*) from media_object where id = ?", Long::class.java, first.id) })
+        setAvatar(second.id)
+
+        assertEquals(0L, support.asSystem { jdbc.queryForObject("select count(*) from media_object where id = ?", Long::class.java, first.id) })
+        assertEquals(1L, support.asSystem { jdbc.queryForObject("select count(*) from media_object where id = ?", Long::class.java, second.id) })
+        S3TestStorage.client().use { s3 ->
+            assertFailsWith<NoSuchKeyException> { s3.headObject { it.bucket(S3TestStorage.BUCKET).key(first.key) } }
+            s3.headObject { it.bucket(S3TestStorage.BUCKET).key(second.key) }
+        }
+    }
+
+    @Test
+    fun `the list holds the newest 200 photos and says when there are more`() {
+        val gym = support.gym()
+        repeat(201) { support.media(gym.id, gym.member.id).also { media -> add(gym.member, gym.member, """{"mediaId":"${media.id}"}""").andExpect(status().isCreated) } }
+
+        val read = support.body(list(gym.member, gym.member).andExpect(status().isOk))
+        assertEquals(200, read["items"].size())
+        assertTrue(read["truncated"].asBoolean())
+
+        remove(gym.member, gym.member, read["items"][0]["id"].asString()).andExpect(status().isNoContent)
+        val rest = support.body(list(gym.member, gym.member).andExpect(status().isOk))
+        assertEquals(200, rest["items"].size())
+        assertEquals(false, rest["truncated"].asBoolean())
+    }
+
+    @Test
     fun `the member, their trainer and their admin list photos, only the member writes, and nobody else reaches them`() {
         val gym = support.gym()
         val stranger = support.gym()

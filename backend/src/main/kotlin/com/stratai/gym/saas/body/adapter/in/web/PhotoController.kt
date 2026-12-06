@@ -24,8 +24,10 @@ import org.springframework.web.bind.annotation.RestController
 class PhotoController(private val list: ListPhotosUseCase, private val add: AddPhotoUseCase, private val delete: DeletePhotoUseCase) {
 
     @GetMapping("/members/{id}/photos")
-    fun photos(@PathVariable id: UUID): ResponseEntity<ProgressPhotoListResponse> =
-        noStore(HttpStatus.OK, ProgressPhotoListResponse(list.list(UserId(id)).map { it.toResponse() }))
+    fun photos(@PathVariable id: UUID): ResponseEntity<ProgressPhotoListResponse> {
+        val photos = list.list(UserId(id))
+        return noStore(HttpStatus.OK, ProgressPhotoListResponse(photos.items.map { it.toResponse() }, photos.truncated))
+    }
 
     @PostMapping("/members/{id}/photos")
     fun addPhoto(@PathVariable id: UUID, @RequestBody request: AddPhotoRequest): ResponseEntity<ProgressPhotoResponse> {

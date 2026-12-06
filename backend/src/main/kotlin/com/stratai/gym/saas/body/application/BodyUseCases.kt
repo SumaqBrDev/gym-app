@@ -5,6 +5,7 @@ import com.stratai.gym.saas.identity.api.AccessPolicy
 import com.stratai.gym.saas.identity.api.AccessPrincipal
 import com.stratai.gym.saas.identity.api.MemberAccess
 import com.stratai.gym.saas.identity.api.MemberAccessReader
+import com.stratai.gym.saas.media.api.MediaDiscarder
 import com.stratai.gym.saas.media.api.MediaPurpose
 import com.stratai.gym.saas.media.api.MediaReader
 import com.stratai.gym.saas.shared.Role
@@ -52,11 +53,16 @@ private fun MemberBody.withAvatarUrl(media: MediaReader) = MemberBodyView(this, 
 
 /**
  * The member sets their own height, weights and avatar; the values left out stay as they were. The avatar must be their
- * own READY AVATAR upload.
+ * own READY AVATAR upload. A replaced avatar is discarded (row now, object after the commit, see [MediaDiscarder]).
  */
 @Service
 @Transactional
-class UpdateBodyUseCase(private val access: MemberBodyAccess, private val bodies: MemberBodyRepository, private val media: MediaReader) {
+class UpdateBodyUseCase(
+    private val access: MemberBodyAccess,
+    private val bodies: MemberBodyRepository,
+    private val media: MediaReader,
+    private val discarder: MediaDiscarder,
+) {
     fun update(memberId: UserId, change: BodyChange): MemberBodyView {
         access.writable(memberId)
         change.avatarMediaId?.let { id ->
@@ -69,6 +75,9 @@ class UpdateBodyUseCase(private val access: MemberBodyAccess, private val bodies
         change.startWeightKg?.let { BodyRules.weightProblem(it, "startWeightKg") }?.let { throw BodyException.Invalid(it) }
         change.currentWeightKg?.let { BodyRules.weightProblem(it, "currentWeightKg") }?.let { throw BodyException.Invalid(it) }
         change.targetWeightKg?.let { BodyRules.weightProblem(it, "targetWeightKg") }?.let { throw BodyException.Invalid(it) }
-        return bodies.update(memberId, change)?.withAvatarUrl(media) ?: throw BodyException.NotFound()
+        val previousAvatar = change.avatarMediaId?.let { bodies.find(memberId)?.avatarMediaId }
+        val updated = bodies.update(memberId, change) ?: throw BodyException.NotFound()
+        if (previousAvatar != null && previousAvatar != updated.avatarMediaId) discarder.discard(previousAvatar, MediaPurpose.AVATAR, memberId)
+        return updated.withAvatarUrl(media)
     }
 }

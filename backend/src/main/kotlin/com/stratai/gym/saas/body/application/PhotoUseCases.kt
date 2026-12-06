@@ -14,13 +14,17 @@ import org.springframework.transaction.annotation.Transactional
 /** The newest photos a list returns; older ones are not reachable until a paging contract exists. */
 const val MAX_LISTED_PHOTOS = 200
 
+/** The listed photos, newest first; [truncated] says that older ones exist beyond [MAX_LISTED_PHOTOS]. */
+data class PhotoList(val items: List<PhotoView>, val truncated: Boolean)
+
 /** A member's photos, newest first, for whoever may read them; an expired member's too. */
 @Service
 @Transactional
 class ListPhotosUseCase(private val access: MemberBodyAccess, private val photos: ProgressPhotoRepository, private val media: MediaReader) {
-    fun list(memberId: UserId): List<PhotoView> {
+    fun list(memberId: UserId): PhotoList {
         access.readable(memberId)
-        return photos.newest(memberId, MAX_LISTED_PHOTOS).map { PhotoView(it, media.signedGetUrl(it.mediaId)) }
+        val found = photos.newest(memberId, MAX_LISTED_PHOTOS + 1)
+        return PhotoList(found.take(MAX_LISTED_PHOTOS).map { PhotoView(it, media.signedGetUrl(it.mediaId)) }, found.size > MAX_LISTED_PHOTOS)
     }
 }
 

@@ -2488,7 +2488,7 @@ components:
           description: A signed URL that reads the photo, valid for 10 minutes. It is a credential, so do not log or share it.
     ProgressPhotoList:
       type: object
-      required: [items]
+      required: [items, truncated]
       description: The newest 200 photos at most, newest first.
       properties:
         items:
@@ -2496,6 +2496,9 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/ProgressPhoto"
+        truncated:
+          type: boolean
+          description: True when the member has more photos than the 200 listed.
     AddPhotoRequest:
       type: object
       additionalProperties: false
