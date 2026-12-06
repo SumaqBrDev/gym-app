@@ -23,13 +23,15 @@ import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * `PATCH /gym` through the real security chain and database (tenant-management: Branding and language). A gym's
- * own admin edits the name, language and timezone of the gym of their tenant context, and nothing else.
+ * own admin edits the name and language of the gym of their tenant context, and nothing else: the timezone, the
+ * validity, the status and the code belong to the platform.
  */
 @Import(TestcontainersConfiguration::class)
 @AutoConfigureMockMvc
@@ -87,22 +89,24 @@ class OwnGymEndpointsTest @Autowired constructor(
     private fun statusChanges(gymId: UUID) = events.stream(GymStatusChanged::class.java).filter { it.gymId == GymId(gymId) }.count()
 
     @Test
-    fun `a gym admin edits the name, language and timezone of their own gym`() {
+    fun `a gym admin edits the name and language of their own gym`() {
         val gym = seedGym()
         val admin = seedUser(gym, "GYM_ADMIN")
 
-        updateGym(admin, """{"name":"  Fit Central  ","language":"pt-BR","timezone":"America/Sao_Paulo"}""")
+        updateGym(admin, """{"name":"  Fit Central  ","language":"pt-BR"}""")
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.id").value(gym.toString()))
             .andExpect(jsonPath("$.name").value("Fit Central"))
             .andExpect(jsonPath("$.language").value("pt-BR"))
-            .andExpect(jsonPath("$.timezone").value("America/Sao_Paulo"))
+            .andExpect(jsonPath("$.timezone").value("UTC"))
             .andExpect(jsonPath("$.status").value("ACTIVE"))
 
         val stored = row(gym)
         assertEquals("Fit Central", stored["name"])
         assertEquals("pt-BR", stored["language"])
-        assertEquals("America/Sao_Paulo", stored["timezone"])
+        assertEquals("UTC", stored["timezone"])
+        assertEquals(1L, (stored["version"] as Number).toLong())
+        assertEquals(0, statusChanges(gym), "no protected field can change here, so nothing is announced")
     }
 
     @Test
@@ -110,7 +114,7 @@ class OwnGymEndpointsTest @Autowired constructor(
         val gym = seedGym()
         val admin = seedUser(gym, "GYM_ADMIN")
 
-        updateGym(admin, """{"name":"Renamed","language":null}""").andExpect(status().isOk)
+        updateGym(admin, """{"name":"Renamed","language":null,"timezone":null}""").andExpect(status().isOk)
 
         val stored = row(gym)
         assertEquals("Renamed", stored["name"])
@@ -119,30 +123,32 @@ class OwnGymEndpointsTest @Autowired constructor(
     }
 
     @Test
-    fun `a timezone change announces the gym so cached principals are dropped`() {
-        val gym = seedGym()
-        val admin = seedUser(gym, "GYM_ADMIN")
-
-        updateGym(admin, """{"name":"Only a name","language":"es"}""").andExpect(status().isOk)
-        assertEquals(0, statusChanges(gym))
-
-        updateGym(admin, """{"timezone":"UTC"}""").andExpect(status().isOk)
-        assertEquals(0, statusChanges(gym), "the same timezone is not a change")
-
-        updateGym(admin, """{"timezone":"America/Lima"}""").andExpect(status().isOk)
-        assertEquals(1, statusChanges(gym))
-    }
-
-    @Test
-    fun `anything that is not name, language or timezone is refused with 400 and changes nothing`() {
+    fun `a gym admin that tries to change the timezone, validity, status or code is refused with 403 and changes nothing`() {
         val gym = seedGym()
         val admin = seedUser(gym, "GYM_ADMIN")
         val before = row(gym)
 
         listOf(
-            """{"name":"Leak","code":"hacked"}""",
-            """{"name":"Leak","status":"INACTIVE"}""",
+            """{"name":"Leak","timezone":"America/Lima"}""",
             """{"name":"Leak","validUntil":"2099-01-01"}""",
+            """{"name":"Leak","status":"INACTIVE"}""",
+            """{"name":"Leak","code":"hacked"}""",
+            """{"timezone":"UTC"}""",
+        ).forEach { body ->
+            updateGym(admin, body).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        }
+
+        assertEquals(before, row(gym))
+        assertEquals(0, statusChanges(gym))
+    }
+
+    @Test
+    fun `any other unknown property is refused with 400 and changes nothing`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val before = row(gym)
+
+        listOf(
             """{"name":"Leak","logoMediaId":"${UUID.randomUUID()}"}""",
             """{"name":"Leak","id":"${UUID.randomUUID()}"}""",
             """{"name":"Leak","gymId":"${UUID.randomUUID()}"}""",
@@ -161,17 +167,29 @@ class OwnGymEndpointsTest @Autowired constructor(
 
         listOf(
             """{"language":"fr"}""",
-            """{"timezone":"+02:00"}""",
-            """{"timezone":"Not/AZone"}""",
             """{"name":"   "}""",
             """{"name":"${"x".repeat(101)}"}""",
-            """not json""",
         ).forEach { body ->
             updateGym(admin, body).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         }
 
         assertEquals(before, row(gym))
-        assertEquals(0, statusChanges(gym))
+    }
+
+    @Test
+    fun `a malformed body is refused with a problem+json 400`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val before = row(gym)
+
+        listOf("not json", """{"name":""", "[1]", """{"name":{"a":1}}""", "").forEach { body ->
+            updateGym(admin, body)
+                .andExpect(status().isBadRequest)
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+
+        assertEquals(before, row(gym))
     }
 
     @Test

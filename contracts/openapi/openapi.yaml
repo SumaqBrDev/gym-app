@@ -63,12 +63,12 @@ paths:
   /gym:
     patch:
       operationId: updateMyGym
-      summary: Edit the name, language and timezone of the caller's own gym
+      summary: Edit the name and language of the caller's own gym
       description: >-
         Only a GYM_ADMIN may call it; the gym is the caller's own and no id is accepted. Absent fields stay as they
-        are. A timezone change takes effect on the gym's users at once, because the expiry day is judged in it.
-        The code, the status, the validity and the logo cannot be edited here: any other property is refused with
-        `400`.
+        are. The timezone, the validity, the status and the code belong to the platform: a request that carries a
+        value for any of them is refused with `403`. The logo is linked by the media endpoints, and any other
+        unknown property is refused with `400`.
       tags: [tenancy]
       requestBody:
         required: true
@@ -829,9 +829,9 @@ components:
     UpdateOwnGymRequest:
       type: object
       description: >-
-        Fields a gym's own admin changes; a property that is null or absent is left as it is. The code, the status
-        and the validity belong to the platform and the logo to the media endpoints, so any other property is
-        rejected with 400.
+        Fields a gym's own admin changes; a property that is null or absent is left as it is. The timezone, the
+        validity, the status and the code belong to the platform, so a value for any of them is rejected with 403;
+        the logo belongs to the media endpoints, so any other property is rejected with 400.
       additionalProperties: false
       properties:
         name:
@@ -840,9 +840,6 @@ components:
           maxLength: 100
         language:
           $ref: "#/components/schemas/GymLanguage"
-        timezone:
-          type: string
-          description: An IANA region identifier such as `America/Lima`; fixed offsets are rejected.
     GymConflictProblem:
       type: object
       description: >-

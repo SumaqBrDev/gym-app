@@ -18,6 +18,9 @@ interface GymRepository {
 
     fun findById(id: GymId): Gym?
 
-    /** Writes every editable field of [gym]; the code never changes. */
+    /** Writes every editable field of [gym]; the code never changes. Platform use only. */
     fun update(gym: Gym)
+
+    /** Writes only the name and language of the gym and bumps its version: all a gym's own admin may change. */
+    fun updateBranding(id: GymId, name: String, language: String)
 }

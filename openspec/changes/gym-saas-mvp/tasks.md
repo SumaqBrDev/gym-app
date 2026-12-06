@@ -113,10 +113,10 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 8: Gym admin API (PR 8)
 
-- [x] 8.1 RED/GREEN: `PATCH /gym` branding, language, timezone; logo via media port stub (Branding and language)
-  - MUST publish `shared.GymStatusChanged(gymId)` when the gym timezone changes (expiry is judged in it). TTL-only (60 s) staleness until then. Done: published when the timezone value actually changes.
+- [x] 8.1 RED/GREEN: `PATCH /gym` branding and language; logo via media port stub (Branding and language)
+  - The timezone is superadmin-only (Branding and language: a gym admin MUST NOT edit it), so `PATCH /gym` edits only name and language and publishes no `GymStatusChanged`: the timezone changes only through `PATCH /platform/gyms/{id}` (`ManageGymsUseCase`), which owns that publication. A database trigger (V6) refuses a change of code, status, valid_until or timezone unless the role is SUPERADMIN or SYSTEM.
   - Logo: `PATCH /gym` does NOT accept `logoMediaId` (strict body, 400). No media port stub exists yet; the logo is linked to the gym by the media endpoints of PR 10 (Branding and language: Upload logo, Logo rejected), which also own the `gym/{gym_id}/` key prefix and the 2 MB/format limits.
-  - Spec deviation to confirm: the spec says a GYM_ADMIN MUST NOT edit the timezone and answers an attempt on validity/status with 403; this task and the PR brief allow the timezone and refuse code/status/validUntil with 400 (strict body).
+  - Per the spec, a GYM_ADMIN attempt to change `timezone`, `validUntil`, `status` or `code` answers 403 FORBIDDEN; any other unknown property stays 400 VALIDATION_FAILED.
 - [ ] 8.2 RED/GREEN: `/users` trainer/member list, update, deactivate, delete (Deactivate and delete users)
   - MUST publish `shared.UserChanged(userId)` on update, deactivate and delete. Until then staleness is TTL-only (60 s).
 - [ ] 8.3 RED/GREEN: `PUT /members/{id}/trainer` and `/membership` (Member assignment and validity)

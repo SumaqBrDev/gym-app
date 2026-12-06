@@ -11,22 +11,34 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * Body of `PATCH /gym`; mirrors `UpdateOwnGymRequest`. A null property is the same as an absent one. The code, the
- * status and the validity belong to the platform and the logo to the media endpoints, so any property that is not a
- * field is remembered and the controller refuses the request instead of silently ignoring something the caller
- * believes was applied.
+ * Body of `PATCH /gym`; mirrors `UpdateOwnGymRequest`. A null property is the same as an absent one. The timezone,
+ * the validity, the status and the code belong to the platform, so a gym admin that sends a value for them is
+ * refused with 403; any other property that is not a field (the logo belongs to the media endpoints) is a 400. Both
+ * are remembered and the controller refuses the request instead of silently ignoring something the caller believes
+ * was applied.
  */
-data class UpdateOwnGymRequest(val name: String? = null, val language: String? = null, val timezone: String? = null) {
+data class UpdateOwnGymRequest(val name: String? = null, val language: String? = null) {
+    @JsonIgnore
+    private var platformProperties = 0
+
     @JsonIgnore
     private var unknownProperties = 0
 
     @JsonAnySetter
-    @Suppress("UNUSED_PARAMETER")
-    private fun unknown(name: String, value: Any?) {
-        unknownProperties++
+    private fun other(property: String, value: Any?) {
+        when {
+            property in PLATFORM_PROPERTIES -> if (value != null) platformProperties++
+            else -> unknownProperties++
+        }
     }
 
+    fun hasPlatformProperties() = platformProperties > 0
+
     fun hasUnknownProperties() = unknownProperties > 0
+
+    private companion object {
+        val PLATFORM_PROPERTIES = setOf("timezone", "validUntil", "status", "code")
+    }
 }
 
 /**
@@ -38,8 +50,9 @@ class OwnGymController(private val ownGym: UpdateOwnGymUseCase) {
 
     @PatchMapping("/gym")
     fun update(@RequestBody request: UpdateOwnGymRequest): GymResponse {
-        if (request.hasUnknownProperties()) throw GymException.Invalid("Only name, language and timezone can be updated")
-        return ownGym.update(UpdateOwnGymCommand(request.name, request.language, request.timezone)).toResponse()
+        if (request.hasPlatformProperties()) throw GymException.NotAllowed()
+        if (request.hasUnknownProperties()) throw GymException.Invalid("Only name and language can be updated")
+        return ownGym.update(UpdateOwnGymCommand(request.name, request.language)).toResponse()
     }
 
     private fun Gym.toResponse() = GymResponse(id.value, code.value, name, language, timezone, status, validUntil, logoMediaId)

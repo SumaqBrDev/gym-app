@@ -49,6 +49,10 @@ class JdbcGymRepository(private val jdbc: JdbcTemplate) : GymRepository {
         )
     }
 
+    override fun updateBranding(id: GymId, name: String, language: String) {
+        jdbc.update("update gym set name = ?, language = ?, version = version + 1 where id = ?", name, language, id.value)
+    }
+
     private fun ResultSet.toGym() = Gym(
         id = GymId(getObject("id", UUID::class.java)),
         code = GymCode.of(getString("code")),
