@@ -118,7 +118,9 @@ sequenceDiagram
   API-->>W: 201 {user, initialPassword} (shown once, never stored)
 ```
 
-Reconciler (scheduled, `SYSTEM` role): `PENDING`/`FAILED` older than 5 min -> look up Clerk by `external_id`; link and activate, or delete the Clerk user and the local row.
+Reconciler (scheduled, `SYSTEM` role): `PENDING`/`FAILED` older than `identity.provisioning.pending-timeout` -> take the user over (fence = bumped `version`), look up Clerk by `external_id`; found: link and activate (the password was never shown, so an admin resets it); none: delete the local row and its idempotency key, freeing the username. Bounded batch (`identity.reconciler.batch-size`), one failure does not stop the batch, a Clerk outage stops the run; every change publishes `UserChanged`.
+
+Superadmin bootstrap: `java -jar app.jar --bootstrap-superadmin` with `SUPERADMIN_BOOTSTRAP_USERNAME` and `SUPERADMIN_BOOTSTRAP_DISPLAY_NAME` creates the first SUPERADMIN (Clerk `platform_{username}`, generated password printed to stdout once, `must_change_password`), does nothing when one exists, and exits.
 
 ### Login and request authorization
 

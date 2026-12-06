@@ -65,6 +65,21 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         }
     }
 
+    override fun insertPendingSuperadmin(id: UserId, username: String, displayName: String) {
+        try {
+            jdbc.update(
+                "insert into app_user (id, gym_id, username, display_name, role, status, must_change_password) " +
+                    "values (?, null, ?, ?, 'SUPERADMIN', 'PENDING', true)",
+                id.value, username, displayName,
+            )
+        } catch (e: DuplicateKeyException) {
+            throw DuplicateUsernameException()
+        }
+    }
+
+    override fun superadminExists(): Boolean =
+        checkNotNull(jdbc.queryForObject("select exists (select 1 from app_user where role = 'SUPERADMIN')", Boolean::class.java))
+
     override fun findByIdForUpdate(id: UserId): AppUser? =
         jdbc.query(
             "select $COLUMNS from app_user where id = ? for update",

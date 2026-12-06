@@ -35,6 +35,15 @@ interface AppUserRepository {
         membershipValidUntil: LocalDate?,
     )
 
+    /**
+     * Inserts the platform SUPERADMIN (no gym) in PENDING with `must_change_password` set. Throws
+     * [DuplicateUsernameException] when a superadmin already has the username.
+     */
+    fun insertPendingSuperadmin(id: UserId, username: String, displayName: String)
+
+    /** Whether any SUPERADMIN row exists, whatever its status. Only the SYSTEM role is guaranteed to see them. */
+    fun superadminExists(): Boolean
+
     /** Like [findById] but locks the row until the transaction ends, so concurrent resumes of one user queue up. */
     fun findByIdForUpdate(id: UserId): AppUser?
 

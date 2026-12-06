@@ -86,7 +86,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 - [x] 4.3 RED/GREEN: local-first provisioning use case, `Idempotency-Key`, compensation (Atomic provisioning, Username uniqueness)
 - [x] 4.4 RED/GREEN: `POST /users`, `POST /users/{id}/password-reset`, `POST /me/password` + `must_change_password` flow (Password regeneration, Forced password change)
   - MUST publish `shared.UserChanged(userId)` whenever `must_change_password` changes (password reset, forced change). Until published, the principal cache (PR 3b) is stale for up to its 60 s TTL.
-- [ ] 4.5 RED/GREEN: PENDING/FAILED reconciler job as `SYSTEM` role; superadmin bootstrap CLI from `SUPERADMIN_BOOTSTRAP_*` env
+- [x] 4.5 RED/GREEN: PENDING/FAILED reconciler job as `SYSTEM` role; superadmin bootstrap CLI from `SUPERADMIN_BOOTSTRAP_*` env
   - MUST publish `shared.UserChanged(userId)` when the reconciler moves a user out of PENDING/FAILED (status change). TTL-only (60 s) staleness until then.
 
 ## Phase 5: Superadmin API (PR 5)
