@@ -61,7 +61,6 @@
   },
   "platform": {
     "title": "Administração da plataforma",
-    "placeholder": "A gestão de academias e o painel da plataforma chegarão em breve.",
     "nav": {
       "label": "Plataforma",
       "dashboard": "Painel",
@@ -116,6 +115,55 @@
           "validUntilRequired": "Escolha o último dia de validade."
         }
       }
+    },
+    "dashboard": {
+      "gyms": "Academias",
+      "total": "Total",
+      "active": "Ativas",
+      "inactive": "Inativas",
+      "expired": "Vencidas",
+      "expiringSoon": "A vencer",
+      "users": "Usuários",
+      "gymAdmins": "Administradores",
+      "trainers": "Treinadores",
+      "members": "Alunos",
+      "membersByGym": "Alunos por academia",
+      "expiringTitle": "A vencer",
+      "expiringEmpty": "Nenhuma academia vence nos próximos 15 dias.",
+      "daysLeft_one": "Falta {{count}} dia",
+      "daysLeft_other": "Faltam {{count}} dias",
+      "today": "Vence hoje",
+      "validUntil": "Válida até {{date}}",
+      "admins": "Administradores: {{names}}",
+      "noAdmin": "Ainda sem administrador"
+    },
+    "admins": {
+      "create": "Criar administrador",
+      "createFor": "Criar administrador de {{name}}",
+      "title": "Criar administrador da academia",
+      "intro": "Cria a conta de administrador de {{name}}. Uma senha de uso único é gerada.",
+      "username": "Usuário",
+      "usernameHint": "De 3 a 30 letras minúsculas, dígitos ou pontos.",
+      "displayName": "Nome de exibição",
+      "submit": "Criar administrador",
+      "submitting": "Criando...",
+      "usernameInvalid": "Use de 3 a 30 letras minúsculas, dígitos ou pontos.",
+      "displayNameRequired": "Informe um nome de exibição.",
+      "createdTitle": "Administrador criado",
+      "resetTitle": "Nova senha gerada",
+      "replayTitle": "Administrador já criado",
+      "password": "Senha de {{username}}",
+      "warning": "Esta senha não será exibida novamente. Copie-a e entregue ao administrador agora; ele deverá trocá-la no primeiro login.",
+      "copy": "Copiar senha",
+      "copied": "Copiada para a área de transferência.",
+      "copyFailed": "Não foi possível copiar automaticamente. Selecione a senha e copie manualmente.",
+      "saved": "Já guardei",
+      "closeBlocked": "Copie a senha antes de fechar. Pressione \"Já guardei\" quando terminar.",
+      "replay": "O administrador {{username}} já foi criado por esta solicitação, por isso a senha não é exibida novamente. Se foi perdida, gere uma nova.",
+      "reset": "Gerar nova senha",
+      "resetting": "Gerando...",
+      "resetWarning": "Gerar uma nova senha encerra todas as sessões do administrador.",
+      "close": "Fechar"
     }
   },
   "admin": {
@@ -130,6 +178,9 @@
     "CONFLICT": "Esta ação conflita com o estado atual. Atualize a página e tente novamente.",
     "INTERNAL_ERROR": "Algo deu errado. Tente novamente mais tarde.",
     "NETWORK": "Não conseguimos nos conectar. Verifique sua conexão e tente novamente.",
-    "UNKNOWN": "Algo deu errado. Tente novamente mais tarde."
+    "UNKNOWN": "Algo deu errado. Tente novamente mais tarde.",
+    "USERNAME_TAKEN": "Este usuário já existe nesta academia.",
+    "IDEMPOTENCY_KEY_REUSED": "Esta chave de solicitação já foi usada com outros dados. Feche este diálogo e tente novamente.",
+    "SERVICE_UNAVAILABLE": "O serviço está temporariamente indisponível. Tente novamente em instantes."
   }
 }

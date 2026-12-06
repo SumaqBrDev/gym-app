@@ -61,7 +61,6 @@
   },
   "platform": {
     "title": "Platform administration",
-    "placeholder": "Gym management and the platform dashboard are coming soon.",
     "nav": {
       "label": "Platform",
       "dashboard": "Dashboard",
@@ -116,6 +115,55 @@
           "validUntilRequired": "Choose the last valid day."
         }
       }
+    },
+    "dashboard": {
+      "gyms": "Gyms",
+      "total": "Total",
+      "active": "Active",
+      "inactive": "Inactive",
+      "expired": "Expired",
+      "expiringSoon": "Expiring soon",
+      "users": "Users",
+      "gymAdmins": "Gym admins",
+      "trainers": "Trainers",
+      "members": "Members",
+      "membersByGym": "Members by gym",
+      "expiringTitle": "Expiring soon",
+      "expiringEmpty": "No gym expires in the next 15 days.",
+      "daysLeft_one": "{{count}} day left",
+      "daysLeft_other": "{{count}} days left",
+      "today": "Expires today",
+      "validUntil": "Valid until {{date}}",
+      "admins": "Admins: {{names}}",
+      "noAdmin": "No admin yet"
+    },
+    "admins": {
+      "create": "Create admin",
+      "createFor": "Create admin for {{name}}",
+      "title": "Create gym admin",
+      "intro": "Creates the administrator account of {{name}}. A one-time password is generated.",
+      "username": "Username",
+      "usernameHint": "3 to 30 lowercase letters, digits or dots.",
+      "displayName": "Display name",
+      "submit": "Create admin",
+      "submitting": "Creating...",
+      "usernameInvalid": "Use 3 to 30 lowercase letters, digits or dots.",
+      "displayNameRequired": "Enter a display name.",
+      "createdTitle": "Admin created",
+      "resetTitle": "New password generated",
+      "replayTitle": "Admin already created",
+      "password": "Password for {{username}}",
+      "warning": "This password will not be shown again. Copy it and give it to the admin now; they must change it at their first sign-in.",
+      "copy": "Copy password",
+      "copied": "Copied to the clipboard.",
+      "copyFailed": "Could not copy automatically. Select the password and copy it manually.",
+      "saved": "I've saved it",
+      "closeBlocked": "Copy the password before closing. Press \"I've saved it\" when you have.",
+      "replay": "The admin {{username}} was already created by this request, so the password is not shown again. If it was lost, generate a new one.",
+      "reset": "Generate new password",
+      "resetting": "Generating...",
+      "resetWarning": "Generating a new password signs the admin out of every session.",
+      "close": "Close"
     }
   },
   "admin": {
@@ -130,6 +178,9 @@
     "CONFLICT": "This action conflicts with the current state. Please refresh and try again.",
     "INTERNAL_ERROR": "Something went wrong. Please try again later.",
     "NETWORK": "We could not connect. Check your connection and try again.",
-    "UNKNOWN": "Something went wrong. Please try again later."
+    "UNKNOWN": "Something went wrong. Please try again later.",
+    "USERNAME_TAKEN": "This username is already taken in this gym.",
+    "IDEMPOTENCY_KEY_REUSED": "This request key was already used with different data. Close this dialog and try again.",
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment."
   }
 }

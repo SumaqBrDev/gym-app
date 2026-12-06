@@ -61,7 +61,6 @@
   },
   "platform": {
     "title": "Administración de la plataforma",
-    "placeholder": "La gestión de gimnasios y el panel de la plataforma llegarán pronto.",
     "nav": {
       "label": "Plataforma",
       "dashboard": "Panel",
@@ -116,6 +115,55 @@
           "validUntilRequired": "Elija el último día de vigencia."
         }
       }
+    },
+    "dashboard": {
+      "gyms": "Gimnasios",
+      "total": "Total",
+      "active": "Activos",
+      "inactive": "Inactivos",
+      "expired": "Vencidos",
+      "expiringSoon": "Por vencer",
+      "users": "Usuarios",
+      "gymAdmins": "Administradores",
+      "trainers": "Entrenadores",
+      "members": "Socios",
+      "membersByGym": "Socios por gimnasio",
+      "expiringTitle": "Por vencer",
+      "expiringEmpty": "Ningún gimnasio vence en los próximos 15 días.",
+      "daysLeft_one": "Queda {{count}} día",
+      "daysLeft_other": "Quedan {{count}} días",
+      "today": "Vence hoy",
+      "validUntil": "Válido hasta {{date}}",
+      "admins": "Administradores: {{names}}",
+      "noAdmin": "Sin administrador todavía"
+    },
+    "admins": {
+      "create": "Crear administrador",
+      "createFor": "Crear administrador de {{name}}",
+      "title": "Crear administrador del gimnasio",
+      "intro": "Crea la cuenta de administrador de {{name}}. Se genera una contraseña de un solo uso.",
+      "username": "Usuario",
+      "usernameHint": "De 3 a 30 letras minúsculas, dígitos o puntos.",
+      "displayName": "Nombre para mostrar",
+      "submit": "Crear administrador",
+      "submitting": "Creando...",
+      "usernameInvalid": "Usa de 3 a 30 letras minúsculas, dígitos o puntos.",
+      "displayNameRequired": "Ingresa un nombre para mostrar.",
+      "createdTitle": "Administrador creado",
+      "resetTitle": "Nueva contraseña generada",
+      "replayTitle": "Administrador ya creado",
+      "password": "Contraseña de {{username}}",
+      "warning": "Esta contraseña no se volverá a mostrar. Cópiala y entrégasela ahora al administrador; deberá cambiarla en su primer inicio de sesión.",
+      "copy": "Copiar contraseña",
+      "copied": "Copiada al portapapeles.",
+      "copyFailed": "No se pudo copiar automáticamente. Selecciona la contraseña y cópiala a mano.",
+      "saved": "Ya la guardé",
+      "closeBlocked": "Copia la contraseña antes de cerrar. Pulsa \"Ya la guardé\" cuando lo hayas hecho.",
+      "replay": "El administrador {{username}} ya fue creado con esta solicitud, por eso la contraseña no se muestra de nuevo. Si se perdió, genera una nueva.",
+      "reset": "Generar nueva contraseña",
+      "resetting": "Generando...",
+      "resetWarning": "Generar una nueva contraseña cierra todas las sesiones del administrador.",
+      "close": "Cerrar"
     }
   },
   "admin": {
@@ -130,6 +178,9 @@
     "CONFLICT": "Esta acción entra en conflicto con el estado actual. Actualice la página e intente nuevamente.",
     "INTERNAL_ERROR": "Algo salió mal. Intente nuevamente más tarde.",
     "NETWORK": "No pudimos conectarnos. Revise su conexión e intente nuevamente.",
-    "UNKNOWN": "Algo salió mal. Intente nuevamente más tarde."
+    "UNKNOWN": "Algo salió mal. Intente nuevamente más tarde.",
+    "USERNAME_TAKEN": "Este usuario ya existe en este gimnasio.",
+    "IDEMPOTENCY_KEY_REUSED": "Esta clave de solicitud ya se usó con otros datos. Cierra este diálogo e inténtalo de nuevo.",
+    "SERVICE_UNAVAILABLE": "El servicio no está disponible temporalmente. Inténtalo de nuevo en un momento."
   }
 }
