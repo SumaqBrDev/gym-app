@@ -434,7 +434,8 @@
         "back": "Back to member",
         "readOnly": "The member made this program, so it cannot be changed here.",
         "removed": "Removed from the catalog",
-        "unnamed": "Unnamed exercise"
+        "unnamed": "Unnamed exercise",
+        "edit": "Edit"
       },
       "new": "New program",
       "builder": {
@@ -469,7 +470,13 @@
           "repsInvalid": "Reps must be a whole number from 1 to 100."
         },
         "maybeCreated": "We lost the connection before confirming, so the program may have been created. Check the member's programs before trying again.",
-        "checkPrograms": "Check the member's programs"
+        "checkPrograms": "Check the member's programs",
+        "editTitle": "Edit program",
+        "save": "Save changes",
+        "staleNotice": "This program was updated elsewhere. Reload to see the latest version; your unsaved changes will be lost.",
+        "reload": "Reload",
+        "saveBlocked": "Saving is disabled until you reload the latest version, because saving replaces the whole program.",
+        "maybeNotSaved": "The program was not saved. Saving replaces the whole program, so it is safe to try again."
       }
     }
   },

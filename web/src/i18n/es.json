@@ -434,7 +434,8 @@
         "back": "Volver al socio",
         "readOnly": "El socio creó este programa, así que no se puede modificar desde aquí.",
         "removed": "Retirado del catálogo",
-        "unnamed": "Ejercicio sin nombre"
+        "unnamed": "Ejercicio sin nombre",
+        "edit": "Editar"
       },
       "new": "Nuevo programa",
       "builder": {
@@ -469,7 +470,13 @@
           "repsInvalid": "Las repeticiones deben ser un número entero de 1 a 100."
         },
         "maybeCreated": "Se perdió la conexión antes de confirmar, por lo que el programa pudo haberse creado. Revise los programas del socio antes de intentarlo de nuevo.",
-        "checkPrograms": "Revisar los programas del socio"
+        "checkPrograms": "Revisar los programas del socio",
+        "editTitle": "Editar programa",
+        "save": "Guardar cambios",
+        "staleNotice": "Este programa se actualizó en otro lugar. Recargá para ver la última versión; tus cambios sin guardar se perderán.",
+        "reload": "Recargar",
+        "saveBlocked": "Guardar está deshabilitado hasta que recargues la última versión, porque guardar reemplaza el programa completo.",
+        "maybeNotSaved": "El programa no se guardó. Guardar reemplaza el programa completo, así que es seguro intentarlo de nuevo."
       }
     }
   },

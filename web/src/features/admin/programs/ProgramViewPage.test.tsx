@@ -44,9 +44,18 @@ describe("ProgramViewPage", () => {
     expect(screen.getByRole("link", { name: "Back to member" })).toHaveAttribute("href", "/admin/members/m1");
   });
 
+  it("offers Edit on a program the staff assigned", async () => {
+    serve(program());
+    await render();
+
+    expect(await screen.findByRole("link", { name: "Edit" })).toHaveAttribute("href", "/admin/members/m1/programs/p1/edit");
+  });
+
   it("explains that a program the member made is read-only", async () => {
     serve(program({ source: "SELF", active: false }));
     await render();
+    expect(await screen.findByRole("heading", { name: "Strength", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
 
     expect(await screen.findByText("The member made this program, so it cannot be changed here.")).toBeInTheDocument();
     expect(screen.queryByText("Active")).not.toBeInTheDocument();

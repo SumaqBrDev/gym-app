@@ -37,11 +37,9 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
   const focusAfter = useRef<string | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const { release } = useReleasableNavigationGuard(dirty);
-  const [reported, setReported] = useState(false);
-  if (reported !== dirty) {
-    setReported(dirty);
+  useEffect(() => {
     onDirtyChange?.(dirty);
-  }
+  }, [dirty, onDirtyChange]);
   useEffect(() => {
     if (focusAfter.current === null) return;
     formRef.current?.querySelector<HTMLElement>(`[data-focus="${focusAfter.current}"]`)?.focus();

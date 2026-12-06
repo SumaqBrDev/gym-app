@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
 import { useGetMemberProgram } from "../../../shared/api/generated/programs/programs";
+import { LinkButton } from "../../../shared/ui/LinkButton";
 import { ProgramBadges } from "./MemberPrograms";
 import { weekdayKey } from "./weekdays";
 
@@ -29,7 +30,13 @@ export function ProgramViewPage() {
         <h1 className="font-headline text-headline-lg text-light-primary">{program.name}</h1>
         <ProgramBadges source={program.source} active={program.active} />
       </div>
-      {program.source === "SELF" ? <p className="text-body-md text-light-on-surface-variant">{t("admin.programs.view.readOnly")}</p> : null}
+      {program.source === "TRAINER" ? (
+        <div className="flex flex-wrap gap-gutter-sm">
+          <LinkButton to={`/admin/members/${id}/programs/${program.id}/edit`} variant="secondary">{t("admin.programs.view.edit")}</LinkButton>
+        </div>
+      ) : (
+        <p className="text-body-md text-light-on-surface-variant">{t("admin.programs.view.readOnly")}</p>
+      )}
       <div className="flex flex-col gap-gutter-lg">
         {[...program.days].sort((a, b) => a.weekday - b.weekday).map((day) => (
           <article key={day.id} className="flex flex-col gap-gutter-sm">

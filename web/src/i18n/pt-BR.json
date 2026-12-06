@@ -434,7 +434,8 @@
         "back": "Voltar ao aluno",
         "readOnly": "O aluno criou este programa, então ele não pode ser alterado aqui.",
         "removed": "Removido do catálogo",
-        "unnamed": "Exercício sem nome"
+        "unnamed": "Exercício sem nome",
+        "edit": "Editar"
       },
       "new": "Novo programa",
       "builder": {
@@ -469,7 +470,13 @@
           "repsInvalid": "As repetições devem ser um número inteiro de 1 a 100."
         },
         "maybeCreated": "A conexão caiu antes da confirmação, então o programa pode ter sido criado. Confira os programas do aluno antes de tentar novamente.",
-        "checkPrograms": "Conferir os programas do aluno"
+        "checkPrograms": "Conferir os programas do aluno",
+        "editTitle": "Editar programa",
+        "save": "Salvar alterações",
+        "staleNotice": "Este programa foi atualizado em outro lugar. Recarregue para ver a versão mais recente; suas alterações não salvas serão perdidas.",
+        "reload": "Recarregar",
+        "saveBlocked": "Salvar está desativado até você recarregar a versão mais recente, porque salvar substitui o programa inteiro.",
+        "maybeNotSaved": "O programa não foi salvo. Salvar substitui o programa inteiro, então é seguro tentar de novo."
       }
     }
   },
