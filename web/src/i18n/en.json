@@ -78,7 +78,8 @@
     "nav": {
       "label": "Platform",
       "dashboard": "Dashboard",
-      "gyms": "Gyms"
+      "gyms": "Gyms",
+      "exercises": "Exercises"
     },
     "gyms": {
       "title": "Gyms",
@@ -183,6 +184,20 @@
       "listTitle": "Gym admins",
       "listEmpty": "This gym has no admin yet.",
       "resetFor": "Generate new password for {{username}}"
+    },
+    "exercises": {
+      "title": "Exercises",
+      "new": "New exercise",
+      "empty": "No exercises yet.",
+      "range": "Showing {{from}}-{{to}} of {{total}}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "retired": "Retired",
+      "language": {
+        "es": "Spanish",
+        "en": "English",
+        "pt-BR": "Portuguese (Brazil)"
+      }
     }
   },
   "admin": {

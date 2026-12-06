@@ -78,7 +78,8 @@
     "nav": {
       "label": "Plataforma",
       "dashboard": "Painel",
-      "gyms": "Academias"
+      "gyms": "Academias",
+      "exercises": "Exercícios"
     },
     "gyms": {
       "title": "Academias",
@@ -183,6 +184,20 @@
       "listTitle": "Administradores da academia",
       "listEmpty": "Esta academia ainda não tem administrador.",
       "resetFor": "Gerar nova senha para {{username}}"
+    },
+    "exercises": {
+      "title": "Exercícios",
+      "new": "Novo exercício",
+      "empty": "Ainda não há exercícios.",
+      "range": "Mostrando {{from}}-{{to}} de {{total}}",
+      "previous": "Página anterior",
+      "next": "Próxima página",
+      "retired": "Aposentado",
+      "language": {
+        "es": "Espanhol",
+        "en": "Inglês",
+        "pt-BR": "Português (Brasil)"
+      }
     }
   },
   "admin": {

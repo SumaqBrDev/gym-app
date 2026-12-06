@@ -78,7 +78,8 @@
     "nav": {
       "label": "Plataforma",
       "dashboard": "Panel",
-      "gyms": "Gimnasios"
+      "gyms": "Gimnasios",
+      "exercises": "Ejercicios"
     },
     "gyms": {
       "title": "Gimnasios",
@@ -183,6 +184,20 @@
       "listTitle": "Administradores del gimnasio",
       "listEmpty": "Este gimnasio aún no tiene administrador.",
       "resetFor": "Generar nueva contraseña para {{username}}"
+    },
+    "exercises": {
+      "title": "Ejercicios",
+      "new": "Nuevo ejercicio",
+      "empty": "Todavía no hay ejercicios.",
+      "range": "Mostrando {{from}}-{{to}} de {{total}}",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "retired": "Retirado",
+      "language": {
+        "es": "Español",
+        "en": "Inglés",
+        "pt-BR": "Portugués (Brasil)"
+      }
     }
   },
   "admin": {

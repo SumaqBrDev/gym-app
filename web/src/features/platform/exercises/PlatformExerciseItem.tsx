@@ -1,0 +1,45 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { getListPlatformExercisesQueryKey } from "../../../shared/api/generated/platform/platform";
+import type { PlatformExercise } from "../../../shared/api/generated/model";
+import { ExerciseMedia } from "../../../shared/catalog/ExerciseMedia";
+import { equipmentKey, muscleGroupKey } from "../../../shared/catalog/labels";
+import { useSignedUrlRefreshOnError } from "../../../shared/media/useSignedUrlRefreshOnError";
+import { EXERCISE_LANGUAGES, translationFor } from "./translationFor";
+
+/** One row of the global catalog: summary and a toggle that opens the preview with every translation. */
+export function PlatformExerciseItem({ exercise }: Readonly<{ exercise: PlatformExercise }>) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const media = useSignedUrlRefreshOnError(exercise.mediaUrl, getListPlatformExercisesQueryKey());
+  const name = translationFor(exercise.translations, i18n.language).name;
+  const panelId = `preview-${exercise.id}`;
+
+  return (
+    <li className="flex flex-col gap-gutter-sm py-gutter-sm">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)} className="flex min-h-12 flex-col justify-center gap-gutter-xs text-left text-light-primary hover:underline">
+          <span className="text-title-md font-title">{name}</span>
+          <span className="text-body-sm text-light-on-surface-variant">{t(muscleGroupKey(exercise.muscleGroup))} · {t(equipmentKey(exercise.equipment))}</span>
+        </button>
+        {exercise.archived ? <span className="rounded-md border border-light-outline-variant px-gutter-sm text-body-sm text-light-on-surface-variant">{t("platform.exercises.retired")}</span> : null}
+      </div>
+      {open ? (
+        <div id={panelId} className="flex flex-col gap-gutter-md">
+          <dl className="grid gap-gutter-md md:grid-cols-3">
+            {EXERCISE_LANGUAGES.map((language) => (
+              <div key={language} lang={language} className="flex flex-col gap-gutter-xs">
+                <dt className="text-body-sm font-label text-light-on-surface-variant">{t(`platform.exercises.language.${language}`)}</dt>
+                <dd className="text-body-md text-light-on-surface">
+                  <span className="font-title">{exercise.translations[language].name}</span>
+                  <span className="block whitespace-pre-line">{exercise.translations[language].description}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <ExerciseMedia name={name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={media.onError} onLoad={media.onLoad} />
+        </div>
+      ) : null}
+    </li>
+  );
+}
