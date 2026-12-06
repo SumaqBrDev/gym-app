@@ -259,6 +259,106 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /platform/gyms/{id}/admins:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    post:
+      operationId: createGymAdmin
+      summary: Create the GYM_ADMIN account of a gym (SUPERADMIN only)
+      description: >-
+        The account is always a GYM_ADMIN of the gym in the path; the gym may be INACTIVE. The generated initial
+        password is returned ONCE, in the `201` response; a retry with the same `Idempotency-Key` and the same
+        request answers `200` without the password. The account starts with `mustChangePassword = true`. The
+        username is unique within the gym. Responses are `Cache-Control: no-store`.
+      tags: [platform]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: >-
+            Client-chosen key that makes retries of the same request safe; unique per gym. 1 to 255 printable
+            ASCII characters, no whitespace.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+            pattern: "^[!-~]+$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGymAdminRequest"
+      responses:
+        "200":
+          description: The key was already used by an equal request; the existing user, without a password
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionedUser"
+        "201":
+          description: The account was created; `initialPassword` is shown this once
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionedUser"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/ProvisioningConflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/users/{id}/password-reset:
+    post:
+      operationId: resetGymAdminPassword
+      summary: Regenerate the password of a GYM_ADMIN of any gym (SUPERADMIN only)
+      description: >-
+        Only a GYM_ADMIN can be reset from the platform: a TRAINER, a MEMBER or a SUPERADMIN is `FORBIDDEN`
+        (a gym's admin resets its staff through `resetUserPassword`). The admin must change the new password at
+        the next login and every session is revoked. The new password is returned ONCE. Responses are
+        `Cache-Control: no-store`.
+      tags: [platform]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The password was regenerated; `newPassword` is shown this once
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /platform/gyms/{id}:activate:
     parameters:
       - $ref: "#/components/parameters/GymId"
@@ -393,6 +493,17 @@ components:
           type: [string, "null"]
           format: date
           description: Required for a MEMBER, ignored for a TRAINER.
+    CreateGymAdminRequest:
+      type: object
+      required: [username, displayName]
+      properties:
+        username:
+          type: string
+          pattern: "^[a-z0-9.]{3,30}$"
+          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+        displayName:
+          type: string
+          minLength: 1
     ManagedUser:
       type: object
       required: [id, username, displayName, role, status, mustChangePassword]

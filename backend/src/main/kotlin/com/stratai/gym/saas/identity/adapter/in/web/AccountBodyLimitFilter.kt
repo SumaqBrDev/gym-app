@@ -20,7 +20,7 @@ class AccountBodyLimitFilter : OncePerRequestFilter() {
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean {
         val path = request.requestURI.removePrefix(request.contextPath)
-        return request.method != "POST" || !(path == "/users" || path == "/me/password" || RESET_PATH.matches(path))
+        return request.method != "POST" || !(path == "/users" || path == "/me/password" || RESET_PATH.matches(path) || ADMINS_PATH.matches(path))
     }
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
@@ -60,6 +60,7 @@ class AccountBodyLimitFilter : OncePerRequestFilter() {
 
     private companion object {
         const val MAX_BODY_BYTES = 4096
-        val RESET_PATH = Regex("/users/[^/]+/password-reset")
+        val RESET_PATH = Regex("(/platform)?/users/[^/]+/password-reset")
+        val ADMINS_PATH = Regex("/platform/gyms/[^/]+/admins")
     }
 }

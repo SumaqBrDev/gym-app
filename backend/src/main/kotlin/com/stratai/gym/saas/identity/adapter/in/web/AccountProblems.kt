@@ -20,10 +20,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Details are fixed strings or messages the use cases wrote for callers: nothing of the request body (which can
  * hold a password) or of an exception is echoed back.
  */
-@RestControllerAdvice(assignableTypes = [UserController::class, MeController::class])
+@RestControllerAdvice(assignableTypes = [UserController::class, MeController::class, PlatformUserController::class])
 class AccountProblems {
 
-    @ExceptionHandler(AccessDeniedException::class, PasswordException.NotAllowed::class)
+    @ExceptionHandler(AccessDeniedException::class, PasswordException.NotAllowed::class, ProvisioningException.NotAllowed::class)
     fun forbidden() = problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden")
 
     @ExceptionHandler(PasswordException.UserNotFound::class, ProvisioningException.GymNotFound::class)

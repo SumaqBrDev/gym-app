@@ -44,6 +44,20 @@ object IsolationRegistry {
         "updateGym" to platformCase("edited gym B") { gyms, target -> gyms.update(target, UpdateGymCommand(name = "Leak")) },
         "activateGym" to platformCase("activated gym B") { gyms, target -> gyms.activate(target) },
         "deactivateGym" to platformCase("deactivated gym B") { gyms, target -> gyms.deactivate(target) },
+        // The superadmin acts on any gym, so a gym's own admin must be refused by role before the target is looked up:
+        // neither the gym id nor the user id it supplies may have any effect.
+        "createGymAdmin" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProvisioningException.NotAllowed::class.java, leak = "created an admin in gym B") {
+                TenantContextHolder.with(gyms.adminA) {
+                    gyms.probes.identity.provision.provisionGymAdmin(gyms.b.gymId!!, "someone", "Someone", UUID.randomUUID().toString())
+                }
+            }
+        },
+        "resetGymAdminPassword" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = PasswordException.NotAllowed::class.java, leak = "reset the password of a user of gym B from the platform path") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.resetPassword.resetGymAdminPassword(gyms.userB) }
+            }
+        },
     )
 
     private fun platformCase(leak: String, call: (ManageGymsUseCase, GymId) -> Any?) = IsolationCase.Covered { gyms ->

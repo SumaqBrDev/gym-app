@@ -43,5 +43,12 @@ object AccessPolicy {
         principal.role == Role.GYM_ADMIN && principal.gymId != null && principal.gymId == targetGymId &&
             targetRole in GYM_ADMIN_MANAGED_ROLES
 
+    /** Only the SUPERADMIN creates the GYM_ADMIN of a gym (account-provisioning: Who creates whom). */
+    fun canCreateGymAdmin(principal: AccessPrincipal): Boolean = principal.role == Role.SUPERADMIN
+
+    /** The SUPERADMIN regenerates the password of any GYM_ADMIN, and of nobody else: gym staff belong to their own admin. */
+    fun canResetGymAdminPassword(principal: AccessPrincipal, targetRole: Role): Boolean =
+        principal.role == Role.SUPERADMIN && targetRole == Role.GYM_ADMIN
+
     private val GYM_ADMIN_MANAGED_ROLES = setOf(Role.TRAINER, Role.MEMBER)
 }

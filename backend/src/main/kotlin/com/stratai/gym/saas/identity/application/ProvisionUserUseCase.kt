@@ -1,5 +1,7 @@
 package com.stratai.gym.saas.identity.application
 
+import com.stratai.gym.saas.identity.api.AccessPolicy
+import com.stratai.gym.saas.identity.api.AccessPrincipal
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.PasswordGenerator
 import com.stratai.gym.saas.identity.domain.UserStatus
@@ -55,6 +57,9 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     class IdempotencyKeyReused : ProvisioningException("Idempotency key was used for a different request")
 
     class GymNotFound : ProvisioningException("Gym not found")
+
+    /** The caller may not create this kind of account. */
+    class NotAllowed : ProvisioningException("Not allowed to create this account")
 
     /** The command targets a gym other than the tenant the request runs for; nothing was written. */
     class GymMismatch : ProvisioningException("The gym does not match the request's tenant")
@@ -115,6 +120,20 @@ class ProvisionUserUseCase(
     /** A PENDING user untouched for this long was abandoned (crash, lost failure mark) and may be resumed. */
     @Value("\${identity.provisioning.pending-timeout:PT2M}") private val pendingTimeout: Duration,
 ) {
+    /**
+     * The SUPERADMIN creates the GYM_ADMIN of [gymId] (account-provisioning: Who creates whom). The superadmin has no
+     * tenant, so the whole run is bound to the target gym, still as SUPERADMIN: the writes pass row level security as
+     * a privileged role and the gym check of [provision] holds. The caller's role is decided before anything is looked up.
+     */
+    fun provisionGymAdmin(gymId: GymId, username: String, displayName: String, idempotencyKey: String): ProvisionResult {
+        val caller = TenantContextHolder.require()
+        if (!AccessPolicy.canCreateGymAdmin(AccessPrincipal(caller.userId ?: throw ProvisioningException.NotAllowed(), caller.gymId, caller.role))) {
+            throw ProvisioningException.NotAllowed()
+        }
+        val command = ProvisionUserCommand(gymId, Role.GYM_ADMIN, username, displayName.trim(), null, idempotencyKey)
+        return TenantContextHolder.with(caller.copy(gymId = gymId)) { provision(command) }
+    }
+
     fun provision(command: ProvisionUserCommand): ProvisionResult {
         val username = command.username.trim().lowercase()
         if (command.role !in PROVISIONABLE_ROLES) throw ProvisioningException.Invalid("Role ${command.role} cannot be provisioned")
