@@ -31,3 +31,17 @@ class SubjectValidator : OAuth2TokenValidator<Jwt> {
             OAuth2TokenValidatorResult.success()
         }
 }
+
+/** Clerk marks a session that has not completed its sign-in tasks as `pending`; it must not reach the API. */
+class SessionStatusValidator : OAuth2TokenValidator<Jwt> {
+    override fun validate(token: Jwt): OAuth2TokenValidatorResult =
+        if (token.getClaimAsString("sts") == PENDING_SESSION) {
+            OAuth2TokenValidatorResult.failure(OAuth2Error(INVALID_TOKEN, "The session is pending", null))
+        } else {
+            OAuth2TokenValidatorResult.success()
+        }
+
+    private companion object {
+        const val PENDING_SESSION = "pending"
+    }
+}

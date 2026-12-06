@@ -59,6 +59,15 @@ class SecurityChainTest @Autowired constructor(
     }
 
     @Test
+    fun `a token without an expiry is a 401 problem`() {
+        val eternal = TestJwts.token(clerk.baseUrl(), expiresAt = null)
+
+        mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(eternal)))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+    }
+
+    @Test
     fun `a malformed bearer value is a 401 problem`() {
         mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
             .andExpect(status().isUnauthorized)

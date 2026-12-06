@@ -66,7 +66,7 @@ class JwtValidationTest @Autowired constructor(
     }
 
     @Test
-    fun `a token signed with a key the JWKS does not publish is rejected`() {
+    fun `a token signed with a different key under the trusted key id is rejected`() {
         assertFailsWith<JwtException> { decoder.decode(TestJwts.token(issuer, signWith = TestJwts.untrusted)) }
     }
 
@@ -86,5 +86,35 @@ class JwtValidationTest @Autowired constructor(
     @Test
     fun `a token without a subject is rejected`() {
         assertFailsWith<JwtException> { decoder.decode(TestJwts.token(issuer, subject = null)) }
+    }
+
+    @Test
+    fun `a token without an expiry is rejected`() {
+        assertFailsWith<JwtException> { decoder.decode(TestJwts.token(issuer, expiresAt = null)) }
+    }
+
+    @Test
+    fun `a token without an issued-at time is rejected`() {
+        assertFailsWith<JwtException> { decoder.decode(TestJwts.token(issuer, issuedAt = null)) }
+    }
+
+    @Test
+    fun `a session that is still pending is rejected`() {
+        assertFailsWith<JwtException> { decoder.decode(TestJwts.token(issuer, status = "pending")) }
+    }
+
+    @Test
+    fun `an active session is accepted`() {
+        decoder.decode(TestJwts.token(issuer, status = "active"))
+    }
+
+    @Test
+    fun `an unsigned token with valid claims is rejected`() {
+        assertFailsWith<JwtException> { decoder.decode(TestJwts.unsignedToken(issuer)) }
+    }
+
+    @Test
+    fun `an issuer that differs only by a trailing slash is rejected because the match is exact`() {
+        assertFailsWith<JwtException> { decoder.decode(TestJwts.token("$issuer/")) }
     }
 }

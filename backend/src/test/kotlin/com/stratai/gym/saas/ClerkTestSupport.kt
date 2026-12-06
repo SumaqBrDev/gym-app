@@ -15,6 +15,7 @@ import com.nimbusds.jose.jwk.KeyUse
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.PlainJWT
 import com.nimbusds.jwt.SignedJWT
 import java.time.Instant
 import java.util.Date
@@ -40,27 +41,40 @@ object TestJwts {
     /** The JWKS document published by the fake Clerk frontend API. */
     fun jwks(): String = JWKSet(trusted.toPublicJWK()).toString()
 
-    /** Signs a token; null [subject] or [azp] omit the claim. */
+    /** Signs a token; a null [subject], [azp], [expiresAt], [issuedAt] or [status] omits the claim. */
     fun token(
         issuer: String,
         subject: String? = DEFAULT_SUBJECT,
         azp: String? = ALLOWED_PARTY,
-        expiresAt: Instant = Instant.now().plusSeconds(60),
+        expiresAt: Instant? = Instant.now().plusSeconds(60),
+        issuedAt: Instant? = Instant.now(),
         notBefore: Instant? = null,
+        status: String? = null,
         signWith: RSAKey = trusted,
     ): String {
-        val claims = JWTClaimsSet.Builder().issuer(issuer).expirationTime(Date.from(expiresAt))
+        val claims = JWTClaimsSet.Builder().issuer(issuer)
+        expiresAt?.let { claims.expirationTime(Date.from(it)) }
+        issuedAt?.let { claims.issueTime(Date.from(it)) }
         subject?.let(claims::subject)
         azp?.let { claims.claim("azp", it) }
+        status?.let { claims.claim("sts", it) }
         notBefore?.let { claims.notBeforeTime(Date.from(it)) }
         val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signWith.keyID).type(JOSEObjectType.JWT).build()
         return SignedJWT(header, claims.build()).apply { sign(RSASSASigner(signWith)) }.serialize()
     }
 
+    /** An unsigned token (`alg=none`) with otherwise valid claims. */
+    fun unsignedToken(issuer: String): String =
+        PlainJWT(
+            JWTClaimsSet.Builder().issuer(issuer).subject(DEFAULT_SUBJECT).claim("azp", ALLOWED_PARTY)
+                .issueTime(Date.from(Instant.now())).expirationTime(Date.from(Instant.now().plusSeconds(60))).build(),
+        ).serialize()
+
     /** A symmetric (HS256) token naming the trusted key id, to prove the algorithm is pinned to RS256. */
     fun hmacToken(issuer: String): String {
         val claims = JWTClaimsSet.Builder().issuer(issuer).subject(DEFAULT_SUBJECT)
-            .expirationTime(Date.from(Instant.now().plusSeconds(60))).claim("azp", ALLOWED_PARTY).build()
+            .issueTime(Date.from(Instant.now())).expirationTime(Date.from(Instant.now().plusSeconds(60)))
+            .claim("azp", ALLOWED_PARTY).build()
         val header = JWSHeader.Builder(JWSAlgorithm.HS256).keyID(KEY_ID).build()
         return SignedJWT(header, claims).apply { sign(MACSigner(ByteArray(32) { it.toByte() })) }.serialize()
     }

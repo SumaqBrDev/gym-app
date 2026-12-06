@@ -1,5 +1,7 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
+import com.nimbusds.jose.proc.SecurityContext
+import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -23,17 +25,23 @@ class SecurityConfig {
 
     /**
      * Verifies the RS256 signature against the Clerk JWKS, then `exp`/`nbf`, `iss`, the `azp`
-     * allowlist and the presence of `sub`. The algorithm is pinned so a symmetric token cannot be
+     * allowlist, the presence of `sub`, `exp` and `iat`, and that the session is not pending. The algorithm is pinned so a symmetric token cannot be
      * validated against a public key.
      */
     @Bean
     fun jwtDecoder(clerk: ClerkProperties): JwtDecoder =
-        NimbusJwtDecoder.withJwkSetUri(clerk.jwksUri).jwsAlgorithm(SignatureAlgorithm.RS256).build().apply {
+        NimbusJwtDecoder.withJwkSetUri(clerk.jwksUri)
+            .jwsAlgorithm(SignatureAlgorithm.RS256)
+            // Required at the Nimbus layer: Spring's Jwt invents `iat` from `exp` when it is absent,
+            // so a validator on the decoded Jwt could never tell that the claim was missing.
+            .jwtProcessorCustomizer { it.jwtClaimsSetVerifier = DefaultJWTClaimsVerifier<SecurityContext>(null, REQUIRED_CLAIMS) }
+            .build().apply {
             setJwtValidator(
                 DelegatingOAuth2TokenValidator(
                     JwtValidators.createDefaultWithIssuer(clerk.issuer),
                     AuthorizedPartyValidator(clerk.parties),
                     SubjectValidator(),
+                    SessionStatusValidator(),
                 ),
             )
         }
@@ -56,3 +64,5 @@ class SecurityConfig {
             }
             .build()
 }
+
+private val REQUIRED_CLAIMS = setOf("exp", "iat")
