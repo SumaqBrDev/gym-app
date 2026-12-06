@@ -9,6 +9,7 @@ import { Button } from "../../../shared/ui/Button";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useDebouncedValue } from "../../../shared/ui/useDebouncedValue";
+import { CreateUserButton } from "./CreateUserButton";
 import { ROUTE_OF, type ManagedRole } from "./roles";
 
 const PAGE_SIZE = 20;
@@ -70,6 +71,7 @@ export function UsersPage({ role }: Readonly<{ role: ManagedRole }>) {
     <section className="flex flex-col gap-gutter-lg">
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <h1 className="font-headline text-headline-lg text-light-primary">{t(`admin.users.roles.${role}.title`)}</h1>
+        <CreateUserButton role={role} />
       </div>
       <div className="grid gap-gutter-md md:max-w-2xl md:grid-cols-2">
         <TextField label={t("admin.users.list.search")} type="search" value={search} maxLength={100} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} />
