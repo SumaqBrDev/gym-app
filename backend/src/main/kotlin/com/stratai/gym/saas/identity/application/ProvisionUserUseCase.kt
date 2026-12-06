@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.application
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.PasswordGenerator
 import com.stratai.gym.saas.identity.domain.UserStatus
+import com.stratai.gym.saas.shared.CoordinatorUseCase
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContextHolder
@@ -95,6 +96,7 @@ internal fun requestFingerprint(command: ProvisionUserCommand): String {
  * Runs in the request's tenant context (bound before the first step); passwords are never logged.
  */
 @Service
+@CoordinatorUseCase
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ProvisionUserUseCase(
     private val users: AppUserRepository,
