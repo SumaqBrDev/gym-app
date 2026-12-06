@@ -119,6 +119,8 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
   - Per the spec, a GYM_ADMIN attempt to change `timezone`, `validUntil`, `status` or `code` answers 403 FORBIDDEN; any other unknown property stays 400 VALIDATION_FAILED.
 - [ ] 8.2 RED/GREEN: `/users` trainer/member list, update, deactivate, delete (Deactivate and delete users)
   - MUST publish `shared.UserChanged(userId)` on update, deactivate and delete. Until then staleness is TTL-only (60 s).
+  - Done (PR 8b, first slice): `GET /users` (filter by role/status, search `q` over username and display name, `limit`/`offset` page with `total`), `GET /users/{id}`, `PATCH /users/{id}` (display name only; strict body) with `UserChanged` on rename. Only TRAINER and MEMBER rows are listed; an admin target is 403, another gym's user 404.
+  - Pending: deactivate (local DISABLED + Clerk; trainer deactivation unassigns members) and delete (member only; hard delete local + Clerk; `UserChanged`).
 - [ ] 8.3 RED/GREEN: `PUT /members/{id}/trainer` and `/membership` (Member assignment and validity)
   - MUST publish `shared.UserChanged(memberUserId)` when membership validity changes (it is part of the cached principal). TTL-only (60 s) staleness until then.
 - [ ] 8.4 Add isolation cases; branding delivery in `/me` (Branding delivery to clients)
