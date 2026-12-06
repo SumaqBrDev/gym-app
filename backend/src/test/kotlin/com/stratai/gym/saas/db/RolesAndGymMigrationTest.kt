@@ -60,9 +60,17 @@ class RolesAndGymMigrationTest {
     @Test
     fun `gym code must match the code rule and not be reserved`() {
         database.owner().use { conn ->
-            listOf("fit_central", "ab", "FitCentral", "platform", "a".repeat(17)).forEach { bad ->
+            listOf("fit_central", "ab", "FitCentral", "platform", "a".repeat(21)).forEach { bad ->
                 assertFailsWith<SQLException>("code '$bad' should be rejected") { insertGym(conn, bad) }
             }
+        }
+    }
+
+    @Test
+    fun `gym code accepts the 3 and 20 character bounds`() {
+        database.owner().use { conn ->
+            insertGym(conn, "abc")
+            insertGym(conn, "a".repeat(20))
         }
     }
 

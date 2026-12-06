@@ -28,7 +28,7 @@ create table gym (
     version       bigint      not null default 0,
     created_at    timestamptz not null default now(),
     constraint gym_code_unique unique (code),
-    constraint gym_code_format check (code ~ '^[a-z0-9]{3,16}$'),
+    constraint gym_code_format check (code ~ '^[a-z0-9]{3,20}$'),
     constraint gym_code_not_reserved check (code <> 'platform'),
     constraint gym_language_valid check (language in ('es', 'en', 'pt-BR')),
     constraint gym_status_valid check (status in ('ACTIVE', 'INACTIVE'))

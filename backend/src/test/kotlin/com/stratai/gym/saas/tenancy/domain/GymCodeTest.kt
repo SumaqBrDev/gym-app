@@ -12,7 +12,7 @@ class GymCodeTest {
     fun `accepts lowercase alphanumeric codes within bounds`() {
         assertEquals("fitcentral", GymCode.of("fitcentral").value)
         assertEquals("abc", GymCode.of("abc").value)
-        assertEquals("a1b2c3d4e5f6g7h8", GymCode.of("a1b2c3d4e5f6g7h8").value)
+        assertEquals("a1b2c3d4e5f6g7h8i9j0", GymCode.of("a1b2c3d4e5f6g7h8i9j0").value)
     }
 
     @Test
@@ -21,7 +21,7 @@ class GymCodeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["fit_central", "ab", "", "a1b2c3d4e5f6g7h8i", "fit-central", "fit central", "gimnasio\u00f1"])
+    @ValueSource(strings = ["fit_central", "ab", "", "a1b2c3d4e5f6g7h8i9j0k","fit-central", "fit central", "gimnasio\u00f1"])
     fun `rejects malformed codes`(raw: String) {
         assertFailsWith<IllegalArgumentException> { GymCode.of(raw) }
     }
