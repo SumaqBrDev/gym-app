@@ -104,3 +104,53 @@ describe("deactivate", () => {
     expect(screen.queryByRole("button", { name: "Deactivate" })).not.toBeInTheDocument();
   });
 });
+
+describe("delete member", () => {
+  const open = async () => {
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Delete member" }));
+    return { actor, dialog: screen.getByRole("dialog", { name: "Delete member" }) };
+  };
+
+  it("needs the username typed, deletes, goes back to the list and refreshes it", async () => {
+    let calls = 0;
+    server.use(http.delete(`${BASE}/users/m1`, () => { calls += 1; return new HttpResponse(null, { status: 204 }); }));
+    const { actor, dialog } = await open();
+    const confirm = within(dialog).getByRole("button", { name: "Delete permanently" });
+    expect(confirm).toBeDisabled();
+    await actor.type(within(dialog).getByLabelText("Type bea to confirm"), "be");
+    expect(confirm).toBeDisabled();
+    await actor.type(within(dialog).getByLabelText("Type bea to confirm"), "a");
+    await actor.click(confirm);
+
+    expect(await screen.findByText("members list")).toBeInTheDocument();
+    expect(calls).toBe(1);
+  });
+
+  it("explains that a 503 left the member blocked and a retry finishes the deletion", async () => {
+    server.use(http.delete(`${BASE}/users/m1`, () => problem(503, "SERVICE_UNAVAILABLE")));
+    const { actor, dialog } = await open();
+    await actor.type(within(dialog).getByLabelText("Type bea to confirm"), "bea");
+    await actor.click(within(dialog).getByRole("button", { name: "Delete permanently" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The member is already blocked; try again to finish the deletion.");
+    expect(within(dialog).getByRole("button", { name: "Delete permanently" })).toBeEnabled();
+  });
+
+  it("explains a 409 saying the account is already deleted in the identity provider", async () => {
+    server.use(http.delete(`${BASE}/users/m1`, () => problem(409, "CONFLICT", "The account is already deleted in the identity provider; repeat the request to finish the deletion")));
+    const { actor, dialog } = await open();
+    await actor.type(within(dialog).getByLabelText("Type bea to confirm"), "bea");
+    await actor.click(within(dialog).getByRole("button", { name: "Delete permanently" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The account was already deleted in the identity provider. Try again");
+  });
+
+  it("is only offered for members", async () => {
+    await renderAt("/admin/trainers/t1");
+
+    await screen.findByRole("heading", { name: "Tom Ruiz" });
+    expect(screen.queryByRole("button", { name: "Delete member" })).not.toBeInTheDocument();
+  });
+});

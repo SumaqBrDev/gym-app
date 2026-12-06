@@ -9,6 +9,7 @@ import { formatDay } from "../../../shared/formatDay";
 import { Button } from "../../../shared/ui/Button";
 import { ResetPasswordDialog } from "../../../shared/ui/ResetPasswordDialog";
 import { TextField } from "../../../shared/ui/TextField";
+import { DeleteMemberButton } from "./DeleteMemberButton";
 import { DeactivateUserButton } from "./DeactivateUserButton";
 import { invalidateUsers } from "./invalidateUsers";
 import { ROUTE_OF, type ManagedRole } from "./roles";
@@ -106,6 +107,7 @@ export function UserDetailPage({ role }: Readonly<{ role: ManagedRole }>) {
         <div className="flex flex-wrap gap-gutter-sm">
           <Button type="button" variant="secondary" onClick={() => setResetting(true)}>{t("common.passwordReset.generate")}</Button>
           <DeactivateUserButton user={user} />
+          {user.role === "MEMBER" ? <DeleteMemberButton user={user} /> : null}
         </div>
       </div>
       <dl className="grid gap-gutter-md md:grid-cols-2">
