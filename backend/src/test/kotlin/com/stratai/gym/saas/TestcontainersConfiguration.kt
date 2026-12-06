@@ -37,5 +37,9 @@ class TestcontainersConfiguration {
             registry.add("spring.flyway.url", container::getJdbcUrl)
             registry.add("spring.flyway.user") { TestRoles.OWNER_USER }
             registry.add("spring.flyway.password") { TestRoles.OWNER_PASSWORD }
+            // Test-only tenant table, applied after the production migrations.
+            registry.add("spring.flyway.locations") { "classpath:db/migration,classpath:db/testmigration" }
+            // One physical connection makes "no leak across pooled transactions" deterministic.
+            registry.add("spring.datasource.hikari.maximum-pool-size") { "1" }
         }
 }
