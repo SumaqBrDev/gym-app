@@ -10,12 +10,16 @@ import java.sql.ResultSet
 import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
 
 /**
  * Native SQL adapter: identity resolution spans tenants (the SUPERADMIN has no gym), which a
  * `@TenantId` entity cannot express, so it reads rows directly and relies on row level security.
+ * `MANDATORY` makes a call outside a transaction fail loudly rather than silently see zero rows.
  */
 @Repository
+@Transactional(propagation = Propagation.MANDATORY)
 class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository {
 
     override fun findByClerkUserId(clerkUserId: String): AppUser? =

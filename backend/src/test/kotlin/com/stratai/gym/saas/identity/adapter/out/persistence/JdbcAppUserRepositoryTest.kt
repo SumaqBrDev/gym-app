@@ -10,6 +10,7 @@ import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserId
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
@@ -17,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
 
 @Import(TestcontainersConfiguration::class)
@@ -91,6 +93,11 @@ class JdbcAppUserRepositoryTest @Autowired constructor(
         assertNull(user.gymId)
         assertEquals(Role.SUPERADMIN, user.role)
         assertEquals(false, user.mustChangePassword)
+    }
+
+    @Test
+    fun `calling the repository outside a transaction fails loudly instead of seeing zero rows`() {
+        assertFailsWith<IllegalTransactionStateException> { repository.findByClerkUserId("user_any") }
     }
 
     @Test
