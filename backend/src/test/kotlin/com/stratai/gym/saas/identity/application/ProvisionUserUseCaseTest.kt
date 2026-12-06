@@ -53,7 +53,21 @@ class FakeIdentityProvider : IdentityProvider {
         return result
     }
 
-    override fun findByExternalId(externalId: UserId): String? = existing[externalId]
+    /** Every external id looked up, in order. */
+    val lookups = CopyOnWriteArrayList<UserId>()
+
+    /** Makes only the lookup fail, so a test can let creation work and the reconciler see an outage. */
+    @Volatile var lookupDown = false
+
+    /** Runs inside every lookup before it answers; race tests slip a concurrent request in here. */
+    @Volatile var onFind: (() -> Unit)? = null
+
+    override fun findByExternalId(externalId: UserId): String? {
+        lookups += externalId
+        onFind?.invoke()
+        if (lookupDown) throw IdentityProviderUnavailableException("down")
+        return existing[externalId]
+    }
 
     override fun deleteUser(providerUserId: String) {
         deleted += providerUserId
@@ -88,6 +102,7 @@ class FakeIdentityProvider : IdentityProvider {
 
     fun reset() {
         created.clear(); deleted.clear(); script.clear(); existing.clear(); down = false; onCreate = null
+        lookups.clear(); lookupDown = false; onFind = null
         updates.clear(); updateScript.clear(); verifications.clear(); currentPassword = null; onUpdate = null
     }
 }

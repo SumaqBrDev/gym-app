@@ -64,6 +64,12 @@ interface AppUserRepository {
      */
     fun clearPasswordChange(id: UserId, fence: Long): Boolean
 
+    /**
+     * Ids of PENDING or FAILED users untouched for [staleAfter], oldest first, at most [limit]. Row level security
+     * applies: only the SYSTEM role sees users of every gym.
+     */
+    fun findStaleIds(staleAfter: Duration, limit: Int): List<UserId>
+
     /** Sets the status when the user's version is still [fence]; returns false (changing nothing) otherwise. */
     fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean
 
