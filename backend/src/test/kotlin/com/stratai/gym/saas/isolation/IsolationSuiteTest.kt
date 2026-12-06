@@ -1,6 +1,9 @@
 package com.stratai.gym.saas.isolation
 
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.body.application.AddPhotoUseCase
+import com.stratai.gym.saas.body.application.DeletePhotoUseCase
+import com.stratai.gym.saas.body.application.ListPhotosUseCase
 import com.stratai.gym.saas.body.application.UpdateBodyUseCase
 import com.stratai.gym.saas.body.application.ViewBodyUseCase
 import com.stratai.gym.saas.catalog.application.BrowseExercisesUseCase
@@ -72,8 +75,11 @@ class IsolationSuiteTest @Autowired constructor(
     listTrainerMembers: ListTrainerMembersUseCase,
     viewBody: ViewBodyUseCase,
     updateBody: UpdateBodyUseCase,
+    listPhotos: ListPhotosUseCase,
+    addPhoto: AddPhotoUseCase,
+    deletePhoto: DeletePhotoUseCase,
 ) {
-    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins, manageUsers, lifecycle, members), gyms, dashboard, ownGym, MediaOperations(requestUpload, completeUpload), CatalogOperations(browseExercises, customExercises, globalExercises), ProgramOperations(programs, activeProgram), TrainingOperations(logWorkout, todayWorkout, viewProgress, listTrainerMembers), BodyOperations(viewBody, updateBody))
+    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins, manageUsers, lifecycle, members), gyms, dashboard, ownGym, MediaOperations(requestUpload, completeUpload), CatalogOperations(browseExercises, customExercises, globalExercises), ProgramOperations(programs, activeProgram), TrainingOperations(logWorkout, todayWorkout, viewProgress, listTrainerMembers), BodyOperations(viewBody, updateBody, listPhotos, addPhoto, deletePhoto))
 
     @Test
     fun `every OpenAPI operation has an isolation case`() {

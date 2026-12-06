@@ -1160,8 +1160,8 @@ paths:
       summary: Record the height and weights of the member
       description: >-
         Only the member writes it, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member,
-        in this gym or another, `404`. A property that is null or absent is left as it is (a value cannot be cleared). The
-        height is from 80 to 250 cm and a weight from 20 to 400 kg, with at most two decimals; a value outside that, a
+        in this gym or another, `404`. A property that is null or absent is left as it is (a value cannot be cleared). Numbers must be JSON
+        numbers, not strings. The height is from 80 to 250 cm and a weight from 20 to 400 kg, with at most two decimals; a value outside that, a
         property not listed or a malformed body is `400` `VALIDATION_FAILED` and nothing changes. An expired member is
         `403` `MEMBERSHIP_EXPIRED`.
       tags: [body]
@@ -1183,6 +1183,103 @@ paths:
                 $ref: "#/components/schemas/MemberBody"
         "400":
           $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/photos:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: listMemberPhotos
+      summary: The progress photos of a member, newest first
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read them; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. At most the newest 200 photos are
+        returned (there is no paging yet). Each photo carries `url`, a signed URL valid for 10 minutes that reads it; it is a
+        credential, so the answer is `no-store`. Cache the image by `mediaId`, never by the URL. `takenAt` is an instant
+        in UTC; show it in the gym's timezone. It is a read, so an expired member may call it.
+      tags: [body]
+      responses:
+        "200":
+          description: The photos, newest first
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressPhotoList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: addMemberPhoto
+      summary: Attach an uploaded photo to the progress of the member
+      description: >-
+        Only the member writes, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member, in this
+        gym or another, `404`. `mediaId` must be a completed PROGRESS_PHOTO upload of the member (see `createMediaUpload`)
+        that no other photo uses, otherwise `400` `VALIDATION_FAILED`. The time of the photo is the server's: a `takenAt`, or
+        any property not listed, is `400`. `weightKg` is optional, from 20 to 400 with at most two decimals, and must be a
+        JSON number. An expired member is `403` `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPhotoRequest"
+      responses:
+        "201":
+          description: The photo that was added
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressPhoto"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/photos/{photoId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteMemberPhoto
+      summary: Delete a progress photo of the member
+      description: >-
+        Only the member deletes, their own photos: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member or a
+        photo that is not the member's `404`. The record and the stored file are removed. When the storage cannot remove the
+        file right then the record is still removed and the file is deleted later by the cleanup of unused uploads. A signed
+        URL issued before the delete keeps working until it expires (10 minutes). An expired member is `403`
+        `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      responses:
+        "204":
+          description: The photo was deleted
         "401":
           $ref: "#/components/responses/Problem"
         "403":
@@ -2331,6 +2428,16 @@ components:
           type: [number, "null"]
         targetWeightKg:
           type: [number, "null"]
+        avatarMediaId:
+          type: [string, "null"]
+          format: uuid
+          description: The media id of the member's avatar.
+        avatarUrl:
+          type: [string, "null"]
+          format: uri
+          description: >-
+            A signed URL that reads the avatar, valid for 10 minutes; null when the member has none. Cache the image by
+            `avatarMediaId`, never by this URL. It is a credential: do not log or share it.
     UpdateBodyRequest:
       type: object
       additionalProperties: false
@@ -2349,6 +2456,56 @@ components:
           minimum: 20
           maximum: 400
         targetWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        avatarMediaId:
+          type: [string, "null"]
+          format: uuid
+          description: >-
+            A completed AVATAR upload of the member (see `createMediaUpload`), otherwise `400`. Null or absent leaves
+            the avatar as it is; it cannot be cleared.
+    ProgressPhoto:
+      type: object
+      required: [id, mediaId, takenAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        mediaId:
+          type: string
+          format: uuid
+        takenAt:
+          type: string
+          format: date-time
+          description: When the server added the photo, in UTC.
+        weightKg:
+          type: [number, "null"]
+          description: The weight the member gave with the photo, when they did.
+        url:
+          type: [string, "null"]
+          format: uri
+          description: A signed URL that reads the photo, valid for 10 minutes. It is a credential, so do not log or share it.
+    ProgressPhotoList:
+      type: object
+      required: [items]
+      description: The newest 200 photos at most, newest first.
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/ProgressPhoto"
+    AddPhotoRequest:
+      type: object
+      additionalProperties: false
+      required: [mediaId]
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+          description: A completed PROGRESS_PHOTO upload of the member that no other photo uses.
+        weightKg:
           type: [number, "null"]
           minimum: 20
           maximum: 400

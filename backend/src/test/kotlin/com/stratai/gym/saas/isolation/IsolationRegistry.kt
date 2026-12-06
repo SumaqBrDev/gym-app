@@ -217,6 +217,22 @@ object IsolationRegistry {
                 TenantContextHolder.with(gyms.a) { gyms.probes.body.update.update(gyms.userB, BodyChange(null, null, BigDecimal(80), null)) }
             }
         },
+        "listMemberPhotos" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "listed the photos of gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.body.listPhotos.list(gyms.userB) }
+            }
+        },
+        // The media is gym B's own, so the refusal can only come from the member being out of reach.
+        "addMemberPhoto" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "added a photo to gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.body.addPhoto.add(gyms.userB, UUID.randomUUID(), null) }
+            }
+        },
+        "deleteMemberPhoto" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "deleted a photo of gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.body.deletePhoto.delete(gyms.userB, gyms.photoB) }
+            }
+        },
         "logMemberExercise" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "logged an exercise for gym B's member") {
                 TenantContextHolder.with(gyms.a) { gyms.probes.training.log.log(gyms.userB, LocalDate.now(), UUID.randomUUID()) }

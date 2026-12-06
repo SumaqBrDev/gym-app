@@ -3,6 +3,7 @@ package com.stratai.gym.saas.body.adapter.`in`.web
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.stratai.gym.saas.TestcontainersConfiguration
 import com.stratai.gym.saas.media.S3TestConfiguration
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.springframework.beans.factory.annotation.Autowired
@@ -80,6 +81,34 @@ class BodyEndpointsTest @Autowired constructor(mvc: MockMvc, jwks: WireMockServe
 
         assertEquals(before, others())
         assertEquals(gym.trainer.id.toString(), before?.first())
+    }
+
+    @Test
+    fun `a member sets an avatar of their own and whoever reads their body gets a signed url for it`() {
+        val gym = support.gym()
+        val avatar = support.media(gym.id, gym.member.id, purpose = "AVATAR")
+
+        get(gym.member, gym.member).andExpect(jsonPath("$.avatarUrl").doesNotExist())
+        patch(gym.member, gym.member, """{"avatarMediaId":"${avatar.id}"}""").andExpect(status().isOk)
+            .andExpect(jsonPath("$.avatarMediaId").value(avatar.id.toString())).andExpect(jsonPath("$.avatarUrl").isNotEmpty)
+        patch(gym.member, gym.member, """{"avatarMediaId":null,"currentWeightKg":70}""").andExpect(status().isOk).andExpect(jsonPath("$.avatarMediaId").value(avatar.id.toString()))
+        listOf(gym.member, gym.trainer, gym.admin).forEach { get(it, gym.member).andExpect(status().isOk).andExpect(jsonPath("$.avatarUrl").isNotEmpty) }
+        get(support.trainerOf(gym), gym.member).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `an avatar that is not the member's own ready avatar upload is refused and changes nothing`() {
+        val gym = support.gym()
+        val stranger = support.gym()
+        listOf(
+            UUID.randomUUID(),
+            support.media(gym.id, gym.trainer.id, purpose = "AVATAR").id,
+            support.media(gym.id, gym.member.id, purpose = "PROGRESS_PHOTO").id,
+            support.media(gym.id, gym.member.id, purpose = "AVATAR", status = "PENDING").id,
+            support.media(stranger.id, gym.member.id, purpose = "AVATAR").id,
+        ).forEach { patch(gym.member, gym.member, """{"avatarMediaId":"$it"}""").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED")) }
+        patch(gym.member, gym.member, """{"avatarMediaId":"nope"}""").andExpect(status().isBadRequest)
+        get(gym.member, gym.member).andExpect(jsonPath("$.avatarMediaId").doesNotExist())
     }
 
     @Test

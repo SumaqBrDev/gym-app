@@ -23,6 +23,9 @@ import com.stratai.gym.saas.shared.probe.TenantProbeRepository
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
+import com.stratai.gym.saas.body.application.AddPhotoUseCase
+import com.stratai.gym.saas.body.application.DeletePhotoUseCase
+import com.stratai.gym.saas.body.application.ListPhotosUseCase
 import com.stratai.gym.saas.body.application.UpdateBodyUseCase
 import com.stratai.gym.saas.body.application.ViewBodyUseCase
 import com.stratai.gym.saas.training.application.ListTrainerMembersUseCase
@@ -48,6 +51,7 @@ class SeededGyms(
     val exerciseB: UUID,
     val programB: UUID,
     val trainerB: UserId,
+    val photoB: UUID,
     val probes: TwoGymSeeder,
 ) {
     /** Gym A's context as an admin who really exists nowhere: only the role and gym matter to the use cases. */
@@ -77,7 +81,13 @@ class ProgramOperations(val manage: ManageProgramsUseCase, val active: ChooseAct
 class TrainingOperations(val log: LogWorkoutUseCase, val today: ViewTodayWorkoutUseCase, val progress: ViewProgressUseCase, val trainerMembers: ListTrainerMembersUseCase)
 
 /** The body use cases the isolation cases drive directly, as the web adapter would. */
-class BodyOperations(val view: ViewBodyUseCase, val update: UpdateBodyUseCase)
+class BodyOperations(
+    val view: ViewBodyUseCase,
+    val update: UpdateBodyUseCase,
+    val listPhotos: ListPhotosUseCase,
+    val addPhoto: AddPhotoUseCase,
+    val deletePhoto: DeletePhotoUseCase,
+)
 
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(
@@ -144,6 +154,20 @@ class TwoGymSeeder(
     }
 
     /** A completed logo of [gym], inserted as SYSTEM: gym A must neither complete it nor link it as its own logo. */
+    /** A progress photo of [member] in [gym], with its own PROGRESS_PHOTO media, inserted as SYSTEM. */
+    private fun seedPhoto(gym: GymId, member: UserId): UUID = checkNotNull(
+        TenantContextHolder.with(system) {
+            tx.execute {
+                val media = jdbc.queryForObject(
+                    "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id) " +
+                        "values (?, ?, 'PROGRESS_PHOTO', 'image/jpeg', 1000, 'READY', ?) returning id",
+                    UUID::class.java, gym.value, "gym/${gym.value}/progress_photo/${UUID.randomUUID()}", member.value,
+                )
+                jdbc.queryForObject("insert into progress_photo (gym_id, member_id, media_id) values (?, ?, ?) returning id", UUID::class.java, gym.value, member.value, media)
+            }
+        },
+    )
+
     private fun seedMedia(gym: GymId, owner: UserId): UUID {
         val id = TenantContextHolder.with(system) {
             tx.execute {
@@ -194,7 +218,7 @@ class TwoGymSeeder(
         TenantContextHolder.with(b) { tx.execute { probes.save(probeB) } }
         val (userB, usernameB) = seedMember(gymB)
         val programB = seedProgram(gymB, userB)
-        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), seedExercise(gymB), programB, seedTrainer(gymB, userB), this)
+        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), seedExercise(gymB), programB, seedTrainer(gymB, userB), seedPhoto(gymB, userB), this)
     }
 
     /** An active trainer of [gym] that [member] is assigned to, inserted as SYSTEM: gym A must not list its members. */

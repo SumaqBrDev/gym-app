@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.media.application
 
+import com.stratai.gym.saas.media.api.MediaDiscarder
 import com.stratai.gym.saas.media.api.MediaPurpose
 import com.stratai.gym.saas.media.api.MediaReader
 import com.stratai.gym.saas.media.api.MediaRef
@@ -14,6 +15,7 @@ import com.stratai.gym.saas.shared.UserId
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
@@ -66,6 +68,9 @@ interface MediaRepository {
      * the meantime survives. A row an owner references (a foreign key) cannot be deleted and fails the statement.
      */
     fun deleteIfStale(id: UUID, status: MediaStatus, cutoff: Instant): Boolean
+
+    /** Deletes the media with [id]; false when the caller's tenant has none. A row an owner still references fails the statement. */
+    fun deleteById(id: UUID): Boolean
 }
 
 /** A new PENDING media and the signed URL its file must be uploaded to. */
@@ -205,7 +210,8 @@ class CompleteMediaUploadUseCase(
 @Transactional
 class MediaReaderService(private val media: MediaRepository, private val storage: ObjectStorage, private val clock: Clock) : MediaReader {
 
-    override fun find(id: UUID): MediaRef? = media.findById(id)?.let { MediaRef(it.id, it.gymId, it.purpose, it.status == MediaStatus.READY, it.contentType) }
+    override fun find(id: UUID): MediaRef? =
+        media.findById(id)?.let { MediaRef(it.id, it.gymId, it.purpose, it.status == MediaStatus.READY, it.contentType, it.ownerUserId) }
 
     override fun signedGetUrl(id: UUID): String? =
         media.findById(id)?.takeIf { it.status == MediaStatus.READY && (!it.inUploadWindow(clock.instant()) || intact(it)) }
@@ -215,5 +221,30 @@ class MediaReaderService(private val media: MediaRepository, private val storage
         media.etag != null && storage.head(media.storageKey)?.etag == media.etag
     } catch (_: ObjectStorageUnavailableException) {
         false
+    }
+}
+
+/**
+ * [MediaDiscarder] over the repository and the storage; it joins the caller's transaction. The object goes first: when
+ * the storage cannot answer, the row stays unreferenced and the cleanup of unused media retries it after its grace period
+ * (design D12), so a failure here never undoes what the caller did.
+ */
+@Service
+@Transactional
+class MediaDiscardService(private val media: MediaRepository, private val storage: ObjectStorage) : MediaDiscarder {
+
+    override fun discard(id: UUID) {
+        val found = media.findById(id) ?: return
+        try {
+            storage.delete(found.storageKey)
+        } catch (_: ObjectStorageUnavailableException) {
+            logger.warn("Could not remove the object of media {} now; the cleanup will", id)
+            return
+        }
+        media.deleteById(id)
+    }
+
+    private companion object {
+        val logger = LoggerFactory.getLogger(MediaDiscardService::class.java)
     }
 }
