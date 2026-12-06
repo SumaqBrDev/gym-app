@@ -186,6 +186,16 @@ class AccountEndpointsTest @Autowired constructor(
     }
 
     @Test
+    fun `a gym admin key in the platform namespace is a 400 and creates nothing`() {
+        val admin = seedUser(seedGym(), "GYM_ADMIN")
+
+        createUser(admin, memberBody(), key = "platform:abc").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        createUser(admin, memberBody(), key = "platform:").andExpect(status().isBadRequest)
+        createUser(admin, memberBody(), key = "Platform:abc").andExpect(status().isCreated)
+        assertEquals(1, clerk.created.size)
+    }
+
+    @Test
     fun `an Idempotency-Key with whitespace or non printable characters is a 400`() {
         val admin = seedUser(seedGym(), "GYM_ADMIN")
 

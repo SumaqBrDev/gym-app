@@ -136,10 +136,21 @@ class ProvisionUserUseCase(
         }
         requireValidKey(idempotencyKey, MAX_KEY_LENGTH - PLATFORM_KEY_PREFIX.length)
         val command = ProvisionUserCommand(gymId, Role.GYM_ADMIN, username, displayName.trim(), null, PLATFORM_KEY_PREFIX + idempotencyKey)
-        return TenantContextHolder.with(caller.copy(gymId = gymId)) { provision(command) }
+        return TenantContextHolder.with(caller.copy(gymId = gymId)) { provisionValidated(command) }
     }
 
+    /**
+     * The gym admin's own path (TRAINER and MEMBER accounts). Its keys may never start with [PLATFORM_KEY_PREFIX]:
+     * that namespace belongs to the superadmin's keys of the same gym, so a client key there could replay or collide with one.
+     */
     fun provision(command: ProvisionUserCommand): ProvisionResult {
+        if (command.idempotencyKey.startsWith(PLATFORM_KEY_PREFIX)) {
+            throw ProvisioningException.Invalid("The idempotency key must not start with \"$PLATFORM_KEY_PREFIX\"")
+        }
+        return provisionValidated(command)
+    }
+
+    private fun provisionValidated(command: ProvisionUserCommand): ProvisionResult {
         val username = command.username.trim().lowercase()
         if (command.role !in PROVISIONABLE_ROLES) throw ProvisioningException.Invalid("Role ${command.role} cannot be provisioned")
         if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or dots")
