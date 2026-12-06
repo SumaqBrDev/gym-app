@@ -412,6 +412,30 @@
         "confirm": "Delete exercise",
         "confirming": "Deleting..."
       }
+    },
+    "programs": {
+      "title": "Programs",
+      "empty": "This member has no programs yet.",
+      "active": "Active",
+      "source": {
+        "TRAINER": "Trainer",
+        "SELF": "Self"
+      },
+      "weekday": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "view": {
+        "back": "Back to member",
+        "readOnly": "The member made this program, so it cannot be changed here.",
+        "removed": "Removed from the catalog",
+        "unnamed": "Unnamed exercise"
+      }
     }
   },
   "errors": {

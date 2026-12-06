@@ -6,6 +6,7 @@ import { useSignOut } from "../auth/useSignOut";
 import { CreateExercisePage } from "./exercises/CreateExercisePage";
 import { ExerciseDetailPage } from "./exercises/ExerciseDetailPage";
 import { ExercisesPage } from "./exercises/ExercisesPage";
+import { ProgramViewPage } from "./programs/ProgramViewPage";
 import { SettingsPage } from "./SettingsPage";
 import { useSignedUrlRefreshOnError } from "../../shared/media/useSignedUrlRefreshOnError";
 import { UserDetailPage } from "./users/UserDetailPage";
@@ -57,7 +58,8 @@ export default function AdminHome() {
         <Routes>
           <Route path="members" element={<UsersPage role="MEMBER" />} />
           <Route path="members/:id" element={<UserDetailPage role="MEMBER" />} />
-          <Route path="trainers" element={<UsersPage role="TRAINER" />} />
+          <Route path="members/:id/programs/:programId" element={<ProgramViewPage />} />
+          <Route path="trainers"element={<UsersPage role="TRAINER" />} />
           <Route path="trainers/:id" element={<UserDetailPage role="TRAINER" />} />
           <Route path="exercises" element={<ExercisesPage />} />
           <Route path="exercises/new" element={<CreateExercisePage />} />

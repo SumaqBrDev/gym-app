@@ -412,6 +412,30 @@
         "confirm": "Eliminar ejercicio",
         "confirming": "Eliminando..."
       }
+    },
+    "programs": {
+      "title": "Programas",
+      "empty": "Este socio todavía no tiene programas.",
+      "active": "Activo",
+      "source": {
+        "TRAINER": "Entrenador",
+        "SELF": "Propio"
+      },
+      "weekday": {
+        "1": "Lunes",
+        "2": "Martes",
+        "3": "Miércoles",
+        "4": "Jueves",
+        "5": "Viernes",
+        "6": "Sábado",
+        "7": "Domingo"
+      },
+      "view": {
+        "back": "Volver al socio",
+        "readOnly": "El socio creó este programa, así que no se puede modificar desde aquí.",
+        "removed": "Retirado del catálogo",
+        "unnamed": "Ejercicio sin nombre"
+      }
     }
   },
   "errors": {

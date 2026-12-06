@@ -28,7 +28,7 @@ beforeEach(() => {
     m2: { id: "m2", role: "MEMBER", ...base, trainerId: null, membershipValidUntil: null },
   };
   getCalls = {};
-  server.use(http.get(`${BASE}/users`, () => HttpResponse.json({ items: [], total: 0, limit: 100, offset: 0 })), http.get(`${BASE}/users/:id`, ({ params }) => {
+  server.use(http.get(`${BASE}/members/:id/programs`, () => HttpResponse.json({ items: [] })), http.get(`${BASE}/users`, () => HttpResponse.json({ items: [], total: 0, limit: 100, offset: 0 })), http.get(`${BASE}/users/:id`, ({ params }) => {
     const id = String(params.id);
     getCalls[id] = (getCalls[id] ?? 0) + 1;
     return users[id] ? HttpResponse.json(users[id]) : problem(404, "NOT_FOUND");
@@ -62,6 +62,19 @@ describe("UserDetailPage", () => {
 
     expect(await screen.findByText("Not assigned")).toBeInTheDocument();
     expect(screen.getByText("Membership valid until").nextElementSibling).toHaveTextContent("Not set");
+  });
+
+  it("lists the member's programs on their detail but not on a trainer's", async () => {
+    server.use(http.get(`${BASE}/members/m1/programs`, () => HttpResponse.json({ items: [{ id: "p1", memberId: "m1", createdBy: null, source: "TRAINER", name: "Strength", daysPerWeek: 1, active: false, days: [] }] })));
+    await renderAt("/admin/members/m1");
+    expect(await screen.findByRole("link", { name: /^Strength/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Programs" })).toBeInTheDocument();
+  });
+
+  it("does not ask for programs on a trainer's detail", async () => {
+    await renderAt("/admin/trainers/t1");
+    await screen.findByRole("heading", { name: "Tom Ruiz" });
+    expect(screen.queryByRole("heading", { name: "Programs" })).not.toBeInTheDocument();
   });
 
   it("omits trainer and membership for a trainer", async () => {
