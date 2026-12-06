@@ -15,7 +15,10 @@ vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterAll(() => server.close());
-beforeEach(() => configureApi({ baseUrl: BASE, getToken: async () => "tok" }));
+beforeEach(() => {
+  configureApi({ baseUrl: BASE, getToken: async () => "tok" });
+  signOut.mockResolvedValue(true);
+});
 afterEach(() => {
   server.resetHandlers();
   signOut.mockReset();
@@ -61,6 +64,44 @@ describe("ChangePasswordScreen", () => {
 
     await waitFor(() => expect(signOut).toHaveBeenCalledWith("/?notice=password-changed"));
     expect(body).toEqual({ currentPassword: "old-pass-1", newPassword: "new-pass-123" });
+  });
+
+  it("lets the user sign out instead of changing the password", async () => {
+    await renderWithProviders(<ChangePasswordScreen />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs out when the session is no longer valid (401), like the session gate", async () => {
+    rejectWith(401, "UNAUTHENTICATED");
+    await renderWithProviders(<ChangePasswordScreen />);
+
+    await submit("old-pass-1", "new-pass-123");
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+
+  it("clears both password fields after a rejected attempt", async () => {
+    rejectWith(422, "CURRENT_PASSWORD_INVALID");
+    await renderWithProviders(<ChangePasswordScreen />);
+
+    await submit("wrong-pass", "new-pass-123");
+
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Current password")).toHaveValue("");
+    expect(screen.getByLabelText("New password")).toHaveValue("");
+  });
+
+  it("flags the new password field as invalid and links its error", async () => {
+    await renderWithProviders(<ChangePasswordScreen />);
+
+    await submit("old-pass-1", "short");
+
+    const field = screen.getByLabelText("New password");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/at least 8 characters/);
   });
 
   it("rejects a short new password without calling the API", async () => {

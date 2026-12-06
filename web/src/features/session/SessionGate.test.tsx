@@ -10,15 +10,18 @@ import { SessionGate } from "./SessionGate";
 const BASE = "http://api.test";
 const signOut = vi.hoisted(() => vi.fn());
 
-vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut }));
+vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut, clearSignOutReloadFlag: () => undefined }));
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterAll(() => server.close());
-beforeEach(() => configureApi({ baseUrl: BASE, getToken: async () => "tok" }));
+beforeEach(() => {
+  configureApi({ baseUrl: BASE, getToken: async () => "tok" });
+  signOut.mockResolvedValue(true);
+});
 afterEach(() => {
   server.resetHandlers();
-  signOut.mockReset();
+  signOut.mockReset().mockResolvedValue(true);
 });
 
 function me(overrides: Record<string, unknown> = {}) {
@@ -135,5 +138,54 @@ describe("SessionGate language", () => {
 
     expect(await screen.findByRole("heading", { name: "Administração da plataforma" })).toBeInTheDocument();
     expect(i18n.language).toBe("pt-BR");
+  });
+});
+
+describe("SessionGate sign-out failure on 401", () => {
+  it("shows the error screen with a retry instead of looping when sign-out fails", async () => {
+    problem(401, "UNAUTHENTICATED");
+    signOut.mockResolvedValue(false);
+    await renderGate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your session has expired");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SessionGate language attribute", () => {
+  it("sets the document language from /me even when i18n already uses that language", async () => {
+    document.documentElement.lang = "es";
+    me({ role: "SUPERADMIN", locale: "en" });
+    await renderGate();
+
+    await screen.findByRole("heading", { name: "Platform administration" });
+    expect(document.documentElement.lang).toBe("en");
+  });
+});
+
+describe("SessionGate background refetch", () => {
+  it("keeps the working UI when a later /me refetch fails", async () => {
+    me({ role: "SUPERADMIN" });
+    const { queryClient } = await renderGate();
+    await screen.findByRole("heading", { name: "Platform administration" });
+
+    problem(403, "FORBIDDEN");
+    await queryClient.refetchQueries();
+    await waitFor(() => expect(queryClient.getQueryCache().getAll()[0]?.state.error).not.toBeNull());
+
+    expect(screen.getByRole("heading", { name: "Platform administration" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("still blocks the user when a later /me refetch reports a blocked gym", async () => {
+    me({ role: "SUPERADMIN" });
+    const { queryClient } = await renderGate();
+    await screen.findByRole("heading", { name: "Platform administration" });
+
+    problem(403, "GYM_EXPIRED");
+    await queryClient.refetchQueries();
+
+    expect(await screen.findByRole("heading", { name: "This gym's subscription has expired" })).toBeInTheDocument();
   });
 });

@@ -1,32 +1,61 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSignOut } from "./useSignOut";
 
 const clerk = vi.hoisted(() => ({ signOut: vi.fn() }));
 
 vi.mock("@clerk/react", () => ({ useClerk: () => ({ signOut: clerk.signOut }) }));
 
-afterEach(() => clerk.signOut.mockReset());
+const assign = vi.fn();
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  vi.stubGlobal("location", { ...window.location, assign });
+});
+
+afterEach(() => {
+  clerk.signOut.mockReset();
+  assign.mockReset();
+  vi.unstubAllGlobals();
+});
 
 describe("useSignOut", () => {
   it("signs out through Clerk, optionally with a redirect url", async () => {
     clerk.signOut.mockResolvedValue(undefined);
     const { result } = renderHook(() => useSignOut());
 
-    await result.current("/?notice=password-changed");
+    await expect(result.current("/?notice=password-changed")).resolves.toBe(true);
 
     expect(clerk.signOut).toHaveBeenCalledWith({ redirectUrl: "/?notice=password-changed" });
   });
 
   it("falls back to a hard redirect when Clerk cannot sign out (session already revoked)", async () => {
     clerk.signOut.mockRejectedValue(new Error("session revoked"));
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
     const { result } = renderHook(() => useSignOut());
 
-    await result.current("/?notice=password-changed");
+    await expect(result.current("/?notice=password-changed")).resolves.toBe(true);
 
     expect(assign).toHaveBeenCalledWith("/?notice=password-changed");
-    vi.unstubAllGlobals();
+  });
+
+  it("does not reload twice in a row: the second failure reports it instead of looping", async () => {
+    clerk.signOut.mockRejectedValue(new Error("clerk is down"));
+    const { result } = renderHook(() => useSignOut());
+
+    await result.current();
+    await expect(result.current()).resolves.toBe(false);
+
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a new reload after a sign-out that worked", async () => {
+    clerk.signOut.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("down"));
+    const { result } = renderHook(() => useSignOut());
+
+    await result.current();
+    await result.current();
+    await result.current();
+
+    expect(assign).toHaveBeenCalledTimes(2);
   });
 });

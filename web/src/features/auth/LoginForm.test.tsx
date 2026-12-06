@@ -13,6 +13,9 @@ const clerk = vi.hoisted(() => ({
   errors: { fields: {} as Record<string, unknown>, global: null },
 }));
 
+const signOut = vi.hoisted(() => vi.fn());
+vi.mock("./useSignOut", () => ({ useSignOut: () => signOut }));
+
 vi.mock("@clerk/react", () => ({
   useSignIn: () => ({ signIn: clerk.signIn, errors: clerk.errors, fetchStatus: "idle" }),
 }));
@@ -26,6 +29,7 @@ async function fillAndSubmit(gymCode: string, username: string, password: string
 }
 
 beforeEach(() => {
+  signOut.mockReset().mockResolvedValue(true);
   clerk.signIn.status = "needs_first_factor";
   clerk.signIn.password.mockReset().mockImplementation(async () => {
     clerk.signIn.status = "complete";
@@ -106,6 +110,40 @@ describe("LoginForm", () => {
     await fillAndSubmit("fitcentral", "ana", "whatever1");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Contact your gym administrator");
+  });
+
+  it("ends the half-open session when a pending task blocks the sign-in so a retry does not hit session exists", async () => {
+    clerk.signIn.finalize.mockImplementation(async ({ navigate }: { navigate: (args: unknown) => void }) => {
+      navigate({ session: { currentTask: { key: "setup-mfa" } }, decorateUrl: (url: string) => url });
+      return { error: null };
+    });
+    await renderWithProviders(<LoginForm />);
+
+    await fillAndSubmit("fitcentral", "ana", "whatever1");
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+
+  it("clears the password after a failed attempt", async () => {
+    clerk.signIn.password.mockResolvedValue({ error: { code: "form_password_incorrect" } });
+    await renderWithProviders(<LoginForm />);
+
+    await fillAndSubmit("fitcentral", "ana", "wrong-pass");
+
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText("Username")).toHaveValue("ana");
+  });
+
+  it("hides the failure message as soon as the user edits a field", async () => {
+    clerk.signIn.password.mockResolvedValue({ error: { code: "form_password_incorrect" } });
+    await renderWithProviders(<LoginForm />);
+    await fillAndSubmit("fitcentral", "ana", "wrong-pass");
+    await screen.findByRole("alert");
+
+    await userEvent.setup().type(screen.getByLabelText("Password"), "x");
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows the password-changed notice when asked", async () => {
