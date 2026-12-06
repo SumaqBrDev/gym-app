@@ -200,12 +200,18 @@
       "platformFields": "Managed by the platform",
       "code": "Gym code",
       "timezone": "Time zone",
-      "logoSoon": "Logo upload is coming soon.",
       "save": "Save changes",
       "saving": "Saving...",
       "saved": "Changes saved.",
       "nameRequired": "Enter a name.",
-      "nameTooLong": "The name must have at most 100 characters."
+      "nameTooLong": "The name must have at most 100 characters.",
+      "logo": {
+        "title": "Logo",
+        "none": "No logo yet.",
+        "choose": "Choose a logo",
+        "hint": "PNG, JPEG or WebP, up to 2 MB.",
+        "saved": "Logo updated."
+      }
     },
     "users": {
       "roles": {
@@ -315,7 +321,8 @@
         "invalid": "Enter a date between 2000-01-01 and 2100-12-31.",
         "past": "This date has passed: the member will be read-only right away (can read, cannot write)."
       }
-    }
+    },
+    "logoAlt": "{{name}} logo"
   },
   "errors": {
     "UNAUTHENTICATED": "Your session has expired. Please sign in again.",
@@ -339,6 +346,7 @@
       "putFailed": "The file could not be uploaded. Check your connection and try again.",
       "notUploaded": "The upload did not finish. Choose the file again.",
       "mismatch": "The uploaded file does not match the one you chose. Choose it again."
-    }
+    },
+    "uploading": "Uploading... {{percent}}%"
   }
 }

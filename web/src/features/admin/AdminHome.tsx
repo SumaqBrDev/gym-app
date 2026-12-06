@@ -13,7 +13,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 /**
- * Shell for `/admin/*`: header with the gym's branding (its name; the logo needs the media API, which arrives later),
+ * Shell for `/admin/*`: header with the gym's branding (logo when set, and name),
  * sign-out, section navigation and the gym admin pages.
  */
 export default function AdminHome() {
@@ -25,7 +25,10 @@ export default function AdminHome() {
     <div className="min-h-screen bg-light-background">
       <header className="border-b border-light-outline-variant bg-light-surface-container-lowest">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-gutter-lg px-page-margin">
-          <span className="font-headline text-headline-md text-light-primary">{me?.gym?.name ?? t("app.name")}</span>
+          <span className="flex items-center gap-gutter-sm font-headline text-headline-md text-light-primary">
+            {me?.gym?.logoUrl ? <img src={me.gym.logoUrl} alt={t("admin.logoAlt", { name: me.gym.name })} className="h-10 w-10 rounded-md object-contain" /> : null}
+            {me?.gym?.name ?? t("app.name")}
+          </span>
           <nav aria-label={t("admin.nav.label")} className="order-last flex w-full gap-gutter-md md:order-none md:w-auto">
             <NavLink to="/admin/members" className={navLinkClass}>
               {t("admin.nav.members")}

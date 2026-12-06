@@ -200,12 +200,18 @@
       "platformFields": "Gerenciado pela plataforma",
       "code": "Código da academia",
       "timezone": "Fuso horário",
-      "logoSoon": "O envio do logo estará disponível em breve.",
       "save": "Salvar alterações",
       "saving": "Salvando...",
       "saved": "Alterações salvas.",
       "nameRequired": "Informe um nome.",
-      "nameTooLong": "O nome deve ter no máximo 100 caracteres."
+      "nameTooLong": "O nome deve ter no máximo 100 caracteres.",
+      "logo": {
+        "title": "Logo",
+        "none": "Ainda não há logo.",
+        "choose": "Escolher um logo",
+        "hint": "PNG, JPEG ou WebP, até 2 MB.",
+        "saved": "Logo atualizado."
+      }
     },
     "users": {
       "roles": {
@@ -315,7 +321,8 @@
         "invalid": "Informe uma data entre 2000-01-01 e 2100-12-31.",
         "past": "Esta data já passou: o aluno ficará somente leitura imediatamente (pode ler, não pode escrever)."
       }
-    }
+    },
+    "logoAlt": "Logo de {{name}}"
   },
   "errors": {
     "UNAUTHENTICATED": "Sua sessão expirou. Entre novamente.",
@@ -339,6 +346,7 @@
       "putFailed": "Não foi possível enviar o arquivo. Verifique sua conexão e tente novamente.",
       "notUploaded": "O envio não foi concluído. Escolha o arquivo novamente.",
       "mismatch": "O arquivo enviado não corresponde ao que você escolheu. Escolha-o novamente."
-    }
+    },
+    "uploading": "Enviando... {{percent}}%"
   }
 }

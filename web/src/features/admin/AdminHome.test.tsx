@@ -37,6 +37,13 @@ describe("AdminHome", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the gym logo in the header when the gym has one", async () => {
+    server.use(http.get(`${BASE}/me`, () => HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: "en", gym: { code: "fitcentral", name: "Fit Central", logoMediaId: "m1", logoUrl: "https://cdn.test/logo.png", timezone: "America/Lima" } })));
+    await renderShell("/admin/members");
+
+    expect(await screen.findByRole("img", { name: "Fit Central logo" })).toHaveAttribute("src", "https://cdn.test/logo.png");
+  });
+
   it("sends /admin and unknown admin paths to the members list", async () => {
     await renderShell("/admin");
     expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();

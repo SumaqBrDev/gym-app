@@ -132,8 +132,9 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 9: Gym admin web (PR 9)
 
-- [ ] 9.1 Branding settings page (logo upload, language, timezone) with tests
-  - PR 9a done: `/admin/settings` edits name and language (`PATCH /gym`), shows code and time zone read-only (platform-managed), refreshes `/me`. PENDING: logo upload (needs the media API, PR 10). Left unticked on purpose; tick after PR 10 wires the upload.
+- [x] 9.1 Branding settings page (logo upload, language, timezone) with tests
+  - PR 9a done: `/admin/settings` edits name and language (`PATCH /gym`), shows code and time zone read-only (platform-managed), refreshes `/me`. 
+  - PR 12a done: logo upload (`GYM_LOGO`, shared `useMediaUpload`/`MediaPicker`) then `PATCH /gym {logoMediaId}` and `/me` refetch; the logo (`/me` `gym.logoUrl`) shows in the settings page and the admin header. The platform gym edit page has no upload (superadmin cannot upload a gym logo yet) and cannot show it: `Gym` has no `logoUrl`.
 - [x] 9.2 Trainers/members management pages: create, regenerate password, assign trainer, membership validity
   - PR 9a: only the `/admin/*` shell (header with gym name, sign-out, nav) and shared `ResetPasswordDialog` exist. PR 9b: Members/Trainers nav + users list (filters/search/paging), detail, create, regenerate password, rename, deactivate (`banned` warning), delete member, assign trainer, membership validity.
   - PR 9b done: Members/Trainers nav (`/admin` index goes to members), users list per role (status filter, debounced search, limit/offset paging, total), detail (status, must-change-password, trainer name, membership end), create dialog (Idempotency-Key per body, one-time password, in-flight/beforeunload guard), regenerate password, rename (`PATCH /users/{id}`). PENDING for PR 9c: deactivate (with `banned` warning), delete member, assign trainer (`PUT /members/{id}/trainer`), membership validity (`PUT /members/{id}/membership`). Left unticked until 9c.

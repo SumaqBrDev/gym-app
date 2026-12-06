@@ -200,12 +200,18 @@
       "platformFields": "Gestionado por la plataforma",
       "code": "Código del gimnasio",
       "timezone": "Zona horaria",
-      "logoSoon": "La carga del logo estará disponible pronto.",
       "save": "Guardar cambios",
       "saving": "Guardando...",
       "saved": "Cambios guardados.",
       "nameRequired": "Ingresa un nombre.",
-      "nameTooLong": "El nombre debe tener como máximo 100 caracteres."
+      "nameTooLong": "El nombre debe tener como máximo 100 caracteres.",
+      "logo": {
+        "title": "Logo",
+        "none": "Todavía no hay logo.",
+        "choose": "Elegir un logo",
+        "hint": "PNG, JPEG o WebP, hasta 2 MB.",
+        "saved": "Logo actualizado."
+      }
     },
     "users": {
       "roles": {
@@ -315,7 +321,8 @@
         "invalid": "Ingresa una fecha entre 2000-01-01 y 2100-12-31.",
         "past": "Esta fecha ya pasó: el miembro quedará en solo lectura de inmediato (puede leer, no escribir)."
       }
-    }
+    },
+    "logoAlt": "Logo de {{name}}"
   },
   "errors": {
     "UNAUTHENTICATED": "Su sesión ha expirado. Inicie sesión nuevamente.",
@@ -339,6 +346,7 @@
       "putFailed": "No se pudo subir el archivo. Revisa tu conexión e inténtalo de nuevo.",
       "notUploaded": "La subida no terminó. Elige el archivo otra vez.",
       "mismatch": "El archivo subido no coincide con el que elegiste. Elígelo otra vez."
-    }
+    },
+    "uploading": "Subiendo... {{percent}}%"
   }
 }
