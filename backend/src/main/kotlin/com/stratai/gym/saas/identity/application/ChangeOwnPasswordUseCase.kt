@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.identity.application
 
+import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.shared.CoordinatorUseCase
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserChanged
@@ -33,8 +34,9 @@ class ChangeOwnPasswordUseCase(
         // Clerk's own minimum is the binding rule; checking it here only spares a round trip for the obvious case.
         if (newPassword.length < MIN_LENGTH) throw PasswordException.PasswordRejected("The password must have at least $MIN_LENGTH characters")
         val callerId = TenantContextHolder.require().userId ?: throw PasswordException.NotAllowed()
-        val providerUserId = tx.execute { users.findById(callerId)?.clerkUserId }
-            ?: throw PasswordException.AccountNotActive()
+        // The version read here fences the final write: an admin reset in between bumps it (see [ResetPasswordUseCase]).
+        val user = tx.execute { users.findById(callerId) } ?: throw PasswordException.AccountNotActive()
+        val providerUserId = user.clerkUserId ?: throw PasswordException.AccountNotActive()
         val result = try {
             // A stolen session alone must not be enough to take over the account: prove knowledge of the current password.
             if (!identity.verifyPassword(providerUserId, currentPassword)) throw PasswordException.CurrentPasswordInvalid()
@@ -46,13 +48,19 @@ class ChangeOwnPasswordUseCase(
         if (result == UpdatePasswordResult.Rejected) {
             throw PasswordException.PasswordRejected("The password was rejected: it is too weak or appears in a data breach")
         }
-        try {
-            tx.executeWithoutResult { if (users.setMustChangePassword(callerId, false)) events.publishEvent(UserChanged(callerId)) }
+        if (user.mustChangePassword) clearFlag(user)
+    }
+
+    private fun clearFlag(user: AppUser) {
+        val cleared = try {
+            tx.execute { users.clearPasswordChange(user.id, user.version).also { if (it) events.publishEvent(UserChanged(user.id)) } }
         } catch (e: RuntimeException) {
             // The new password already works at Clerk; the flag stays, so the caller just submits again.
-            logger.warn("Could not clear the password change flag of user {}: {}", callerId, e.javaClass.simpleName)
+            logger.warn("Could not clear the password change flag of user {}: {}", user.id, e.javaClass.simpleName)
             throw PasswordException.Unavailable("Could not confirm the password change; try again")
         }
+        // An admin reset won the race: its password is the one in force, so the user must change it once more.
+        if (cleared != true) throw PasswordException.ChangeSuperseded()
     }
 
     private companion object {

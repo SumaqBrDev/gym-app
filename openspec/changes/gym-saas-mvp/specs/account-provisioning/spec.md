@@ -111,6 +111,10 @@ While `must_change_password = true`, every API request except change-password an
 - WHEN the member sends a current password that does not match
 - THEN the change is rejected with 422 `CURRENT_PASSWORD_INVALID`, nothing changes and the flag remains set
 
+#### Scenario: Change races an admin reset
+- GIVEN an administrator resets the member's password while the member's own change is in flight
+- THEN `must_change_password` stays set and the member's request fails with 409 `CONFLICT`, so the member changes the password again
+
 #### Scenario: Weak or breached new password
 - WHEN the member submits a password below 8 chars or known breached
 - THEN the change is rejected with the reason and the flag remains set

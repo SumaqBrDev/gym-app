@@ -395,4 +395,19 @@ class AccountEndpointsTest @Autowired constructor(
 
         assertTrue(clerk.updates.isEmpty())
     }
+
+    @Test
+    fun `a change superseded by an admin reset is a 409 CONFLICT and the flag stays`() {
+        val member = seedUser(seedGym(), "MEMBER", mustChange = true)
+        clerk.onUpdate = {
+            clerk.onUpdate = null
+            asSystem { jdbc.update("update app_user set version = version + 1 where id = ?", member.id) }
+        }
+
+        changePassword(member, """{"currentPassword":"the-current-password","newPassword":"a-compliant-password"}""")
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("CONFLICT"))
+
+        assertTrue(mustChange(member.id))
+    }
 }

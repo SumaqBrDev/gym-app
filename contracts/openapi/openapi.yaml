@@ -36,7 +36,8 @@ paths:
         alone cannot take over the account. Clerk then validates the new password (8 to 128 characters, not breached).
         On success every session of the user is signed out, the current one included (the client must sign in again),
         and `flags.mustChangePassword` is cleared. Allowed while a password change is pending, which is its purpose.
-        The request body is limited to 4 KB.
+        The request body is limited to 4 KB. If an administrator resets the password while the change runs, the flag
+        stays set and the response is `409 CONFLICT`: the user must change the password again.
       tags: [identity]
       requestBody:
         required: true
@@ -53,6 +54,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "403":
           $ref: "#/components/responses/ForbiddenOrBlocked"
+        "409":
+          $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/PasswordChangeRejected"
         "503":

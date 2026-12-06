@@ -87,11 +87,14 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
             clerkUserId, id.value, fence,
         ) == 1
 
-    override fun setMustChangePassword(id: UserId, value: Boolean): Boolean =
+    override fun requirePasswordChange(id: UserId) {
+        jdbc.update("update app_user set must_change_password = true, updated_at = now(), version = version + 1 where id = ?", id.value)
+    }
+
+    override fun clearPasswordChange(id: UserId, fence: Long): Boolean =
         jdbc.update(
-            "update app_user set must_change_password = ?, updated_at = now(), version = version + 1 " +
-                "where id = ? and must_change_password <> ?",
-            value, id.value, value,
+            "update app_user set must_change_password = false, updated_at = now(), version = version + 1 where id = ? and version = ?",
+            id.value, fence,
         ) == 1
 
     override fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean =

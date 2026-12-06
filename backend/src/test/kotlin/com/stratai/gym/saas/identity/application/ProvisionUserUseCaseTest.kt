@@ -76,7 +76,11 @@ class FakeIdentityProvider : IdentityProvider {
         return currentPassword?.let { it == password } ?: true
     }
 
+    /** Runs inside every `updatePassword` call before it answers; race tests slip a concurrent request in here. */
+    @Volatile var onUpdate: (() -> Unit)? = null
+
     override fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult {
+        onUpdate?.invoke()
         updates += providerUserId to password
         if (down) throw IdentityProviderUnavailableException("down")
         return updateScript.removeFirstOrNull() ?: UpdatePasswordResult.Updated
@@ -84,7 +88,7 @@ class FakeIdentityProvider : IdentityProvider {
 
     fun reset() {
         created.clear(); deleted.clear(); script.clear(); existing.clear(); down = false; onCreate = null
-        updates.clear(); updateScript.clear(); verifications.clear(); currentPassword = null
+        updates.clear(); updateScript.clear(); verifications.clear(); currentPassword = null; onUpdate = null
     }
 }
 

@@ -293,4 +293,50 @@ class PasswordUseCasesTest @Autowired constructor(
         assertEquals(1, clerk.verifications.size)
         assertEquals(1, clerk.updates.size)
     }
+
+    private fun version(user: Seeded): Long = checkNotNull(
+        asSystem { jdbc.queryForObject("select version from app_user where id = ?", Long::class.java, user.id.value) },
+    )
+
+    @Test
+    fun `an own change racing an admin reset keeps the flag set and tells the user to change again`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, Role.GYM_ADMIN)
+        val member = seedUser(gym, Role.MEMBER, mustChange = true)
+        clerk.onUpdate = {
+            clerk.onUpdate = null
+            actingAs(admin) { reset.resetPassword(member.id) }
+        }
+
+        assertFailsWith<PasswordException.ChangeSuperseded> { actingAs(member) { change.changePassword(CURRENT, "a-compliant-password") } }
+
+        assertTrue(mustChange(member), "the reset won: the user must change the password again")
+    }
+
+    @Test
+    fun `a reset that finishes after an own change started still leaves the flag set`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, Role.GYM_ADMIN)
+        val member = seedUser(gym, Role.MEMBER, mustChange = false)
+        clerk.onUpdate = {
+            clerk.onUpdate = null
+            actingAs(member) { change.changePassword(CURRENT, "a-compliant-password") }
+        }
+
+        actingAs(admin) { reset.resetPassword(member.id) }
+
+        assertTrue(mustChange(member), "the admin-shown password is in force, so the user must still change it")
+    }
+
+    @Test
+    fun `every reset advances the user's version even when the flag was already set`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, Role.GYM_ADMIN)
+        val member = seedUser(gym, Role.MEMBER, mustChange = true)
+        val before = version(member)
+
+        actingAs(admin) { reset.resetPassword(member.id) }
+
+        assertTrue(version(member) > before)
+    }
 }

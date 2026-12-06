@@ -44,6 +44,9 @@ class AccountProblems {
     @ExceptionHandler(PasswordException.AccountNotActive::class)
     fun notActive() = problem(HttpStatus.CONFLICT, "CONFLICT", "Conflict", "The user's account is not active")
 
+    @ExceptionHandler(PasswordException.ChangeSuperseded::class)
+    fun changeSuperseded(failure: PasswordException.ChangeSuperseded) = problem(HttpStatus.CONFLICT, "CONFLICT", "Conflict", failure.message)
+
     @ExceptionHandler(PasswordException.PasswordRejected::class)
     fun passwordRejected(failure: PasswordException.PasswordRejected) =
         problem(HttpStatus.UNPROCESSABLE_CONTENT, "PASSWORD_REJECTED", "Password rejected", failure.message)

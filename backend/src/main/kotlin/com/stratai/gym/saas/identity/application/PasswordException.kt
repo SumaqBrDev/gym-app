@@ -17,6 +17,9 @@ sealed class PasswordException(message: String) : RuntimeException(message) {
     /** The caller's current password, sent to authorize the change, does not match. */
     class CurrentPasswordInvalid : PasswordException("The current password is incorrect")
 
+    /** An administrator reset the password while the change ran: the flag stays set and the user must change it again. */
+    class ChangeSuperseded : PasswordException("The password was reset by an administrator meanwhile; change it again")
+
     /** The identity provider or the local write failed; the request may be retried. */
     class Unavailable(message: String) : PasswordException(message)
 }

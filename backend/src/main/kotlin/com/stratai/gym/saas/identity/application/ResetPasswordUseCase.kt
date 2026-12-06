@@ -32,6 +32,8 @@ class PasswordReset(val user: AppUser, val newPassword: String) {
  *    reset can never leave an account with a password somebody was told but no obligation to replace it.
  * 2. Clerk gets the new password (a rejected one is regenerated, up to [MAX_ATTEMPTS] attempts).
  *    The same call signs the user out of every session, so the previous password and any stolen session stop working.
+ * 3. The user's version advances once more, fencing out any own change that started while Clerk was being asked
+ *    (see [ChangeOwnPasswordUseCase]); the first advance fences out the ones that started earlier.
  *
  * If step 2 fails the request fails and nothing is shown; the admin simply retries. The password is
  * never logged.
@@ -51,6 +53,7 @@ class ResetPasswordUseCase(
         val principal = AccessPrincipal(caller.userId ?: throw PasswordException.NotAllowed(), caller.gymId, caller.role)
         val (user, providerUserId) = checkNotNull(tx.execute { forceChange(principal, targetId) })
         val password = setNewPassword(providerUserId)
+        seal(user)
         return PasswordReset(user.copy(mustChangePassword = true), password)
     }
 
@@ -61,8 +64,22 @@ class ResetPasswordUseCase(
         val user = users.findById(targetId)?.takeIf { it.gymId == principal.gymId } ?: throw PasswordException.UserNotFound()
         if (!AccessPolicy.canResetPassword(principal, user.gymId, user.role)) throw PasswordException.NotAllowed()
         val providerUserId = user.clerkUserId?.takeIf { user.status == UserStatus.ACTIVE } ?: throw PasswordException.AccountNotActive()
-        if (users.setMustChangePassword(user.id, true)) events.publishEvent(UserChanged(user.id))
+        users.requirePasswordChange(user.id)
+        if (!user.mustChangePassword) events.publishEvent(UserChanged(user.id))
         return user to providerUserId
+    }
+
+    /**
+     * Step 3: advances the user's version once more now that the password is in force. An own change that read the
+     * user while this reset was talking to Clerk could otherwise clear the flag although the admin's password won.
+     */
+    private fun seal(user: AppUser) {
+        try {
+            tx.executeWithoutResult { users.requirePasswordChange(user.id) }
+        } catch (e: RuntimeException) {
+            logger.warn("Could not seal the reset of user {}: {}", user.id, e.javaClass.simpleName)
+            throw PasswordException.Unavailable("Could not confirm the reset; retry it")
+        }
     }
 
     /** Step 2: returns the password Clerk accepted. */
