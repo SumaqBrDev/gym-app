@@ -1,6 +1,6 @@
-import { act, screen } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
 
@@ -21,6 +21,12 @@ function setup() {
 }
 
 describe("ResetPasswordDialog", () => {
+  // Unmounting an active guard asks the browser to step back; let that settle so it cannot leak into the next test.
+  afterEach(async () => {
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+
   it("blocks Escape, Cancel and leaving the page while the request is in flight", async () => {
     const { view, onClose } = setup();
     await view;
@@ -48,5 +54,22 @@ describe("ResetPasswordDialog", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "I've saved it" }));
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("absorbs browser Back while the one-time password is shown and tells the user to copy it", async () => {
+    window.history.replaceState({ idx: 1 }, "", "/admin/members/m1");
+    const { view, finish } = setup();
+    await view;
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Generate new password" }));
+    await finish("S3cret-pass");
+    expect(await screen.findByText("S3cret-pass")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    window.history.back();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Copy the password before");
+    expect(screen.getByText("S3cret-pass")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/admin/members/m1");
   });
 });

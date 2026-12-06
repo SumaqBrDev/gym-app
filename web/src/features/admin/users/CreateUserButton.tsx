@@ -8,7 +8,7 @@ import { Button } from "../../../shared/ui/Button";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { OneTimePassword } from "../../../shared/ui/OneTimePassword";
 import { TextField } from "../../../shared/ui/TextField";
-import { useBeforeUnloadGuard } from "../../../shared/ui/useBeforeUnloadGuard";
+import { useNavigationGuard } from "../../../shared/ui/useNavigationGuard";
 import { invalidateUsers } from "./invalidateUsers";
 import type { ManagedRole } from "./roles";
 
@@ -43,7 +43,7 @@ function CreateUserDialog({ role, onClose }: Readonly<{ role: ManagedRole; onClo
   });
   const errorCode = errorCodeOf(create.error);
   const password = create.data?.initialPassword;
-  useBeforeUnloadGuard(create.isPending || password !== undefined);
+  const backAttempted = useNavigationGuard(create.isPending || password !== undefined);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,7 +74,7 @@ function CreateUserDialog({ role, onClose }: Readonly<{ role: ManagedRole; onClo
   if (create.data && password) {
     return (
       <Dialog title={t("admin.users.create.createdTitle")} onEscape={() => setCloseAttempted(true)}>
-        <OneTimePassword username={create.data.user.username} password={password} warning={t("admin.users.create.warning")} closeAttempted={closeAttempted} onSaved={finish} />
+        <OneTimePassword username={create.data.user.username} password={password} warning={t("admin.users.create.warning")} closeAttempted={closeAttempted || backAttempted} onSaved={finish} />
       </Dialog>
     );
   }
