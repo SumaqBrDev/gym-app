@@ -4,6 +4,7 @@ import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.UserId
 import java.time.LocalDate
+import java.util.UUID
 
 /** Lifecycle of a local account; only ACTIVE users may use the API. */
 enum class UserStatus { PENDING, ACTIVE, DISABLED, FAILED }
@@ -26,4 +27,4 @@ data class AppUser(
 )
 
 /** A TRAINER or MEMBER as a gym admin manages it: the account plus what only members have (assigned trainer, membership end). */
-data class UserDetail(val user: AppUser, val trainerId: UserId?, val membershipValidUntil: LocalDate?)
+data class UserDetail(val user: AppUser, val trainerId: UserId?, val membershipValidUntil: LocalDate?, val activeProgramId: UUID? = null)

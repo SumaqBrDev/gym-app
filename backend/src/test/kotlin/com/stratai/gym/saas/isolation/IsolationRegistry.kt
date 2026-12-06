@@ -11,6 +11,8 @@ import com.stratai.gym.saas.identity.application.ProvisionUserCommand
 import com.stratai.gym.saas.identity.application.ProvisioningException
 import com.stratai.gym.saas.media.api.MediaPurpose
 import com.stratai.gym.saas.media.application.MediaException
+import com.stratai.gym.saas.programs.application.ProgramException
+import com.stratai.gym.saas.programs.domain.ProgramDraft
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContextHolder
@@ -147,6 +149,32 @@ object IsolationRegistry {
         "deleteExercise" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = ExerciseException.NotFound::class.java, leak = "deleted gym B's exercise") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.custom.delete(gyms.exerciseB) }
+            }
+        },
+        // Gym A's admin addresses gym B's member and program by id: as if they did not exist, and nothing is created or changed.
+        "listMemberPrograms" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "listed gym B's member's programs") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.list(gyms.userB) }
+            }
+        },
+        "createMemberProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "created a program for gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.create(gyms.userB, ProgramDraft(null, null, null)) }
+            }
+        },
+        "getMemberProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "read gym B's program") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.get(gyms.userB, gyms.programB) }
+            }
+        },
+        "replaceMemberProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "replaced gym B's program") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.update(gyms.userB, gyms.programB, ProgramDraft(null, null, null)) }
+            }
+        },
+        "deleteMemberProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "deleted gym B's program") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.delete(gyms.userB, gyms.programB) }
             }
         },
         // The global catalog belongs to the SUPERADMIN: a gym's own admin is refused by role before anything is looked up.

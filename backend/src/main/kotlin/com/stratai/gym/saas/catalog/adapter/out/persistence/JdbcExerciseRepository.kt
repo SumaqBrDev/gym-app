@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.catalog.adapter.out.persistence
 
+import com.stratai.gym.saas.catalog.api.ExerciseRef
 import com.stratai.gym.saas.catalog.application.ExerciseException
 import com.stratai.gym.saas.catalog.application.ExerciseFilter
 import com.stratai.gym.saas.catalog.application.ExerciseRepository
@@ -85,6 +86,17 @@ class JdbcExerciseRepository(private val jdbc: JdbcTemplate) : ExerciseRepositor
 
     override fun delete(id: UUID) {
         jdbc.update("delete from exercise where id = ?", id)
+    }
+
+    override fun refs(ids: Set<UUID>, gymId: GymId, language: String): List<ExerciseRef> = jdbc.query(
+        "select e.id, e.archived_at is not null as archived, r.name from exercise e cross join lateral ($RESOLVED_TEXT) r " +
+            "where e.id in (${ids.joinToString { "?" }}) and (e.gym_id is null or e.gym_id = ?)",
+        { rs, _ -> ExerciseRef(rs.getObject("id", UUID::class.java), rs.getString("name"), rs.getBoolean("archived")) },
+        *(listOf<Any?>(language) + ids + gymId.value).toTypedArray(),
+    )
+
+    override fun lock(id: UUID) {
+        jdbc.queryForList("select 1 from exercise where id = ? for update", id)
     }
 
     override fun archive(id: UUID) {

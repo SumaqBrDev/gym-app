@@ -305,8 +305,9 @@ paths:
       operationId: deleteExercise
       summary: Delete a custom exercise of the caller's gym (GYM_ADMIN only)
       description: >-
-        A global exercise is `403`, another gym's exercise is `404`. The media of the exercise is left to the cleanup
-        of unused uploads.
+        A global exercise is `403`, another gym's exercise is `404`. An exercise that programs use is retired
+        instead of deleted, so they and their logs stay valid (it leaves the catalog and stays in those programs as
+        removed); one that nobody uses is deleted. Its media is left to the cleanup of unused uploads.
       tags: [catalog]
       responses:
         "204":
@@ -733,6 +734,140 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/programs:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: listMemberPrograms
+      summary: List the programs of a member
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read them. Programs that were deleted are not
+        listed. Any other caller (another trainer, another member, another gym, an unknown id) gets `404`; a SUPERADMIN
+        is `403`.
+      tags: [programs]
+      responses:
+        "200":
+          description: The programs of the member, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createMemberProgram
+      summary: Create and assign a program to a member (their assigned TRAINER or the GYM_ADMIN of their gym)
+      description: >-
+        The program has source `TRAINER` and does not become the member's active program. `daysPerWeek` must equal the
+        number of days, whose weekdays are distinct ISO weekdays (Monday = 1); every day has at least one exercise.
+        Exercises must be global or of the caller's gym and not retired. Any other trainer, another gym's admin or an
+        unknown member is `404`; a MEMBER or SUPERADMIN is `403`. Any property not listed in the body is `400`.
+      tags: [programs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramRequest"
+      responses:
+        "201":
+          description: The program that was created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/programs/{programId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/ProgramId"
+    get:
+      operationId: getMemberProgram
+      summary: Read one program of a member
+      description: Same visibility as the list. A deleted program, and a program of another member, are `404`.
+      tags: [programs]
+      responses:
+        "200":
+          description: The program
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    put:
+      operationId: replaceMemberProgram
+      summary: Replace the content of a program (their assigned TRAINER or the GYM_ADMIN of their gym)
+      description: >-
+        The body is the whole program. A day is the same day when its weekday is the same. An exercise the program
+        already has is named by its `id` and then keeps it (and the logs that refer to it); an exercise without `id` is
+        new. A day or an exercise the body leaves out is retired, not deleted, so past logs stay valid. An `id` that is
+        not an exercise of that very day, or that now names another catalog exercise, is `400`. An exercise that was
+        retired in the catalog may stay when named by its `id` but cannot be added. A program the member made for
+        themselves is `403`.
+      tags: [programs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramRequest"
+      responses:
+        "200":
+          description: The program after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteMemberProgram
+      summary: Delete a program (their assigned TRAINER or the GYM_ADMIN of their gym)
+      description: >-
+        The program is archived: it disappears from the member's programs and, when it was their active program, the
+        member is left without one. Its history stays. A program the member made for themselves is `403`.
+      tags: [programs]
+      responses:
+        "204":
+          description: The program was deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/membership:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -1093,6 +1228,13 @@ components:
         format: uuid
     ExerciseId:
       name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ProgramId:
+      name: programId
       in: path
       required: true
       schema:
@@ -1681,6 +1823,144 @@ components:
           description: >-
             `true` removes the media of the exercise. It cannot come with a `mediaId` (`400`). The removed media is
             deleted later by the cleanup of unused uploads.
+    ProgramExerciseRequest:
+      type: object
+      additionalProperties: false
+      required: [exerciseId, sets, reps]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id of an exercise this program already has in this very day, to keep it; absent for a new exercise.
+        exerciseId:
+          type: string
+          format: uuid
+          description: A global exercise or one of the caller's gym.
+        sets:
+          type: integer
+          minimum: 1
+          maximum: 20
+        reps:
+          type: integer
+          minimum: 1
+          maximum: 100
+    ProgramDayRequest:
+      type: object
+      additionalProperties: false
+      required: [weekday, label, exercises]
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: ISO weekday, Monday = 1. Distinct among the days of the program.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 50
+        exercises:
+          type: array
+          minItems: 1
+          maxItems: 30
+          description: In the order they are done.
+          items:
+            $ref: "#/components/schemas/ProgramExerciseRequest"
+    ProgramRequest:
+      type: object
+      additionalProperties: false
+      required: [name, daysPerWeek, days]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        daysPerWeek:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: Must equal the number of days.
+        days:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/ProgramDayRequest"
+    ProgramExercise:
+      type: object
+      required: [id, exerciseId, name, removed, sets, reps]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable across edits; what logs refer to.
+        exerciseId:
+          type: string
+          format: uuid
+        name:
+          type: [string, "null"]
+          description: The name in the gym's language.
+        removed:
+          type: boolean
+          description: True when the catalog retired the exercise; it stays in the program as history.
+        sets:
+          type: integer
+        reps:
+          type: integer
+    ProgramDay:
+      type: object
+      required: [id, weekday, label, exercises]
+      properties:
+        id:
+          type: string
+          format: uuid
+        weekday:
+          type: integer
+          description: ISO weekday, Monday = 1.
+        label:
+          type: string
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgramExercise"
+    ProgramSource:
+      type: string
+      enum: [TRAINER, SELF]
+    Program:
+      type: object
+      required: [id, memberId, createdBy, source, name, daysPerWeek, active, days]
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        createdBy:
+          type: [string, "null"]
+          format: uuid
+          description: The user who wrote it; null when that account no longer exists.
+        source:
+          $ref: "#/components/schemas/ProgramSource"
+        name:
+          type: string
+        daysPerWeek:
+          type: integer
+        active:
+          type: boolean
+          description: Whether the member follows this program.
+        days:
+          type: array
+          description: Ordered by weekday.
+          items:
+            $ref: "#/components/schemas/ProgramDay"
+    ProgramList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Program"
     ExerciseTranslation:
       type: object
       additionalProperties: false

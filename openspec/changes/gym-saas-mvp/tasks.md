@@ -151,11 +151,11 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 11: Programs API (PR 11a, PR 11b)
 
-- [ ] 11.1 RED/GREEN: `V4__programs.sql` + domain: distinct weekdays 1..7, soft-removed exercises (training-programs: Program structure, Weekly schedule mapping)
-- [ ] 11.2 RED/GREEN: `/members/{id}/programs` CRUD with edit/delete semantics (Editing and deleting programs) [PR 11a ends]
+- [x] 11.1 RED/GREEN: `V12__programs.sql` (V4 was taken; program, program_day, program_exercise with RLS, cascade from the member, `member_profile` active program key with ON DELETE SET NULL (active_program_id)) + domain: distinct weekdays 1..7, soft-removed exercises (training-programs: Program structure, Weekly schedule mapping)
+- [x] 11.2 RED/GREEN: `/members/{id}/programs` CRUD with edit/delete semantics (Editing and deleting programs); the staff (GYM_ADMIN, assigned TRAINER) writes and the member reads, an edit retires what it leaves out and a delete archives and clears the active program [PR 11a ends]
 - [ ] 11.3 RED/GREEN: trainer assignment, member self-created (`source=SELF`) with AccessPolicy (Assigning programs, Self-created programs, Visibility)
 - [ ] 11.4 RED/GREEN: `PUT /members/{id}/active-program` setting `active_program_since` (Active program)
-- [ ] 10.4b RED/GREEN: exercise deletion vs usage -> archive: a custom exercise used by a program is archived instead of deleted, one nobody uses is deleted (exercise-catalog: Deletion and usage); needs the program tables of 11.1
+- [x] 10.4b RED/GREEN: exercise deletion vs usage -> archive: a custom exercise used by a program is archived instead of deleted, one nobody uses is deleted (exercise-catalog: Deletion and usage); through `catalog.api.ExerciseUsage`, implemented by `programs` (done in PR 11a)
 
 ## Phase 12: Web catalog and programs (PR 12)
 

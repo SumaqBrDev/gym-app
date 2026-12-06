@@ -188,6 +188,11 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
     override fun assignTrainer(memberId: UserId, gymId: GymId, trainerId: UserId?): Boolean =
         jdbc.update("update member_profile set trainer_id = ? where user_id = ? and gym_id = ?", trainerId?.value, memberId.value, gymId.value) == 1
 
+    override fun clearActiveProgram(memberId: UserId, gymId: GymId, programId: UUID): Boolean = jdbc.update(
+        "update member_profile set active_program_id = null, active_program_since = null where user_id = ? and gym_id = ? and active_program_id = ?",
+        memberId.value, gymId.value, programId,
+    ) == 1
+
     override fun setMembershipValidUntil(memberId: UserId, gymId: GymId, validUntil: LocalDate): Boolean =
         jdbc.update("update member_profile set membership_valid_until = ? where user_id = ? and gym_id = ?", validUntil, memberId.value, gymId.value) == 1
 
@@ -221,12 +226,13 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         user = toAppUser(),
         trainerId = getObject("trainer_id", UUID::class.java)?.let(::UserId),
         membershipValidUntil = getObject("membership_valid_until", LocalDate::class.java),
+        activeProgramId = getObject("active_program_id", UUID::class.java),
     )
 
     private companion object {
         const val COLUMNS = "id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password, version"
         const val DETAIL_SELECT = "select u.id, u.gym_id, u.clerk_user_id, u.username, u.display_name, u.role, u.status, " +
-            "u.must_change_password, u.version, m.trainer_id, m.membership_valid_until " +
+            "u.must_change_password, u.version, m.trainer_id, m.membership_valid_until, m.active_program_id " +
             "from app_user u left join member_profile m on m.user_id = u.id"
     }
 }

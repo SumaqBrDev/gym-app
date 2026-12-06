@@ -11,6 +11,7 @@ import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
 import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
 import com.stratai.gym.saas.media.application.CompleteMediaUploadUseCase
 import com.stratai.gym.saas.media.application.RequestMediaUploadUseCase
+import com.stratai.gym.saas.programs.application.ManageProgramsUseCase
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContext
@@ -38,6 +39,7 @@ class SeededGyms(
     val usernameB: String,
     val mediaB: UUID,
     val exerciseB: UUID,
+    val programB: UUID,
     val probes: TwoGymSeeder,
 ) {
     /** Gym A's context as an admin who really exists nowhere: only the role and gym matter to the use cases. */
@@ -60,6 +62,9 @@ class MediaOperations(val request: RequestMediaUploadUseCase, val complete: Comp
 /** The catalog use cases the isolation cases drive directly, as the web adapter would. */
 class CatalogOperations(val browse: BrowseExercisesUseCase, val custom: ManageCustomExercisesUseCase, val global: ManageGlobalExercisesUseCase)
 
+/** The program use case the isolation cases drive directly, as the web adapter would. */
+class ProgramOperations(val manage: ManageProgramsUseCase)
+
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(
     private val jdbc: JdbcTemplate,
@@ -71,6 +76,7 @@ class TwoGymSeeder(
     val ownGym: UpdateOwnGymUseCase,
     val media: MediaOperations,
     val catalog: CatalogOperations,
+    val programs: ProgramOperations,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 
@@ -150,6 +156,18 @@ class TwoGymSeeder(
         return id
     }
 
+    /** A program of [member] in [gym], inserted as SYSTEM: gym A must neither read, change nor delete it. */
+    private fun seedProgram(gym: GymId, member: UserId): UUID {
+        val id = UUID.randomUUID()
+        TenantContextHolder.with(system) {
+            tx.executeWithoutResult {
+                jdbc.update("insert into member_profile (user_id, gym_id, membership_valid_until) values (?, ?, current_date + 30)", member.value, gym.value)
+                jdbc.update("insert into program (id, gym_id, member_id, source, name, days_per_week) values (?, ?, ?, 'TRAINER', 'Program of B', 1)", id, gym.value, member.value)
+            }
+        }
+        return id
+    }
+
     fun seed(): SeededGyms {
         val a = member(seedGym())
         val gymB = seedGym()
@@ -159,7 +177,7 @@ class TwoGymSeeder(
         TenantContextHolder.with(a) { tx.execute { probes.save(probeA) } }
         TenantContextHolder.with(b) { tx.execute { probes.save(probeB) } }
         val (userB, usernameB) = seedMember(gymB)
-        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), seedExercise(gymB), this)
+        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), seedExercise(gymB), seedProgram(gymB, userB), this)
     }
 
     /** Reads under the bound context: [IsolationOutcome.NotFound] when invisible, otherwise a leak. */
