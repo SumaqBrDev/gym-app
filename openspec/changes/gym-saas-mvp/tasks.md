@@ -107,7 +107,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 7: Superadmin web (PR 7)
 
-- [ ] 7.1 Gym list/create/edit/activate forms in `src/features/platform` with tests
+- [x] 7.1 Gym list/create/edit/activate forms in `src/features/platform` with tests
 - [ ] 7.2 Dashboard page with expiring-soon list; gym admin creation and password reset dialog (shows password once)
 
 ## Phase 8: Gym admin API (PR 8)
