@@ -42,6 +42,13 @@ class WebAdapterRulesTest {
         assertTrue(!failure.message.orEmpty().contains("MixedUseCase.annotated"), failure.message)
     }
 
+    @Test
+    fun `adapter calling a port whose implementation is not transactional is a violation`() {
+        val failure = assertFailsWith<AssertionError> { rule.check(fixtures("violating")) }
+
+        assertTrue(failure.message.orEmpty().contains("FarewellPort.farewell"), failure.message)
+    }
+
     @ArchTest
     val webAdaptersCallOnlyTransactionalUseCases: ArchRule = WebAdapterRules.callOnlyTransactionalUseCases()
 }
