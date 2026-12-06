@@ -4,7 +4,66 @@
     "tagline": "Gestión de gimnasios, todo en un solo lugar"
   },
   "common": {
-    "loading": "Cargando..."
+    "loading": "Cargando...",
+    "retry": "Intentar de nuevo",
+    "signOut": "Cerrar sesión"
+  },
+  "auth": {
+    "login": {
+      "title": "Iniciar sesión",
+      "gymCode": "Código del gimnasio",
+      "username": "Usuario",
+      "password": "Contraseña",
+      "submit": "Iniciar sesión",
+      "submitting": "Iniciando sesión...",
+      "passwordChanged": "Su contraseña fue cambiada. Inicie sesión nuevamente con la nueva contraseña."
+    },
+    "errors": {
+      "invalid": "Código de gimnasio, usuario o contraseña incorrectos.",
+      "tooManyAttempts": "Demasiados intentos. Espere un momento e intente nuevamente.",
+      "unsupported": "Este inicio de sesión requiere un paso de verificación adicional que aún no es compatible. Contacte al administrador de su gimnasio."
+    }
+  },
+  "session": {
+    "blocked": {
+      "GYM_INACTIVE": {
+        "title": "Este gimnasio está inactivo",
+        "body": "El acceso está suspendido mientras el gimnasio esté inactivo. Contacte al administrador de su gimnasio."
+      },
+      "GYM_EXPIRED": {
+        "title": "La suscripción de este gimnasio venció",
+        "body": "El acceso está suspendido hasta que se renueve la suscripción. Contacte al administrador de su gimnasio."
+      },
+      "USER_DISABLED": {
+        "title": "Su cuenta está deshabilitada",
+        "body": "Contacte al administrador de su gimnasio para recuperar el acceso."
+      }
+    },
+    "mobileOnly": {
+      "title": "Use la aplicación móvil",
+      "body": "Entrenadores y socios usan la aplicación móvil. Este panel web es para administradores."
+    },
+    "passwordChange": {
+      "title": "Elija una nueva contraseña",
+      "intro": "Debe cambiar su contraseña antes de continuar. Se cerrará su sesión y deberá iniciar sesión nuevamente con la nueva.",
+      "currentPassword": "Contraseña actual",
+      "newPassword": "Nueva contraseña",
+      "newPasswordHint": "Entre 8 y 128 caracteres.",
+      "submit": "Cambiar contraseña",
+      "submitting": "Cambiando...",
+      "tooShort": "La nueva contraseña debe tener al menos 8 caracteres.",
+      "tooLong": "La nueva contraseña debe tener como máximo 128 caracteres.",
+      "CURRENT_PASSWORD_INVALID": "La contraseña actual no es correcta.",
+      "PASSWORD_REJECTED": "Esta contraseña no es aceptada. Elija una más segura que no haya aparecido en filtraciones de datos."
+    }
+  },
+  "platform": {
+    "title": "Administración de la plataforma",
+    "placeholder": "La gestión de gimnasios y el panel de la plataforma llegarán pronto."
+  },
+  "admin": {
+    "title": "Administración del gimnasio",
+    "placeholder": "Socios, entrenadores y ajustes del gimnasio llegarán pronto."
   },
   "errors": {
     "UNAUTHENTICATED": "Su sesión ha expirado. Inicie sesión nuevamente.",

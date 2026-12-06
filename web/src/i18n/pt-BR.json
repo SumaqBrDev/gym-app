@@ -4,7 +4,66 @@
     "tagline": "Gestão de academias, tudo em um só lugar"
   },
   "common": {
-    "loading": "Carregando..."
+    "loading": "Carregando...",
+    "retry": "Tentar novamente",
+    "signOut": "Sair"
+  },
+  "auth": {
+    "login": {
+      "title": "Entrar",
+      "gymCode": "Código da academia",
+      "username": "Usuário",
+      "password": "Senha",
+      "submit": "Entrar",
+      "submitting": "Entrando...",
+      "passwordChanged": "Sua senha foi alterada. Entre novamente com a nova senha."
+    },
+    "errors": {
+      "invalid": "Código da academia, usuário ou senha inválidos.",
+      "tooManyAttempts": "Muitas tentativas. Aguarde um momento e tente novamente.",
+      "unsupported": "Este login exige uma etapa extra de verificação que ainda não é compatível. Fale com o administrador da sua academia."
+    }
+  },
+  "session": {
+    "blocked": {
+      "GYM_INACTIVE": {
+        "title": "Esta academia está inativa",
+        "body": "O acesso fica suspenso enquanto a academia estiver inativa. Fale com o administrador da sua academia."
+      },
+      "GYM_EXPIRED": {
+        "title": "A assinatura desta academia venceu",
+        "body": "O acesso fica suspenso até a assinatura ser renovada. Fale com o administrador da sua academia."
+      },
+      "USER_DISABLED": {
+        "title": "Sua conta está desativada",
+        "body": "Fale com o administrador da sua academia para recuperar o acesso."
+      }
+    },
+    "mobileOnly": {
+      "title": "Use o aplicativo móvel",
+      "body": "Treinadores e alunos usam o aplicativo móvel. Este painel web é para administradores."
+    },
+    "passwordChange": {
+      "title": "Escolha uma nova senha",
+      "intro": "Você precisa alterar sua senha antes de continuar. Sua sessão será encerrada e você deverá entrar novamente com a nova senha.",
+      "currentPassword": "Senha atual",
+      "newPassword": "Nova senha",
+      "newPasswordHint": "Entre 8 e 128 caracteres.",
+      "submit": "Alterar senha",
+      "submitting": "Alterando...",
+      "tooShort": "A nova senha deve ter pelo menos 8 caracteres.",
+      "tooLong": "A nova senha deve ter no máximo 128 caracteres.",
+      "CURRENT_PASSWORD_INVALID": "A senha atual não está correta.",
+      "PASSWORD_REJECTED": "Esta senha não é aceita. Escolha uma mais forte que não tenha aparecido em vazamentos de dados."
+    }
+  },
+  "platform": {
+    "title": "Administração da plataforma",
+    "placeholder": "A gestão de academias e o painel da plataforma chegarão em breve."
+  },
+  "admin": {
+    "title": "Administração da academia",
+    "placeholder": "Alunos, treinadores e ajustes da academia chegarão em breve."
   },
   "errors": {
     "UNAUTHENTICATED": "Sua sessão expirou. Entre novamente.",

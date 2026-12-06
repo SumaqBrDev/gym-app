@@ -4,7 +4,66 @@
     "tagline": "Gym management for every gym, in one place"
   },
   "common": {
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "retry": "Try again",
+    "signOut": "Sign out"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "gymCode": "Gym code",
+      "username": "Username",
+      "password": "Password",
+      "submit": "Sign in",
+      "submitting": "Signing in...",
+      "passwordChanged": "Your password was changed. Sign in again with the new password."
+    },
+    "errors": {
+      "invalid": "Invalid gym code, username or password.",
+      "tooManyAttempts": "Too many attempts. Wait a moment and try again.",
+      "unsupported": "This sign-in needs an extra verification step that is not supported yet. Contact your gym administrator."
+    }
+  },
+  "session": {
+    "blocked": {
+      "GYM_INACTIVE": {
+        "title": "This gym is inactive",
+        "body": "Access is suspended while the gym is inactive. Contact your gym administrator."
+      },
+      "GYM_EXPIRED": {
+        "title": "This gym's subscription has expired",
+        "body": "Access is suspended until the subscription is renewed. Contact your gym administrator."
+      },
+      "USER_DISABLED": {
+        "title": "Your account is disabled",
+        "body": "Contact your gym administrator to get access again."
+      }
+    },
+    "mobileOnly": {
+      "title": "Use the mobile app",
+      "body": "Trainers and members use the mobile app. This web panel is for administrators."
+    },
+    "passwordChange": {
+      "title": "Choose a new password",
+      "intro": "You must change your password before continuing. You will be signed out and must sign in again with the new one.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "newPasswordHint": "Between 8 and 128 characters.",
+      "submit": "Change password",
+      "submitting": "Changing...",
+      "tooShort": "The new password must have at least 8 characters.",
+      "tooLong": "The new password must have at most 128 characters.",
+      "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
+      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches."
+    }
+  },
+  "platform": {
+    "title": "Platform administration",
+    "placeholder": "Gym management and the platform dashboard are coming soon."
+  },
+  "admin": {
+    "title": "Gym administration",
+    "placeholder": "Members, trainers and gym settings are coming soon."
   },
   "errors": {
     "UNAUTHENTICATED": "Your session has expired. Please sign in again.",
