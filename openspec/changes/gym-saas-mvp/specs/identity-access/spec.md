@@ -54,8 +54,9 @@ The token MUST also carry `exp`, `iat` and `sub`, MUST be signed with RS256, and
 - THEN the response is 401
 
 #### Scenario: Key set unavailable
-- WHEN the Clerk key set cannot be fetched within the timeout, or the refetch for an unknown `kid` is throttled
+- WHEN the Clerk key set cannot be fetched within the timeout, or the refetch for an unknown `kid` is refused while Clerk is backing off after a failure
 - THEN the response is 503 with code `SERVICE_UNAVAILABLE` and a `Retry-After` header, the request does not hang, and a malformed or otherwise bad token is still 401
+- AND an unknown `kid` whose refetch is merely throttled while Clerk is healthy is answered from the cached key set: no matching key, so 401, not 503
 
 #### Scenario: Known keys survive a Clerk outage
 - WHEN the key cache expires while Clerk is unreachable
