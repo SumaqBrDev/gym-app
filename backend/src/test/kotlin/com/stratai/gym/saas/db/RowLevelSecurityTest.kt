@@ -4,6 +4,7 @@ import java.sql.Connection
 import java.sql.SQLException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -18,7 +19,7 @@ class RowLevelSecurityTest {
 
     @BeforeAll
     fun seed() {
-        database.owner().use { conn ->
+        database.system().use { conn ->
             gymA = insertGym(conn, "gyma")
             gymB = insertGym(conn, "gymb")
         }
@@ -91,9 +92,15 @@ class RowLevelSecurityTest {
         assertEquals(listOf("gyma"), asApp(gymId = gymA, role = "GYM_ADMIN") { it.visibleGyms() })
     }
 
+    private fun assertRlsViolation(block: () -> Unit) {
+        val failure = assertFailsWith<SQLException> { block() }
+        assertEquals("42501", failure.sqlState)
+        assertTrue(failure.message.orEmpty().contains("row-level security"), failure.message)
+    }
+
     @Test
     fun `gym_app cannot write a gym without a tenant context`() {
-        assertFailsWith<SQLException> {
+        assertRlsViolation {
             asApp { conn ->
                 conn.createStatement().use {
                     it.execute(
@@ -102,6 +109,41 @@ class RowLevelSecurityTest {
                     )
                 }
             }
+        }
+    }
+
+    @Test
+    fun `a delete without a tenant context affects no rows`() {
+        val deleted = asApp { conn -> conn.createStatement().use { it.executeUpdate("delete from gym") } }
+        assertEquals(0, deleted)
+    }
+
+    @Test
+    fun `a tenant can update its own gym`() {
+        val updated = asApp(gymId = gymA) { conn ->
+            conn.createStatement().use { it.executeUpdate("update gym set name = 'renamed' where id = '$gymA'") }
+        }
+        assertEquals(1, updated)
+    }
+
+    @Test
+    fun `WITH CHECK rejects a tenant writing a row for another gym`() {
+        assertRlsViolation {
+            asApp(gymId = gymA) { conn ->
+                conn.createStatement().use {
+                    it.execute(
+                        "insert into gym (id, code, name, language, timezone, valid_until) " +
+                            "values ('$gymB', 'gymd', 'Gym d', 'es', 'America/Lima', date '2027-01-31')",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the table owner is subject to RLS because it is forced`() {
+        database.owner().use { conn ->
+            assertEquals(emptyList(), conn.visibleGyms())
         }
     }
 

@@ -13,9 +13,13 @@ create function app_is_privileged() returns boolean
 as $$ select coalesce(current_setting('app.role', true) in ('SUPERADMIN', 'SYSTEM'), false) $$;
 
 -- `gym_app` is not the table owner and has no BYPASSRLS, so the policy always applies to it.
+-- Every tenant table MUST both ENABLE and FORCE row level security: ENABLE alone exempts the table
+-- owner (`gym_owner`), and FORCE makes the owner subject to the policy as well, so a migration or
+-- ops session without a tenant context cannot read or write tenant rows by accident.
 -- Tenant tables created later copy this shape with `gym_id = app_gym_id()`; `gym` itself is the
 -- tenant, so it compares `id`.
 alter table gym enable row level security;
+alter table gym force row level security;
 
 create policy gym_tenant_isolation on gym
     using (id = app_gym_id() or app_is_privileged())

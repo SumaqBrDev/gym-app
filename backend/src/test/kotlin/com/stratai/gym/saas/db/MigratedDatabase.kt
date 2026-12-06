@@ -37,6 +37,11 @@ class MigratedDatabase : AutoCloseable {
     /** Connection as the migration owner, a plain non-superuser role that is itself subject to RLS. */
     fun owner(): Connection = DriverManager.getConnection(container.jdbcUrl, OWNER_USER, OWNER_PASSWORD)
 
+    /** Owner connection acting as the platform `SYSTEM` role, the only way the owner may write tenant rows. */
+    fun system(): Connection = owner().also { conn ->
+        conn.prepareStatement("select set_config('app.role', 'SYSTEM', false)").use { it.execute() }
+    }
+
     /** Connection as the application role, subject to RLS. */
     fun app(): Connection = DriverManager.getConnection(container.jdbcUrl, APP_USER, APP_PASSWORD)
 

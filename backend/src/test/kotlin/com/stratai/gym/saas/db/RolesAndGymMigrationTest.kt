@@ -60,7 +60,7 @@ class RolesAndGymMigrationTest {
 
     @Test
     fun `gym defaults to ACTIVE with a generated id and version`() {
-        database.owner().use { conn ->
+        database.system().use { conn ->
             insertGym(conn, "fitcentral")
             assertEquals(
                 "ACTIVE|0",
@@ -71,7 +71,7 @@ class RolesAndGymMigrationTest {
 
     @Test
     fun `gym code must match the code rule and not be reserved`() {
-        database.owner().use { conn ->
+        database.system().use { conn ->
             listOf("fit_central", "ab", "FitCentral", "platform", "a".repeat(21)).forEach { bad ->
                 assertFailsWith<SQLException>("code '$bad' should be rejected") { insertGym(conn, bad) }
             }
@@ -80,7 +80,7 @@ class RolesAndGymMigrationTest {
 
     @Test
     fun `gym code accepts the 3 and 20 character bounds`() {
-        database.owner().use { conn ->
+        database.system().use { conn ->
             insertGym(conn, "abc")
             insertGym(conn, "a".repeat(20))
         }
@@ -88,7 +88,7 @@ class RolesAndGymMigrationTest {
 
     @Test
     fun `gym code is unique`() {
-        database.owner().use { conn ->
+        database.system().use { conn ->
             insertGym(conn, "dupegym")
             assertFailsWith<SQLException> { insertGym(conn, "dupegym") }
         }
@@ -96,7 +96,7 @@ class RolesAndGymMigrationTest {
 
     @Test
     fun `gym has an index on status and valid_until`() {
-        database.owner().use { conn ->
+        database.system().use { conn ->
             val definition = conn.scalar(
                 "select indexdef from pg_indexes where tablename = 'gym' and indexdef like '%(status, valid_until)%'",
             )
