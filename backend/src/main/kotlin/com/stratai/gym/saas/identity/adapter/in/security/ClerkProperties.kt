@@ -1,6 +1,8 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
 import java.time.Duration
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
 
 /**
@@ -64,6 +66,12 @@ data class ClerkProperties(
         require(allowInsecureIssuer || issuer.startsWith("https://", ignoreCase = true)) {
             "CLERK_FRONTEND_API (clerk.frontend-api) must use https (clerk.allow-insecure-issuer exists for tests only)"
         }
+        if (allowInsecureIssuer) {
+            logger.warn(
+                "clerk.allow-insecure-issuer is enabled: http issuers, http origins and short JWKS cache/throttle " +
+                    "settings are accepted. This is for tests only and must never be set in production.",
+            )
+        }
         // Short TTLs and throttles only make sense for tests of key rotation; they are a DoS lever in production.
         require(allowInsecureIssuer || jwks.minRefetchInterval >= MIN_REFETCH_INTERVAL) {
             "clerk.jwks.min-refetch-interval must be at least $MIN_REFETCH_INTERVAL (clerk.allow-insecure-issuer exists for tests only)"
@@ -81,6 +89,7 @@ data class ClerkProperties(
     }.getOrDefault(false)
 
     private companion object {
+        val logger: Logger = LoggerFactory.getLogger(ClerkProperties::class.java)
         val MAX_TIMEOUT: Duration = Duration.ofSeconds(10)
         val MIN_CACHE_TTL: Duration = Duration.ofSeconds(30)
         val MAX_CACHE_TTL: Duration = Duration.ofHours(1)

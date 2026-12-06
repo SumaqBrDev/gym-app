@@ -1,9 +1,14 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Configuration
@@ -113,6 +118,33 @@ class ClerkPropertiesTest {
     fun `a short cache ttl is only accepted in test mode but the 1 hour ceiling always applies`() {
         runner.withPropertyValues(*insecure, "clerk.jwks.cache-ttl=1s").run { assertTrue(it.startupFailure == null) }
         runner.withPropertyValues(*insecure, "clerk.jwks.cache-ttl=2h").run { assertNotNull(it.startupFailure) }
+    }
+
+    private fun warnings(block: () -> Unit): List<String> {
+        val logger = LoggerFactory.getLogger(ClerkProperties::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            block()
+        } finally {
+            logger.detachAppender(appender)
+        }
+        return appender.list.filter { it.level == Level.WARN }.map { it.formattedMessage }
+    }
+
+    @Test
+    fun `enabling the insecure issuer flag logs a startup warning`() {
+        val messages = warnings { runner.withPropertyValues(*insecure).run { assertTrue(it.startupFailure == null) } }
+
+        assertEquals(1, messages.size, "expected exactly one warning but saw $messages")
+        assertTrue(messages.single().contains("allow-insecure-issuer"))
+    }
+
+    @Test
+    fun `a secure configuration logs no warning`() {
+        val messages = warnings { runner.withPropertyValues(*secure).run { assertTrue(it.startupFailure == null) } }
+
+        assertTrue(messages.isEmpty(), "unexpected warnings $messages")
     }
 
     @Test
