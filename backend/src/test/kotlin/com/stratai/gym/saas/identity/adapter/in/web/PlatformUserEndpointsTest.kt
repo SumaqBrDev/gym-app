@@ -182,6 +182,55 @@ class PlatformUserEndpointsTest @Autowired constructor(
         createAdmin(superadmin, seedGym().id, adminBody(username)).andExpect(status().isCreated)
     }
 
+    @Test
+    fun `an admin body naming anything but the username and display name is rejected and creates nothing`() {
+        val gym = seedGym()
+        val username = unique("a")
+
+        listOf(
+            """{"username":"$username","displayName":"Owner","role":"SUPERADMIN"}""",
+            """{"username":"$username","displayName":"Owner","gymId":"${UUID.randomUUID()}"}""",
+        ).forEach { body ->
+            createAdmin(superadmin, gym.id, body).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+
+        assertEquals(0, clerk.created.size)
+        assertEquals(0, asSystem { jdbc.queryForObject("select count(*) from app_user where username = ?", Int::class.java, username) })
+    }
+
+    @Test
+    fun `an admin can be created in an INACTIVE gym so a gym is set up before it is activated`() {
+        val gym = seedGym()
+        asSystem { jdbc.update("update gym set status = 'INACTIVE' where id = ?", gym.id) }
+
+        createAdmin(superadmin, gym.id, adminBody()).andExpect(status().isCreated)
+    }
+
+    @Test
+    fun `a key of the superadmin never collides with the same key of the gym's own admin`() {
+        val gym = seedGym()
+        val gymAdmin = seedUser(gym, "GYM_ADMIN")
+        val key = UUID.randomUUID().toString()
+        createAdmin(superadmin, gym.id, adminBody(), key).andExpect(status().isCreated)
+
+        mvc.perform(
+            post("/users").header(HttpHeaders.AUTHORIZATION, bearer(gymAdmin)).header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content("""{"username":"${unique("t")}","displayName":"Coach","role":"TRAINER"}"""),
+        ).andExpect(status().isCreated)
+
+        val stored = checkNotNull(asSystem { jdbc.queryForList("select key from idempotency_key where gym_id = ?", String::class.java, gym.id) })
+        assertEquals(setOf(key, "platform:$key"), stored.toSet())
+    }
+
+    @Test
+    fun `a superadmin key is validated before it is namespaced so it may be 246 characters at most`() {
+        val gym = seedGym()
+
+        createAdmin(superadmin, gym.id, adminBody(), "x".repeat(247)).andExpect(status().isBadRequest)
+        createAdmin(superadmin, gym.id, adminBody(), "has space").andExpect(status().isBadRequest)
+        createAdmin(superadmin, gym.id, adminBody(), "x".repeat(246)).andExpect(status().isCreated)
+    }
+
     // ---- POST /platform/users/{id}/password-reset
 
     @Test

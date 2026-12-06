@@ -1,7 +1,10 @@
 package com.stratai.gym.saas.identity.adapter.`in`.web
 
+import com.fasterxml.jackson.annotation.JsonAnySetter
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.stratai.gym.saas.identity.application.ProvisionResult
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
+import com.stratai.gym.saas.identity.application.ProvisioningException
 import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.shared.GymId
@@ -16,8 +19,23 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
 
-/** Body of `POST /platform/gyms/{id}/admins`; mirrors `CreateGymAdminRequest`. The role is always GYM_ADMIN. */
-data class CreateGymAdminRequest(val username: String, val displayName: String)
+/**
+ * Body of `POST /platform/gyms/{id}/admins`; mirrors `CreateGymAdminRequest`. The role is always GYM_ADMIN and the
+ * gym is the one in the path, so any other property (a `role`, a `gymId`) is remembered and refused instead of being
+ * silently ignored while the caller believes it was applied.
+ */
+data class CreateGymAdminRequest(val username: String, val displayName: String) {
+    @JsonIgnore
+    private var unknownProperties = 0
+
+    @JsonAnySetter
+    @Suppress("UNUSED_PARAMETER")
+    private fun unknown(name: String, value: Any?) {
+        unknownProperties++
+    }
+
+    fun hasUnknownProperties() = unknownProperties > 0
+}
 
 /**
  * The SUPERADMIN's account operations (account-provisioning: Who creates whom, Password regeneration): create the
@@ -36,11 +54,13 @@ class PlatformUserController(
         @PathVariable id: UUID,
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
         @RequestBody request: CreateGymAdminRequest,
-    ): ResponseEntity<ProvisionedUserResponse> =
-        when (val result = provisionUser.provisionGymAdmin(GymId(id), request.username, request.displayName, idempotencyKey)) {
+    ): ResponseEntity<ProvisionedUserResponse> {
+        if (request.hasUnknownProperties()) throw ProvisioningException.Invalid("Only username and displayName are accepted")
+        return when (val result = provisionUser.provisionGymAdmin(GymId(id), request.username, request.displayName, idempotencyKey)) {
             is ProvisionResult.Created -> noStore(HttpStatus.CREATED, ProvisionedUserResponse(result.user.toResponse(), result.initialPassword))
             is ProvisionResult.Replayed -> noStore(HttpStatus.OK, ProvisionedUserResponse(result.user.toResponse(), null))
         }
+    }
 
     @PostMapping("/platform/users/{id}/password-reset")
     fun resetPassword(@PathVariable id: UUID): ResponseEntity<PasswordResetResponse> {

@@ -19,7 +19,8 @@ import org.springframework.web.filter.OncePerRequestFilter
 class AccountBodyLimitFilter : OncePerRequestFilter() {
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean {
-        val path = request.requestURI.removePrefix(request.contextPath)
+        // The path the dispatcher matches: the raw URI still carries path parameters (`/users;x=1`) that routing drops.
+        val path = request.servletPath + (request.pathInfo ?: "")
         return request.method != "POST" || !(path == "/users" || path == "/me/password" || RESET_PATH.matches(path) || ADMINS_PATH.matches(path))
     }
 

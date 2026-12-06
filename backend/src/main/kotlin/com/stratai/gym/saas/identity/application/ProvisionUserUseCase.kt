@@ -124,13 +124,18 @@ class ProvisionUserUseCase(
      * The SUPERADMIN creates the GYM_ADMIN of [gymId] (account-provisioning: Who creates whom). The superadmin has no
      * tenant, so the whole run is bound to the target gym, still as SUPERADMIN: the writes pass row level security as
      * a privileged role and the gym check of [provision] holds. The caller's role is decided before anything is looked up.
+     *
+     * Keys are scoped per gym, and the gym's own admin keys live in the same scope, so the superadmin's keys are stored
+     * under [PLATFORM_KEY_PREFIX]: the same client key can never collide with, or replay, one of the gym admin's. The
+     * client key is validated first, against the room the prefix leaves in the 255 characters of the column.
      */
     fun provisionGymAdmin(gymId: GymId, username: String, displayName: String, idempotencyKey: String): ProvisionResult {
         val caller = TenantContextHolder.require()
         if (!AccessPolicy.canCreateGymAdmin(AccessPrincipal(caller.userId ?: throw ProvisioningException.NotAllowed(), caller.gymId, caller.role))) {
             throw ProvisioningException.NotAllowed()
         }
-        val command = ProvisionUserCommand(gymId, Role.GYM_ADMIN, username, displayName.trim(), null, idempotencyKey)
+        requireValidKey(idempotencyKey, MAX_KEY_LENGTH - PLATFORM_KEY_PREFIX.length)
+        val command = ProvisionUserCommand(gymId, Role.GYM_ADMIN, username, displayName.trim(), null, PLATFORM_KEY_PREFIX + idempotencyKey)
         return TenantContextHolder.with(caller.copy(gymId = gymId)) { provision(command) }
     }
 
@@ -142,15 +147,19 @@ class ProvisionUserUseCase(
         if (command.role == Role.MEMBER && command.membershipValidUntil == null) {
             throw ProvisioningException.Invalid("A member needs a membership end date")
         }
-        if (command.idempotencyKey.length !in 1..MAX_KEY_LENGTH || !command.idempotencyKey.all { it in PRINTABLE_ASCII }) {
-            throw ProvisioningException.Invalid("The idempotency key must have 1 to $MAX_KEY_LENGTH printable ASCII characters without spaces")
-        }
+        requireValidKey(command.idempotencyKey, MAX_KEY_LENGTH)
         // Row level security would turn a foreign gym into an opaque database error; refuse it explicitly.
         if (TenantContextHolder.get()?.gymId != command.gymId) throw ProvisioningException.GymMismatch()
         val start = checkNotNull(tx.execute { begin(command.copy(username = username)) })
         return when (start) {
             is Start.Existing -> ProvisionResult.Replayed(start.user)
             is Start.Register -> registerWithClerk(start.user, start.gymCode)
+        }
+    }
+
+    private fun requireValidKey(key: String, maxLength: Int) {
+        if (key.length !in 1..maxLength || !key.all { it in PRINTABLE_ASCII }) {
+            throw ProvisioningException.Invalid("The idempotency key must have 1 to $maxLength printable ASCII characters without spaces")
         }
     }
 
@@ -327,6 +336,9 @@ class ProvisionUserUseCase(
 
         /** Mirrors the `idempotency_key_length` check of the table. */
         const val MAX_KEY_LENGTH = 255
+
+        /** Namespace of the superadmin's keys within a gym; printable ASCII, so a prefixed key stays a valid key. */
+        const val PLATFORM_KEY_PREFIX = "platform:"
 
         /** Visible ASCII only: no whitespace, control or non-ASCII characters, so a key is safe in headers, logs and storage. */
         val PRINTABLE_ASCII = '!'..'~'

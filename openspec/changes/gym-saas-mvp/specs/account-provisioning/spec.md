@@ -14,6 +14,11 @@ SUPERADMIN MUST create GYM_ADMIN accounts (during gym creation or afterwards). G
 - THEN a Clerk user `fitcentral_ana` and a local MEMBER user in that gym are created
 - AND `must_change_password = true`
 
+#### Scenario: Admin created before the gym is activated
+- GIVEN a gym that is INACTIVE (set up but not yet activated)
+- WHEN the SUPERADMIN creates its GYM_ADMIN
+- THEN the account is created (intended: the gym is prepared before activation; the admin stays blocked with `GYM_INACTIVE` until the gym is activated)
+
 #### Scenario: Trainer cannot create accounts
 - WHEN a TRAINER calls the create-user endpoint
 - THEN the response is 403

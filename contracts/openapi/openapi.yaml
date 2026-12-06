@@ -276,8 +276,9 @@ paths:
           in: header
           required: true
           description: >-
-            Client-chosen key that makes retries of the same request safe; unique per gym. 1 to 255 printable
-            ASCII characters, no whitespace.
+            Client-chosen key that makes retries of the same request safe; unique per gym, in a namespace of its
+            own that no key of the gym's admin can reach. 1 to 246 printable ASCII characters, no whitespace
+            (longer keys are refused with `400`).
           schema:
             type: string
             minLength: 1
@@ -495,6 +496,8 @@ components:
           description: Required for a MEMBER, ignored for a TRAINER.
     CreateGymAdminRequest:
       type: object
+      additionalProperties: false
+      description: The role is always GYM_ADMIN and the gym is the one in the path; any other property is refused with `400`.
       required: [username, displayName]
       properties:
         username:
