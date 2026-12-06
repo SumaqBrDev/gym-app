@@ -25,6 +25,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "403":
           $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -62,7 +64,6 @@ components:
         - VALIDATION_FAILED
         - CONFLICT
         - INTERNAL_ERROR
-        - SERVICE_UNAVAILABLE
     Problem:
       type: object
       description: RFC 9457 problem details with a stable `code` extension.
@@ -81,6 +82,28 @@ components:
           type: string
         code:
           $ref: "#/components/schemas/ErrorCode"
+    ServiceUnavailableProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 503 when a dependency such as the identity
+        provider signing keys is unavailable. It has its own `code` enum so that `ErrorCode`
+        stays closed for the other statuses. Same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [SERVICE_UNAVAILABLE]
   responses:
     Problem:
       description: Error response
@@ -88,3 +111,15 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    ServiceUnavailable:
+      description: A dependency is temporarily unavailable; retry after the indicated delay
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ServiceUnavailableProblem"
