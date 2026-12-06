@@ -2,8 +2,14 @@ spring:
   application:
     name: gym-backend
   datasource:
+    # Runtime connection: restricted role, subject to row level security.
     url: ${DB_URL:jdbc:postgresql://localhost:5432/gym}
     username: ${DB_APP_USER:gym_app}
     password: ${DB_APP_PASSWORD}
+  flyway:
+    # Migrations run as the schema owner so every object (and default privilege) belongs to it.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gym}
+    user: ${DB_OWNER_USER:gym_owner}
+    password: ${DB_OWNER_PASSWORD}
   jpa:
     open-in-view: false
