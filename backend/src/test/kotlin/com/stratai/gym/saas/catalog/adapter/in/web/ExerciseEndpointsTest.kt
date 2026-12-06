@@ -194,6 +194,23 @@ class ExerciseEndpointsTest @Autowired constructor(
     }
 
     @Test
+    fun `clearMedia removes the media of a custom exercise, while an absent or null mediaId keeps it`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val media = seedMedia(gym)
+        val id = json.readTree(call(admin, HttpMethod.POST, "/exercises", customBody("Zzz clear", extra = ""","mediaId":"$media"""")).andExpect(status().isCreated).andReturn().response.contentAsString)["id"].asString()
+
+        call(admin, HttpMethod.PATCH, "/exercises/$id", """{"name":"Zzz clear 2","mediaId":null}""").andExpect(status().isOk).andExpect(jsonPath("$.mediaType").value("VIDEO"))
+        call(admin, HttpMethod.PATCH, "/exercises/$id", """{"clearMedia":false}""").andExpect(status().isOk).andExpect(jsonPath("$.mediaType").value("VIDEO"))
+        call(admin, HttpMethod.PATCH, "/exercises/$id", """{"clearMedia":true,"mediaId":"$media"}""").andExpect(status().isBadRequest)
+        call(admin, HttpMethod.PATCH, "/exercises/$id", """{"clearMedia":true}""")
+            .andExpect(status().isOk).andExpect(jsonPath("$.mediaType").doesNotExist()).andExpect(jsonPath("$.mediaUrl").doesNotExist())
+        assertNull(asSystem { jdbc.queryForObject("select media_id from exercise where id = ?::uuid", UUID::class.java, id) })
+        call(admin, HttpMethod.PATCH, "/exercises/$id", """{"clearMedia":true}""").andExpect(status().isOk)
+        call(admin, HttpMethod.POST, "/exercises", customBody("Zzz create", extra = ""","clearMedia":true""")).andExpect(status().isBadRequest)
+    }
+
+    @Test
     fun `a gym admin creates, edits and deletes custom exercises of their own gym`() {
         val gym = seedGym("es")
         val admin = seedUser(gym, "GYM_ADMIN")

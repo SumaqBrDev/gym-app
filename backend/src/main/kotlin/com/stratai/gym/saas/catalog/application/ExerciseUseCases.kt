@@ -138,13 +138,17 @@ class BrowseExercisesUseCase(
     private fun view(exercise: LocalizedExercise) = ExerciseView(exercise, exercise.mediaId?.let(media::signedGetUrl))
 }
 
-/** What a gym admin sends to create or change a custom exercise; on a change a null field stays as it is. */
+/**
+ * What a gym admin sends to create or change a custom exercise; on a change a null field stays as it is. A null cannot
+ * tell "leave the media" from "remove it", so removing it is the explicit [clearMedia], which cannot come with a [mediaId].
+ */
 data class CustomExerciseCommand(
     val name: String? = null,
     val description: String? = null,
     val muscleGroup: String? = null,
     val equipment: String? = null,
     val mediaId: UUID? = null,
+    val clearMedia: Boolean = false,
 )
 
 /**
@@ -161,6 +165,7 @@ class ManageCustomExercisesUseCase(
 ) {
     fun create(command: CustomExerciseCommand): ExerciseView {
         val gymId = adminGym()
+        if (command.clearMedia) throw ExerciseException.Invalid("clearMedia only applies when changing an exercise")
         val language = languages.languageOf(gymId) ?: throw ExerciseException.NotAllowed()
         val created = validating {
             Exercise(
@@ -181,13 +186,14 @@ class ManageCustomExercisesUseCase(
     fun update(id: UUID, command: CustomExerciseCommand): ExerciseView {
         val gymId = adminGym()
         val current = editable(id, gymId)
+        if (command.clearMedia && command.mediaId != null) throw ExerciseException.Invalid("clearMedia cannot come with a mediaId")
         val (locale, text) = current.translations.entries.first()
         val updated = validating {
             current.copy(
                 muscleGroup = command.muscleGroup?.let(MuscleGroup::parse) ?: current.muscleGroup,
                 equipment = command.equipment?.let(Equipment::parse) ?: current.equipment,
-                mediaId = command.mediaId ?: current.mediaId,
-                mediaType = command.mediaId?.let { media.requireExerciseMedia(gymId, it) } ?: current.mediaType,
+                mediaId = if (command.clearMedia) null else command.mediaId ?: current.mediaId,
+                mediaType = if (command.clearMedia) null else command.mediaId?.let { media.requireExerciseMedia(gymId, it) } ?: current.mediaType,
                 translations = mapOf(locale to ExerciseText.of(command.name ?: text.name, command.description ?: text.description)),
             )
         }

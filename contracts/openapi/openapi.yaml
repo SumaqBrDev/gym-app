@@ -1673,7 +1673,14 @@ components:
         mediaId:
           type: string
           format: uuid
-          description: A READY media with purpose EXERCISE_MEDIA of the caller's gym; it replaces the current one.
+          description: >-
+            A READY media with purpose EXERCISE_MEDIA of the caller's gym; it replaces the current one. An absent or
+            `null` value leaves the media as it is: to remove it send `clearMedia`.
+        clearMedia:
+          type: boolean
+          description: >-
+            `true` removes the media of the exercise. It cannot come with a `mediaId` (`400`). The removed media is
+            deleted later by the cleanup of unused uploads.
     ExerciseTranslation:
       type: object
       additionalProperties: false
