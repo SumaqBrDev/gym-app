@@ -20,6 +20,10 @@ data class ClerkProperties(
      * How the Clerk key set is fetched. Timeouts keep a slow Clerk from holding request threads,
      * the TTL bounds how long a key stays cached and the refetch interval caps how often tokens
      * with an unknown `kid` may make the application call Clerk again (`clerk.jwks.*`).
+     *
+     * Bounds that hold everywhere: timeouts in (0, 10s], TTL in (0, 1h], interval not negative. The
+     * lower bounds of the TTL (30s) and of the interval (5s) are enforced by [ClerkProperties],
+     * which knows whether test mode (`clerk.allow-insecure-issuer`) is on.
      */
     data class Jwks(
         val connectTimeout: Duration = Duration.ofSeconds(2),
@@ -28,9 +32,15 @@ data class ClerkProperties(
         val minRefetchInterval: Duration = Duration.ofSeconds(30),
     ) {
         init {
-            require(connectTimeout.isPositive() && readTimeout.isPositive()) { "clerk.jwks timeouts must be positive" }
-            require(cacheTtl.isPositive()) { "clerk.jwks.cache-ttl must be positive" }
-            // Zero disables the throttle; it exists for tests of key rotation, not for production.
+            require(connectTimeout.isPositive() && connectTimeout <= MAX_TIMEOUT) {
+                "clerk.jwks.connect-timeout must be positive and at most $MAX_TIMEOUT"
+            }
+            require(readTimeout.isPositive() && readTimeout <= MAX_TIMEOUT) {
+                "clerk.jwks.read-timeout must be positive and at most $MAX_TIMEOUT"
+            }
+            require(cacheTtl.isPositive() && cacheTtl <= MAX_CACHE_TTL) {
+                "clerk.jwks.cache-ttl must be positive and at most $MAX_CACHE_TTL"
+            }
             require(!minRefetchInterval.isNegative) { "clerk.jwks.min-refetch-interval must not be negative" }
         }
     }
@@ -54,6 +64,13 @@ data class ClerkProperties(
         require(allowInsecureIssuer || issuer.startsWith("https://", ignoreCase = true)) {
             "CLERK_FRONTEND_API (clerk.frontend-api) must use https (clerk.allow-insecure-issuer exists for tests only)"
         }
+        // Short TTLs and throttles only make sense for tests of key rotation; they are a DoS lever in production.
+        require(allowInsecureIssuer || jwks.minRefetchInterval >= MIN_REFETCH_INTERVAL) {
+            "clerk.jwks.min-refetch-interval must be at least $MIN_REFETCH_INTERVAL (clerk.allow-insecure-issuer exists for tests only)"
+        }
+        require(allowInsecureIssuer || jwks.cacheTtl >= MIN_CACHE_TTL) {
+            "clerk.jwks.cache-ttl must be at least $MIN_CACHE_TTL (clerk.allow-insecure-issuer exists for tests only)"
+        }
         require(parties.isNotEmpty()) { "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) must list at least one origin" }
         require(parties.none { it.contains("\${") }) { "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) is not resolved" }
     }
@@ -62,4 +79,11 @@ data class ClerkProperties(
         val uri = java.net.URI(value)
         uri.scheme in setOf("http", "https") && !uri.host.isNullOrEmpty()
     }.getOrDefault(false)
+
+    private companion object {
+        val MAX_TIMEOUT: Duration = Duration.ofSeconds(10)
+        val MIN_CACHE_TTL: Duration = Duration.ofSeconds(30)
+        val MAX_CACHE_TTL: Duration = Duration.ofHours(1)
+        val MIN_REFETCH_INTERVAL: Duration = Duration.ofSeconds(5)
+    }
 }

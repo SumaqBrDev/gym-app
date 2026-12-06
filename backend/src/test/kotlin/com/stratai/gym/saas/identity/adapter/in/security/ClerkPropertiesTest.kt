@@ -90,6 +90,41 @@ class ClerkPropertiesTest {
         runner.withPropertyValues(*base, "clerk.jwks.min-refetch-interval=-1s").run { assertNotNull(it.startupFailure) }
     }
 
+    private val secure = arrayOf("clerk.frontend-api=https://clerk.example.com", "clerk.allowed-parties=http://localhost:5173")
+    private val insecure = secure + "clerk.allow-insecure-issuer=true"
+
+    @Test
+    fun `the refetch throttle must be at least 5 seconds outside test mode`() {
+        runner.withPropertyValues(*secure, "clerk.jwks.min-refetch-interval=4s").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues(*secure, "clerk.jwks.min-refetch-interval=0s").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues(*secure, "clerk.jwks.min-refetch-interval=5s").run { assertTrue(it.startupFailure == null) }
+        runner.withPropertyValues(*insecure, "clerk.jwks.min-refetch-interval=0s").run { assertTrue(it.startupFailure == null) }
+    }
+
+    @Test
+    fun `the cache ttl must be between 30 seconds and 1 hour`() {
+        runner.withPropertyValues(*secure, "clerk.jwks.cache-ttl=29s").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues(*secure, "clerk.jwks.cache-ttl=3601s").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues(*secure, "clerk.jwks.cache-ttl=30s").run { assertTrue(it.startupFailure == null) }
+        runner.withPropertyValues(*secure, "clerk.jwks.cache-ttl=1h").run { assertTrue(it.startupFailure == null) }
+    }
+
+    @Test
+    fun `a short cache ttl is only accepted in test mode but the 1 hour ceiling always applies`() {
+        runner.withPropertyValues(*insecure, "clerk.jwks.cache-ttl=1s").run { assertTrue(it.startupFailure == null) }
+        runner.withPropertyValues(*insecure, "clerk.jwks.cache-ttl=2h").run { assertNotNull(it.startupFailure) }
+    }
+
+    @Test
+    fun `the jwks timeouts must be positive and at most 10 seconds`() {
+        runner.withPropertyValues(*secure, "clerk.jwks.connect-timeout=11s").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues(*secure, "clerk.jwks.read-timeout=11s").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues(*secure, "clerk.jwks.connect-timeout=0s").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues(*secure, "clerk.jwks.connect-timeout=10s", "clerk.jwks.read-timeout=10s")
+            .run { assertTrue(it.startupFailure == null) }
+        runner.withPropertyValues(*insecure, "clerk.jwks.read-timeout=11s").run { assertNotNull(it.startupFailure) }
+    }
+
     @Test
     fun `an https issuer is accepted without the insecure issuer flag`() {
         runner.withPropertyValues("clerk.frontend-api=https://clerk.example.com", "clerk.allowed-parties=http://localhost:5173")
