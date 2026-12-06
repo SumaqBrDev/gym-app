@@ -33,6 +33,8 @@ create policy app_user_tenant_isolation on app_user
 
 -- Member-only data. `active_program_id` and `avatar_media_id` get their foreign keys when the
 -- program and media tables arrive.
+-- `trainer_id` is only guaranteed to be a user of the same gym by the composite key; that the
+-- user has role TRAINER is checked by the use case that assigns the trainer, not by a trigger.
 create table member_profile (
     user_id                uuid primary key,
     gym_id                 uuid          not null,
