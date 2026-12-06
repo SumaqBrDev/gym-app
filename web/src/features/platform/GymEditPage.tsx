@@ -60,7 +60,7 @@ export function GymEditPage() {
           if (Object.keys(patch).length > 0) mutation.mutate({ id, data: patch });
         }}
       />
-      <GymAdminsPanel gymId={gym.id} />
+      <GymAdminsPanel key={gym.id} gymId={gym.id} />
     </section>
   );
 }

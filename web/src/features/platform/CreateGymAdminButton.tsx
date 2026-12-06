@@ -6,6 +6,7 @@ import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
 import { OneTimePassword } from "../../shared/ui/OneTimePassword";
 import { TextField } from "../../shared/ui/TextField";
+import { useBeforeUnloadGuard } from "../../shared/ui/useBeforeUnloadGuard";
 import { errorCodeOf } from "../../shared/api/apiErrors";
 
 
@@ -77,6 +78,7 @@ export function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
 
   // While a request is in flight the dialog must not unmount: the one-time password would be lost.
   const busy = create.isPending || reset.isPending;
+  useBeforeUnloadGuard(busy || password !== undefined);
   const dismiss = busy ? () => undefined : onClose;
 
   if (password && createdUser) {

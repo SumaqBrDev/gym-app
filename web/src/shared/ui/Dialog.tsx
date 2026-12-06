@@ -14,7 +14,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Accessible modal built on `role="dialog"` (no `<dialog>.showModal`), rendered in a portal on `document.body`.
  * Labelled, focus trapped (Tab and Shift+Tab wrap, even when focus sits on the panel or outside it), the rest of the
  * page is made `inert` while open, Escape is reported to the owner, and focus returns to the previously focused
- * element on unmount. A change of `title` marks a view switch and keeps focus inside. Mount it to open, unmount it to close.
+ * element on unmount. Focus lost inside the dialog (control removed or disabled, view switch, error shown) moves back to the first control. Mount it to open, unmount it to close.
  */
 export function Dialog({ title, onEscape, children }: DialogProps) {
   const titleId = useId();
@@ -69,11 +69,16 @@ export function Dialog({ title, onEscape, children }: DialogProps) {
     };
   }, []);
 
-  // A new title means a new view: if the control that held focus was removed, move focus into the new content.
+  // After any render, if focus was lost (its control was removed or disabled, e.g. a pending state started or ended,
+  // an error appeared, or the view switched) move it to the first control so keyboard users are never stranded.
   useEffect(() => {
     const panel = panelRef.current;
-    if (panel && !panel.contains(document.activeElement)) (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
-  }, [title]);
+    if (!panel) return;
+    const active = document.activeElement;
+    const lost = !(active instanceof HTMLElement) || !panel.contains(active) || active === panel || active.matches(":disabled");
+    const first = panel.querySelector<HTMLElement>(FOCUSABLE);
+    if (lost) (first ?? panel).focus();
+  });
 
   return createPortal(
     <div ref={overlayRef} className="fixed inset-0 z-10 flex items-end justify-center bg-black/40 p-gutter-md md:items-center">

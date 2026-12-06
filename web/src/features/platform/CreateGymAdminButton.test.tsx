@@ -234,4 +234,20 @@ describe("CreateGymAdminButton", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
   });
+  it("asks the browser to confirm leaving the page while the password shows, not before", async () => {
+    createReplies(created);
+    const unloadBlocked = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const { actor } = await openDialog();
+    expect(unloadBlocked()).toBe(false);
+    await submit(actor);
+
+    expect(await screen.findByText("S3cret-pass")).toBeInTheDocument();
+    expect(unloadBlocked()).toBe(true);
+    await actor.click(screen.getByRole("button", { name: "I've saved it" }));
+    await waitFor(() => expect(unloadBlocked()).toBe(false));
+  });
 });

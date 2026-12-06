@@ -121,4 +121,20 @@ describe("Dialog", () => {
 
     expect(screen.getByRole("button", { name: "finish" })).toHaveFocus();
   });
+  it("restores focus to the first control when a pending state ends or an error appears without a title change", async () => {
+    const user = userEvent.setup();
+    function Pending() {
+      const [state, setState] = useState<"idle" | "pending" | "failed">("idle");
+      return (
+        <Dialog title="Stable title" onEscape={() => undefined}>
+          {state === "pending" ? <p>working</p> : <button type="button" onClick={() => { setState("pending"); setTimeout(() => setState("failed"), 0); }}>send</button>}
+          {state === "failed" ? <p role="alert">failed</p> : null}
+        </Dialog>
+      );
+    }
+    render(<Pending />);
+    await user.click(screen.getByRole("button", { name: "send" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "send" })).toHaveFocus();
+  });
 });
