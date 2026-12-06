@@ -444,6 +444,41 @@ class ProvisionUserUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `a command for another gym than the bound tenant is refused before anything is written`() {
+        val (tenantGym, _) = seedGym()
+        val (otherGym, _) = seedGym()
+        val command = ProvisionUserCommand(otherGym, Role.TRAINER, "ana", "Ana", null, UUID.randomUUID().toString())
+
+        TenantContextHolder.with(TenantContext(tenantGym, UserId(UUID.randomUUID()), Role.GYM_ADMIN)) {
+            assertFailsWith<ProvisioningException.GymMismatch> { useCase.provision(command) }
+        }
+        TenantContextHolder.with(TenantContext(null, UserId(UUID.randomUUID()), Role.SUPERADMIN)) {
+            assertFailsWith<ProvisioningException.GymMismatch> { useCase.provision(command) }
+        }
+
+        assertTrue(clerk.created.isEmpty())
+        assertTrue(rows(otherGym).isEmpty())
+    }
+
+    @Test
+    fun `the request fingerprint cannot collide when a field contains the separator`() {
+        val gym = GymId(UUID.randomUUID())
+        val a = ProvisionUserCommand(gym, Role.TRAINER, "a|b", "c", null, "k")
+        val b = ProvisionUserCommand(gym, Role.TRAINER, "a", "b|c", null, "k")
+
+        assertNotEquals(requestFingerprint(a), requestFingerprint(b))
+        assertEquals(requestFingerprint(a), requestFingerprint(a.copy(idempotencyKey = "another")), "the key is not part of the request")
+    }
+
+    @Test
+    fun `the username format duplicated here is the one tenancy enforces`() {
+        val field = Class.forName("com.stratai.gym.saas.tenancy.domain.Username").getDeclaredField("FORMAT")
+        field.isAccessible = true
+
+        assertEquals((field.get(null) as Regex).pattern, USERNAME_FORMAT.pattern)
+    }
+
+    @Test
     fun `a member needs a membership end date and platform roles cannot be provisioned`() {
         val (gym, _) = seedGym()
         val member = ProvisionUserCommand(gym, Role.MEMBER, "ana", "Ana", null, "k")

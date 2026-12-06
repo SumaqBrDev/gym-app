@@ -5,6 +5,7 @@ import com.stratai.gym.saas.identity.domain.PasswordGenerator
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserChanged
 import com.stratai.gym.saas.shared.UserId
 import java.security.MessageDigest
@@ -48,8 +49,27 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
 
     class GymNotFound : ProvisioningException("Gym not found")
 
+    /** The command targets a gym other than the tenant the request runs for; nothing was written. */
+    class GymMismatch : ProvisioningException("The gym does not match the request's tenant")
+
     /** Clerk or the local write failed; the request may be retried (same idempotency key to resume). */
     class Unavailable(message: String) : ProvisioningException(message)
+}
+
+/**
+ * Mirrors `tenancy.domain.Username` (design D11), which this module cannot import until tenancy exposes it.
+ * A test compares the two patterns, so a change on one side fails the build until the other follows.
+ */
+internal val USERNAME_FORMAT = Regex("^[a-z0-9.]{3,30}$")
+
+/**
+ * SHA-256 of what identifies a request apart from its key. Fields are length-prefixed, not joined with a
+ * separator, so a value containing the separator cannot shift into the next field and collide.
+ */
+internal fun requestFingerprint(command: ProvisionUserCommand): String {
+    val fields = listOf(command.role, command.username, command.displayName, command.membershipValidUntil)
+    val canonical = fields.joinToString("") { field -> field?.toString()?.let { "${it.length}:$it" } ?: "-" }
+    return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray()).joinToString("") { "%02x".format(it) }
 }
 
 /**
@@ -65,7 +85,12 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
  * - Clerk holds the username: if the user is ours (an earlier answer was lost) it is replaced so the
  *   caller gets a password that works; otherwise the local user is removed and the request conflicts.
  * - Clerk is unavailable: the user stays FAILED for the reconciler; the same idempotency key resumes it.
- * - Linking the local user fails after Clerk created the user: the Clerk user is deleted, the user FAILED.
+ * - Linking the local user fails after Clerk created the user: the Clerk user is deleted, the user FAILED,
+ *   unless a read-back shows the link did commit (then it is a success).
+ * - Any other unexpected failure in the Clerk step marks the user FAILED too; a PENDING user nobody touched
+ *   for [pendingTimeout] is resumable as well.
+ * - Resuming locks the user row and flips it with a conditional update, so concurrent retries of one key
+ *   produce one winner and replays.
  *
  * Runs in the request's tenant context (bound before the first step); passwords are never logged.
  */
@@ -89,6 +114,8 @@ class ProvisionUserUseCase(
         require(command.role != Role.MEMBER || command.membershipValidUntil != null) {
             "A member needs a membership end date"
         }
+        // Row level security would turn a foreign gym into an opaque database error; refuse it explicitly.
+        if (TenantContextHolder.get()?.gymId != command.gymId) throw ProvisioningException.GymMismatch()
         val start = checkNotNull(tx.execute { begin(command.copy(username = username)) })
         return when (start) {
             is Start.Existing -> ProvisionResult.Replayed(start.user)
@@ -243,10 +270,7 @@ class ProvisionUserUseCase(
         events.publishEvent(UserChanged(id))
     }
 
-    private fun fingerprint(command: ProvisionUserCommand): String {
-        val canonical = listOf(command.role, command.username, command.displayName, command.membershipValidUntil).joinToString("|")
-        return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray()).joinToString("") { "%02x".format(it) }
-    }
+    private fun fingerprint(command: ProvisionUserCommand) = requestFingerprint(command)
 
     private sealed interface Start {
         data class Existing(val user: AppUser) : Start
@@ -256,9 +280,6 @@ class ProvisionUserUseCase(
     private companion object {
         const val MAX_ATTEMPTS = 3
         val PROVISIONABLE_ROLES = setOf(Role.MEMBER, Role.TRAINER, Role.GYM_ADMIN)
-
-        /** Mirrors `tenancy.domain.Username` (design D11), which this module cannot import until tenancy exposes it. */
-        val USERNAME_FORMAT = Regex("^[a-z0-9.]{3,30}$")
         val logger = LoggerFactory.getLogger(ProvisionUserUseCase::class.java)
     }
 }
