@@ -10,8 +10,9 @@ import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserChanged
 import java.time.Duration
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Service
+import org.springframework.transaction.event.TransactionPhase
+import org.springframework.transaction.event.TransactionalEventListener
 
 /** Outbound port loading the caller of a request. Runs in its own transaction, as the `SYSTEM` role. */
 fun interface PrincipalLoader {
@@ -22,7 +23,9 @@ fun interface PrincipalLoader {
 /**
  * Resolves the caller of every request from a 60 s cache (design D6). Worst-case staleness after a
  * change nobody announced is the TTL; [GymStatusChanged] and [UserChanged] drop the affected
- * entries at once. Unmapped subjects are never cached, so a user created a moment ago is found.
+ * entries once the publishing transaction commits (a rollback evicts nothing; evicting earlier would let
+ * a concurrent request re-cache the old row), or at once outside a transaction. Unmapped subjects are never
+ * cached, so a user created a moment ago is found.
  */
 @Service
 class PrincipalDirectory(private val loader: PrincipalLoader, ticker: Ticker) {
@@ -42,14 +45,16 @@ class PrincipalDirectory(private val loader: PrincipalLoader, ticker: Ticker) {
      * reads the context at that moment).
      */
     fun resolve(clerkUserId: String): PrincipalSnapshot? =
+        // asMap().computeIfAbsent, not cache.get(key, loader): a null result is not stored, so misses are never cached
+        // (Kotlin also rejects a nullable loader for cache.get).
         cache.asMap().computeIfAbsent(clerkUserId) { TenantContextHolder.with(SYSTEM) { loader.load(it) } }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     fun on(event: GymStatusChanged) {
         cache.asMap().values.removeIf { it.gymId == event.gymId }
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     fun on(event: UserChanged) {
         cache.asMap().values.removeIf { it.userId == event.userId }
     }
