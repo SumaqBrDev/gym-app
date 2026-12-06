@@ -477,6 +477,15 @@
         "reload": "Reload",
         "saveBlocked": "Saving is disabled until you reload the latest version, because saving replaces the whole program.",
         "maybeNotSaved": "The program was not saved. Saving replaces the whole program, so it is safe to try again."
+      },
+      "delete": {
+        "button": "Delete program",
+        "title": "Delete program",
+        "intro": "Delete \"{{name}}\"? It will disappear from the member's programs. Its history is kept.",
+        "activeWarning": "The member follows this program, so they will have no active program after it is deleted.",
+        "confirm": "Delete",
+        "confirming": "Deleting...",
+        "gone": "This program was already deleted."
       }
     }
   },

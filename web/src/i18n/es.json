@@ -477,6 +477,15 @@
         "reload": "Recargar",
         "saveBlocked": "Guardar está deshabilitado hasta que recargues la última versión, porque guardar reemplaza el programa completo.",
         "maybeNotSaved": "El programa no se guardó. Guardar reemplaza el programa completo, así que es seguro intentarlo de nuevo."
+      },
+      "delete": {
+        "button": "Eliminar programa",
+        "title": "Eliminar programa",
+        "intro": "¿Eliminar \"{{name}}\"? Dejará de aparecer entre los programas del socio. Su historial se conserva.",
+        "activeWarning": "El socio sigue este programa, así que se quedará sin programa activo cuando se elimine.",
+        "confirm": "Eliminar",
+        "confirming": "Eliminando...",
+        "gone": "Este programa ya fue eliminado."
       }
     }
   },

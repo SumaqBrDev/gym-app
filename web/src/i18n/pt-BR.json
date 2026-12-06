@@ -477,6 +477,15 @@
         "reload": "Recarregar",
         "saveBlocked": "Salvar está desativado até você recarregar a versão mais recente, porque salvar substitui o programa inteiro.",
         "maybeNotSaved": "O programa não foi salvo. Salvar substitui o programa inteiro, então é seguro tentar de novo."
+      },
+      "delete": {
+        "button": "Excluir programa",
+        "title": "Excluir programa",
+        "intro": "Excluir \"{{name}}\"? Ele deixará de aparecer entre os programas do aluno. O histórico é mantido.",
+        "activeWarning": "O aluno segue este programa, então ficará sem programa ativo depois que ele for excluído.",
+        "confirm": "Excluir",
+        "confirming": "Excluindo...",
+        "gone": "Este programa já foi excluído."
       }
     }
   },
