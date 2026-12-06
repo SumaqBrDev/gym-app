@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { Route, Routes } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getGetGymQueryKey } from "../../shared/api/generated/platform/platform";
 import { configureApi } from "../../shared/api/mutator";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { GymListPage } from "./GymListPage";
@@ -94,6 +95,21 @@ describe("GymListPage activation", () => {
     await waitFor(() => expect(calls).toBe(1));
     expect(await screen.findByText("Inactive")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Activate Fit Central" })).toBeInTheDocument();
+  });
+
+  it("also invalidates the cached gym detail so the edit form never shows the old status", async () => {
+    server.use(
+      http.get(`${BASE}/platform/gyms`, () => HttpResponse.json({ items: [fit] })),
+      http.post(`${BASE}/platform/gyms/g1:deactivate`, () => HttpResponse.json({ ...fit, status: "INACTIVE" })),
+    );
+    const view = await renderList();
+    view.queryClient.setQueryData(getGetGymQueryKey("g1"), fit);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Deactivate Fit Central" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(view.queryClient.getQueryState(getGetGymQueryKey("g1"))?.isInvalidated).toBe(true));
   });
 
   it("does nothing when the confirmation is cancelled", async () => {

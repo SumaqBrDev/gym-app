@@ -21,7 +21,7 @@ export function GymEditPage() {
           queryClient.invalidateQueries({ queryKey: getListGymsQueryKey() }),
           queryClient.invalidateQueries({ queryKey: getGetGymQueryKey(id) }),
         ]);
-        void navigate("/platform/gyms");
+        void navigate("/platform/gyms", { state: { saved: true } });
       },
     },
   });

@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import type { Gym } from "../../shared/api/generated/model";
-import { getListGymsQueryKey, useActivateGym, useDeactivateGym, useListGyms } from "../../shared/api/generated/platform/platform";
+import { getGetGymQueryKey, getListGymsQueryKey, useActivateGym, useDeactivateGym, useListGyms } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
 import { LinkButton } from "../../shared/ui/LinkButton";
 import { errorCodeOf } from "./apiErrors";
@@ -21,7 +21,15 @@ function GymRow({ gym }: Readonly<{ gym: Gym }>) {
   const confirmRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const activating = gym.status === "INACTIVE";
-  const options = { mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListGymsQueryKey() }) } };
+  const options = {
+    mutation: {
+      onSuccess: () =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: getListGymsQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getGetGymQueryKey(gym.id) }),
+        ]),
+    },
+  };
   const activate = useActivateGym(options);
   const deactivate = useDeactivateGym(options);
   const mutation = activating ? activate : deactivate;
@@ -77,11 +85,21 @@ export function GymListPage() {
   const { t } = useTranslation();
   const { data, error, refetch } = useListGyms();
   const code = errorCodeOf(error);
+  const location = useLocation();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const savedBefore = (location.state as { saved?: boolean } | null)?.saved === true;
+
+  // After a successful create/edit save the form unmounts: move focus to the heading so the context change is announced.
+  useEffect(() => {
+    if (savedBefore) headingRef.current?.focus();
+  }, [savedBefore]);
 
   return (
     <section className="flex flex-col gap-gutter-lg">
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <h1 className="font-headline text-headline-lg text-light-primary">{t("platform.gyms.title")}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="font-headline text-headline-lg text-light-primary focus:outline-none">
+          {t("platform.gyms.title")}
+        </h1>
         <LinkButton to="/platform/gyms/new">{t("platform.gyms.new")}</LinkButton>
       </div>
       {!data && code ? (

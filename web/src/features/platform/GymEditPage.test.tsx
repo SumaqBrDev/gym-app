@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { configureApi } from "../../shared/api/mutator";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { GymEditPage } from "./GymEditPage";
+import { GymListPage } from "./GymListPage";
 
 const BASE = "http://api.test";
 const server = setupServer();
@@ -59,6 +60,27 @@ describe("GymEditPage", () => {
 
     expect(await screen.findByText("gym list page")).toBeInTheDocument();
     expect(body).toEqual({ name: "Fit Central Lima" });
+  });
+
+  it("moves focus to the list heading after a successful save", async () => {
+    server.use(
+      http.patch(`${BASE}/platform/gyms/g1`, () => HttpResponse.json({ ...gym, name: "Fit Central 2" })),
+      http.get(`${BASE}/platform/gyms`, () => HttpResponse.json({ items: [gym] })),
+    );
+    server.use(http.get(`${BASE}/platform/gyms/g1`, () => HttpResponse.json(gym)));
+    await renderWithProviders(
+      <Routes>
+        <Route path="/platform/gyms/:id" element={<GymEditPage />} />
+        <Route path="/platform/gyms" element={<GymListPage />} />
+      </Routes>,
+      { route: "/platform/gyms/g1" },
+    );
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText("Name"), " 2");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("heading", { name: "Gyms" })).toHaveFocus();
   });
 
   it("treats a whitespace-only name change as no change", async () => {

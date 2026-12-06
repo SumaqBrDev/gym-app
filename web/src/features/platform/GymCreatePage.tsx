@@ -18,7 +18,7 @@ export function GymCreatePage() {
     mutation: {
       onSuccess: async () => {
         await queryClient.invalidateQueries({ queryKey: getListGymsQueryKey() });
-        void navigate("/platform/gyms");
+        void navigate("/platform/gyms", { state: { saved: true } });
       },
     },
   });
