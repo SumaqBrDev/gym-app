@@ -3,10 +3,16 @@ package com.stratai.gym.saas.identity.adapter.`in`.security
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpHeaders
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.web.cors.CorsConfiguration
+import org.springframework.web.cors.CorsConfigurationSource
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource
+
+private const val CORS_PREFLIGHT_MAX_AGE_SECONDS = 3600L
 
 /**
  * Stateless JWT resource server for Clerk session tokens (design D5). Every endpoint requires a
@@ -20,9 +26,27 @@ class SecurityConfig {
     @Bean
     fun jwtDecoder(clerk: ClerkProperties): JwtDecoder = ClerkJwtDecoder.create(clerk)
 
+    /**
+     * Browsers (the admin and superadmin web apps) may call the API only from the configured Clerk
+     * parties. The bearer token travels in a header, so credentials (cookies) are never allowed.
+     */
+    @Bean
+    fun corsConfigurationSource(clerk: ClerkProperties): CorsConfigurationSource {
+        val configuration = CorsConfiguration().apply {
+            allowedOrigins = clerk.parties.toList()
+            allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+            allowedHeaders = listOf(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT_LANGUAGE)
+            allowCredentials = false
+            maxAge = CORS_PREFLIGHT_MAX_AGE_SECONDS
+        }
+        return UrlBasedCorsConfigurationSource().apply { registerCorsConfiguration("/**", configuration) }
+    }
+
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain =
         http
+            // Runs before authentication, so a preflight (which carries no token) is answered by the CORS filter.
+            .cors { }
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { it.anyRequest().authenticated() }

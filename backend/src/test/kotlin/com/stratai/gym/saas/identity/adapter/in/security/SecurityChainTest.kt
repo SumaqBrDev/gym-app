@@ -15,7 +15,10 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.test.web.servlet.MockMvc
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.containsStringIgnoringCase
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
@@ -54,6 +57,51 @@ class SecurityChainTest @Autowired constructor(
         mvc.perform(get("/test-only/denied"))
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+    }
+
+    private fun preflight(origin: String, method: String = "GET", headers: String = "authorization") =
+        options("/anything")
+            .header(HttpHeaders.ORIGIN, origin)
+            .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, method)
+            .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, headers)
+
+    @Test
+    fun `a preflight from an allowed origin succeeds without authentication`() {
+        mvc.perform(preflight(TestJwts.ALLOWED_PARTY))
+            .andExpect(status().isOk)
+            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, TestJwts.ALLOWED_PARTY))
+            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, containsString("PATCH")))
+            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, containsStringIgnoringCase("Authorization")))
+            .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS))
+    }
+
+    @Test
+    fun `every configured party is an allowed origin`() {
+        mvc.perform(preflight(TestJwts.OTHER_ALLOWED_PARTY))
+            .andExpect(status().isOk)
+            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, TestJwts.OTHER_ALLOWED_PARTY))
+    }
+
+    @Test
+    fun `a preflight from an origin outside the allowlist is rejected`() {
+        mvc.perform(preflight("https://evil.example.com"))
+            .andExpect(status().isForbidden)
+            .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN))
+    }
+
+    @Test
+    fun `a preflight asking for a method or header that is not allowed is rejected`() {
+        mvc.perform(preflight(TestJwts.ALLOWED_PARTY, method = "TRACE")).andExpect(status().isForbidden)
+        mvc.perform(preflight(TestJwts.ALLOWED_PARTY, headers = "x-custom-header")).andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `an actual request from a disallowed origin is rejected even with a valid token`() {
+        mvc.perform(
+            get("/anything")
+                .header(HttpHeaders.ORIGIN, "https://evil.example.com")
+                .header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))),
+        ).andExpect(status().isForbidden)
     }
 
     @Test
