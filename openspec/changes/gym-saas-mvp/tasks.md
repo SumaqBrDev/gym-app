@@ -174,9 +174,9 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 - [x] 13.1 RED/GREEN: `V13__training.sql` (V5 in the original plan; V12 was the latest); log/unlog exercise with `scheduled_date` today or yesterday else 422 `LOG_DATE_NOT_ALLOWED` (workout-tracking: Log completed exercise, Log date rules)
 - [x] 13.2 RED/GREEN: attendance endpoint, `GET /members/{id}/today` with make-up, read-only enforcement (Attendance, Today's workout view, Read-only and tenancy) [PR 13a ends]
-- [ ] 13.3 RED/GREEN: `PeriodResolver` week Mon-Sun / calendar month in gym tz, DST/UTC edge tests (progress-metrics: Periods)
-- [ ] 13.4 RED/GREEN: `ProgressCalculator` planned/executed/percent cap, `NO_ACTIVE_PROGRAM`, `NOTHING_PLANNED`, mid-period switch (Planned count, Executed count, Percentage and cap, No-program and zero-plan states, Switching the active program mid-period)
-- [ ] 13.5 RED/GREEN: SQL `ProgressReadModel`, `GET /members/{id}/progress`, attendance metric, `GET /trainer/members?include=monthlyProgress` (Attendance metric, Access and tenancy, Trainer overview)
+- [x] 13.3 RED/GREEN: `PeriodResolver` week Mon-Sun / calendar month in gym tz, DST/UTC edge tests (progress-metrics: Periods)
+- [x] 13.4 RED/GREEN: `ProgressCalculator` planned/executed/percent cap, `NO_PROGRAM`, `NO_PLAN` (spec names; the design said `NO_ACTIVE_PROGRAM`/`NOTHING_PLANNED`), mid-period switch (Planned count, Executed count, Percentage and cap, No-program and zero-plan states, Switching the active program mid-period)
+- [ ] 13.5 RED/GREEN: SQL `ProgressReadModel`, `GET /members/{id}/progress`, attendance metric, `GET /trainer/members?include=monthlyProgress` (Attendance metric, Access and tenancy, Trainer overview). PR 13b done: SQL read model, `GET /members/{id}/progress`, attendance metric, access and isolation. Left for PR 13c: `GET /trainer/members?include=monthlyProgress` (needs an identity port listing a trainer's members and a batch read of schedules and counts, so there is no N+1) [PR 13b ends; 13.5 closes with 13c]
 
 ## Phase 14: Body data and photos API (PR 14)
 
