@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.catalog.adapter.out.persistence
 
+import com.stratai.gym.saas.catalog.application.ExerciseException
 import com.stratai.gym.saas.catalog.application.ExerciseFilter
 import com.stratai.gym.saas.catalog.application.ExerciseRepository
 import com.stratai.gym.saas.catalog.application.LocalizedExercise
@@ -12,6 +13,7 @@ import com.stratai.gym.saas.catalog.domain.MuscleGroup
 import com.stratai.gym.saas.shared.GymId
 import java.sql.ResultSet
 import java.util.UUID
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
@@ -62,18 +64,22 @@ class JdbcExerciseRepository(private val jdbc: JdbcTemplate) : ExerciseRepositor
     }
 
     override fun insert(exercise: Exercise) {
-        jdbc.update(
-            "insert into exercise (id, gym_id, muscle_group, equipment, media_id, media_type) values (?, ?, ?, ?, ?, ?)",
-            exercise.id, exercise.gymId?.value, exercise.muscleGroup.code, exercise.equipment.code, exercise.mediaId, exercise.mediaType?.name,
-        )
+        linkingMedia {
+            jdbc.update(
+                "insert into exercise (id, gym_id, muscle_group, equipment, media_id, media_type) values (?, ?, ?, ?, ?, ?)",
+                exercise.id, exercise.gymId?.value, exercise.muscleGroup.code, exercise.equipment.code, exercise.mediaId, exercise.mediaType?.name,
+            )
+        }
         upsertTranslations(exercise)
     }
 
     override fun update(exercise: Exercise) {
-        jdbc.update(
-            "update exercise set muscle_group = ?, equipment = ?, media_id = ?, media_type = ?, version = version + 1 where id = ?",
-            exercise.muscleGroup.code, exercise.equipment.code, exercise.mediaId, exercise.mediaType?.name, exercise.id,
-        )
+        linkingMedia {
+            jdbc.update(
+                "update exercise set muscle_group = ?, equipment = ?, media_id = ?, media_type = ?, version = version + 1 where id = ?",
+                exercise.muscleGroup.code, exercise.equipment.code, exercise.mediaId, exercise.mediaType?.name, exercise.id,
+            )
+        }
         upsertTranslations(exercise)
     }
 
@@ -83,6 +89,21 @@ class JdbcExerciseRepository(private val jdbc: JdbcTemplate) : ExerciseRepositor
 
     override fun archive(id: UUID) {
         jdbc.update("update exercise set archived_at = now(), version = version + 1 where id = ? and archived_at is null", id)
+    }
+
+    /**
+     * The media foreign key refuses a media the cleanup deleted after the use case checked it; that is a media that cannot
+     * be used, like any other, not a server error.
+     */
+    private fun linkingMedia(write: () -> Unit) {
+        try {
+            write()
+        } catch (e: DataIntegrityViolationException) {
+            if (e.message?.contains("exercise_media_id_fkey") == true) {
+                throw ExerciseException.Invalid("mediaId must be a completed exercise media of the same scope as the exercise")
+            }
+            throw e
+        }
     }
 
     private fun upsertTranslations(exercise: Exercise) = exercise.translations.forEach { (locale, text) ->

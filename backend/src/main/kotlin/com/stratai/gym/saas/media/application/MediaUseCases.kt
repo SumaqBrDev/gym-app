@@ -149,9 +149,16 @@ class CompleteMediaUploadUseCase(
 
     private fun matches(media: MediaObject, stored: StoredObject) = stored.sizeBytes == media.sizeBytes && stored.contentType == media.contentType
 
+    /**
+     * When nothing was marked the media is read again: another completion may have made it READY (answered as it is), or
+     * the cleanup may have reaped it meanwhile, which looks like any other upload that does not exist.
+     */
     private fun markReady(pending: MediaObject, stored: StoredObject): MediaObject {
-        tx.executeWithoutResult { media.markReady(pending.id, stored.etag) }
-        return pending.copy(status = MediaStatus.READY, etag = stored.etag)
+        val settled = tx.execute {
+            if (media.markReady(pending.id, stored.etag)) pending.copy(status = MediaStatus.READY, etag = stored.etag)
+            else media.findById(pending.id)?.takeIf { it.status == MediaStatus.READY }
+        }
+        return settled ?: throw MediaException.NotFound()
     }
 
     /**
