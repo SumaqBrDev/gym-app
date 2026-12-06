@@ -24,7 +24,7 @@ describe("ResetPasswordDialog", () => {
   // Unmounting an active guard asks the browser to step back; let that settle so it cannot leak into the next test.
   afterEach(async () => {
     cleanup();
-    await waitFor(() => expect((window.history.state as { navGuard?: boolean } | null)?.navGuard).not.toBe(true));
+    await waitFor(() => expect((window.history.state as { navGuard?: string } | null)?.navGuard).toBeUndefined());
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
