@@ -81,7 +81,31 @@ data class ClerkProperties(
         }
         require(parties.isNotEmpty()) { "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) must list at least one origin" }
         require(parties.none { it.contains("\${") }) { "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) is not resolved" }
+        parties.forEach { party ->
+            require(isOrigin(party)) {
+                "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) entry '$party' must be an origin: scheme://host[:port] " +
+                    "with no path, query, fragment or user info (wildcards and 'null' are not origins)"
+            }
+            require(allowInsecureIssuer || party.startsWith("https://", ignoreCase = true)) {
+                "CLERK_ALLOWED_PARTIES (clerk.allowed-parties) entry '$party' must use https (clerk.allow-insecure-issuer exists for tests only)"
+            }
+        }
     }
+
+    /**
+     * True for exactly `http(s)://host[:port]`. An origin has no path (not even a trailing slash),
+     * query, fragment or user info, and `*` or `null` are never origins: an entry that is not
+     * an origin would never match a browser's `Origin` header or, worse, would match too much.
+     */
+    private fun isOrigin(value: String): Boolean = runCatching {
+        val uri = java.net.URI(value)
+        uri.scheme?.lowercase() in setOf("http", "https") &&
+            !uri.host.isNullOrEmpty() &&
+            uri.rawPath.isNullOrEmpty() &&
+            uri.rawQuery == null &&
+            uri.rawFragment == null &&
+            uri.rawUserInfo == null
+    }.getOrDefault(false)
 
     private fun isAbsoluteHttpUri(value: String): Boolean = runCatching {
         val uri = java.net.URI(value)

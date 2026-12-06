@@ -90,6 +90,13 @@ class SecurityChainTest @Autowired constructor(
     }
 
     @Test
+    fun `a preflight from the null origin is rejected`() {
+        mvc.perform(preflight("null"))
+            .andExpect(status().isForbidden)
+            .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN))
+    }
+
+    @Test
     fun `a preflight asking for a method or header that is not allowed is rejected`() {
         mvc.perform(preflight(TestJwts.ALLOWED_PARTY, method = "TRACE")).andExpect(status().isForbidden)
         mvc.perform(preflight(TestJwts.ALLOWED_PARTY, headers = "x-custom-header")).andExpect(status().isForbidden)
