@@ -1,4 +1,4 @@
-import { configure, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { Route, Routes } from "react-router";
@@ -6,9 +6,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { configureApi } from "../../shared/api/mutator";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { SessionGate } from "./SessionGate";
-
-// Rendering a lazy area still takes a moment under load; the assertions stay the same, only the wait grows.
-configure({ asyncUtilTimeout: 5000 });
 
 const BASE = "http://api.test";
 const signOut = vi.hoisted(() => vi.fn());
