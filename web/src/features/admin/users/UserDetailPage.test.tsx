@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { Route, Routes } from "react-router";
+import { Link, Route, Routes } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { configureApi } from "../../../shared/api/mutator";
 import { renderWithProviders } from "../../../test/renderWithProviders";
@@ -120,6 +120,28 @@ describe("UserDetailPage", () => {
     expect(bodies).toEqual([{ displayName: "Beatriz Diaz" }]);
     expect(screen.getByLabelText("Display name")).toHaveValue("Beatriz Diaz");
     expect(screen.getByText("Name saved.")).toBeInTheDocument();
+  });
+
+  it("does not carry an unsaved name draft over to another user", async () => {
+    users.m2 = { ...users.m2!, displayName: "Carla Gil" };
+    await renderWithProviders(
+      <>
+        <Link to="/admin/members/m1">first member</Link>
+        <Link to="/admin/members/m2">other member</Link>
+        <Routes><Route path="/admin/members/:id" element={<UserDetailPage role="MEMBER" />} /></Routes>
+      </>,
+      { route: "/admin/members/m1" },
+    );
+    const actor = userEvent.setup();
+    await screen.findByRole("heading", { name: "Bea Diaz" });
+    await actor.click(screen.getByRole("link", { name: "other member" }));
+    await screen.findByRole("heading", { name: "Carla Gil" });
+    await actor.click(screen.getByRole("link", { name: "first member" }));
+    await actor.type(await screen.findByLabelText("Display name"), " draft");
+    await actor.click(screen.getByRole("link", { name: "other member" }));
+
+    expect(await screen.findByRole("heading", { name: "Carla Gil" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Display name")).toHaveValue("Carla Gil");
   });
 
   it("rejects an empty display name without calling the API", async () => {

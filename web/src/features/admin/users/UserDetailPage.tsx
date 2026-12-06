@@ -115,7 +115,7 @@ export function UserDetailPage({ role }: Readonly<{ role: ManagedRole }>) {
           </>
         ) : null}
       </dl>
-      <RenameForm user={user} />
+      <RenameForm key={user.id} user={user} />
       {resetting ? (
         <ResetPasswordDialog
           username={user.username}

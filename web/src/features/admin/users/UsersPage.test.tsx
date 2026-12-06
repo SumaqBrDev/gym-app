@@ -100,6 +100,37 @@ describe("UsersPage", () => {
     expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
   });
 
+  it("keeps the current page while typing and only goes back to the first page when the debounced query changes", async () => {
+    const requests = listReplies((params) => page([member(Number(params.get("offset")) + 1)], 45, Number(params.get("offset"))));
+    await renderWithProviders(<UsersPage role="MEMBER" />);
+    const actor = userEvent.setup();
+    await screen.findByText("Member 1");
+    await actor.click(screen.getByRole("button", { name: "Next page" }));
+    await screen.findByText("Member 21");
+    const before = requests.length;
+    await actor.type(screen.getByLabelText("Search"), "ana");
+
+    expect(requests).toHaveLength(before);
+    await waitFor(() => expect(requests.at(-1)!.get("q")).toBe("ana"));
+    expect(requests.at(-1)!.get("offset")).toBe("0");
+    expect(requests.slice(before).every((params) => params.get("q") === "ana")).toBe(true);
+  });
+
+  it("clamps to the last page when the current page comes back empty while the total is positive", async () => {
+    const requests = listReplies((params) => {
+      const offset = Number(params.get("offset"));
+      return offset >= 20 ? page([], 20, offset) : page([member(offset + 1)], 45, offset);
+    });
+    await renderWithProviders(<UsersPage role="MEMBER" />);
+    const actor = userEvent.setup();
+    await screen.findByText("Member 1");
+    await actor.click(screen.getByRole("button", { name: "Next page" }));
+
+    await waitFor(() => expect(requests.at(-1)!.get("offset")).toBe("0"));
+    expect(await screen.findByText("Member 1")).toBeInTheDocument();
+    expect(screen.queryByText("No members yet.")).not.toBeInTheDocument();
+  });
+
   it("shows a translated error with a retry", async () => {
     let fail = true;
     listReplies(() => fail ? HttpResponse.json({ type: "about:blank", title: "x", status: 503, code: "SERVICE_UNAVAILABLE" }, { status: 503, headers: { "Content-Type": "application/problem+json" } }) : page([member(1)]));
