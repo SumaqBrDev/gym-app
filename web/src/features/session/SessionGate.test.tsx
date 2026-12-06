@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { configure, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { Route, Routes } from "react-router";
@@ -7,13 +7,21 @@ import { configureApi } from "../../shared/api/mutator";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { SessionGate } from "./SessionGate";
 
+// Rendering a lazy area still takes a moment under load; the assertions stay the same, only the wait grows.
+configure({ asyncUtilTimeout: 5000 });
+
 const BASE = "http://api.test";
 const signOut = vi.hoisted(() => vi.fn());
 
 vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut, clearSignOutReloadFlag: () => undefined }));
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+beforeAll(async () => {
+  server.listen({ onUnhandledFrame: "error" });
+  // The areas are lazy chunks: the first import transforms their whole module tree, which can outlast a findBy timeout when the
+  // machine is loaded. Loading them here, under the hook timeout, keeps that cost out of the assertions.
+  await Promise.all([import("../platform/PlatformHome"), import("../admin/AdminHome")]);
+}, 60_000);
 afterAll(() => server.close());
 beforeEach(() => {
   configureApi({ baseUrl: BASE, getToken: async () => "tok" });
