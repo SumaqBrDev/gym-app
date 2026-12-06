@@ -20,6 +20,8 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 
 /** Why a media operation was refused. [message] is written for the caller and never contains request data. */
@@ -225,26 +227,35 @@ class MediaReaderService(private val media: MediaRepository, private val storage
 }
 
 /**
- * [MediaDiscarder] over the repository and the storage; it joins the caller's transaction. The object goes first: when
- * the storage cannot answer, the row stays unreferenced and the cleanup of unused media retries it after its grace period
- * (design D12), so a failure here never undoes what the caller did.
+ * [MediaDiscarder] over the repository and the storage; it must join the caller's transaction (MANDATORY: no transaction
+ * means a fast failure, never an immediate delete). The row is deleted inside it and the object after it commits, so a
+ * rollback leaves both and a commit never leaves a record pointing at a missing object. When the storage fails after the
+ * commit the object stays orphaned: the cleanup of unused media starts from rows, and this row is gone. That trade
+ * (an unreachable private object, logged by id) is preferred over a record that points at nothing.
  */
 @Service
-@Transactional
+@Transactional(propagation = Propagation.MANDATORY)
 class MediaDiscardService(private val media: MediaRepository, private val storage: ObjectStorage) : MediaDiscarder {
 
-    override fun discard(id: UUID) {
+    override fun discard(id: UUID, purpose: MediaPurpose, ownerUserId: UserId) {
+        require(purpose in DISCARDABLE) { "Media of purpose $purpose cannot be discarded" }
         val found = media.findById(id) ?: return
-        try {
-            storage.delete(found.storageKey)
-        } catch (_: ObjectStorageUnavailableException) {
-            logger.warn("Could not remove the object of media {} now; the cleanup will", id)
-            return
-        }
+        require(found.purpose == purpose && found.ownerUserId == ownerUserId) { "The media is not the $purpose of the owner" }
         media.deleteById(id)
+        val key = found.storageKey
+        TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+            override fun afterCommit() {
+                try {
+                    storage.delete(key)
+                } catch (_: ObjectStorageUnavailableException) {
+                    logger.warn("Could not remove the object of discarded media {}; it stays orphaned in the storage", id)
+                }
+            }
+        })
     }
 
     private companion object {
         val logger = LoggerFactory.getLogger(MediaDiscardService::class.java)
+        val DISCARDABLE = setOf(MediaPurpose.PROGRESS_PHOTO, MediaPurpose.AVATAR)
     }
 }

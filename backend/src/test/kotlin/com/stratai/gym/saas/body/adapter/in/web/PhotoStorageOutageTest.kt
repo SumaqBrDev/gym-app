@@ -23,7 +23,8 @@ import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * A storage that cannot remove objects does not stop a member from deleting a photo (body-tracking: Deletion with
- * member, Storage failure): the record goes, and the media stays unreferenced for the cleanup to retry.
+ * member, Storage failure): the record and the media row go; the object that could not be removed stays orphaned in the
+ * storage (the reaper works from media rows, so it cannot find it; a log line names the ids).
  */
 @Import(TestcontainersConfiguration::class, PhotoStorageOutageTest.RemovalFails::class)
 @AutoConfigureMockMvc
@@ -57,7 +58,7 @@ class PhotoStorageOutageTest @Autowired constructor(mvc: MockMvc, jwks: WireMock
 
         val rows = support.asSystem { jdbc().queryForObject("select count(*) from progress_photo where member_id = ?", Long::class.java, gym.member.id) }
         val mediaRows = support.asSystem { jdbc().queryForObject("select count(*) from media_object where id = ?", Long::class.java, media.id) }
-        assertEquals(listOf(0L, 1L), listOf(rows, mediaRows))
+        assertEquals(listOf(0L, 0L), listOf(rows, mediaRows))
     }
 
     private fun jdbc() = support.jdbc

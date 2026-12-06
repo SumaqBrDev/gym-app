@@ -48,13 +48,13 @@ class AddPhotoUseCase(
     }
 }
 
-/** The member deletes one of their photos: the record goes, then the stored object (best effort, see [MediaDiscarder]). */
+/** The member deletes one of their photos: the record and its media row go with the transaction, the stored object after it commits (see [MediaDiscarder]). */
 @Service
 @Transactional
 class DeletePhotoUseCase(private val access: MemberBodyAccess, private val photos: ProgressPhotoRepository, private val discarder: MediaDiscarder) {
     fun delete(memberId: UserId, photoId: UUID) {
         access.writable(memberId)
         val mediaId = photos.delete(memberId, photoId) ?: throw BodyException.NotFound()
-        discarder.discard(mediaId)
+        discarder.discard(mediaId, MediaPurpose.PROGRESS_PHOTO, memberId)
     }
 }
