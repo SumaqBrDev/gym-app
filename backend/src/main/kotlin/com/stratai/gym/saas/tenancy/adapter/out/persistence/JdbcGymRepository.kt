@@ -44,13 +44,13 @@ class JdbcGymRepository(private val jdbc: JdbcTemplate) : GymRepository {
 
     override fun update(gym: Gym) {
         jdbc.update(
-            "update gym set name = ?, language = ?, timezone = ?, status = ?, valid_until = ?, version = version + 1 where id = ?",
-            gym.name, gym.language, gym.timezone, gym.status.name, gym.validUntil, gym.id.value,
+            "update gym set name = ?, language = ?, timezone = ?, status = ?, valid_until = ?, logo_media_id = ?, version = version + 1 where id = ?",
+            gym.name, gym.language, gym.timezone, gym.status.name, gym.validUntil, gym.logoMediaId, gym.id.value,
         )
     }
 
-    override fun updateBranding(id: GymId, name: String, language: String) {
-        jdbc.update("update gym set name = ?, language = ?, version = version + 1 where id = ?", name, language, id.value)
+    override fun updateBranding(id: GymId, name: String, language: String, logoMediaId: UUID?) {
+        jdbc.update("update gym set name = ?, language = ?, logo_media_id = ?, version = version + 1 where id = ?", name, language, logoMediaId, id.value)
     }
 
     private fun ResultSet.toGym() = Gym(

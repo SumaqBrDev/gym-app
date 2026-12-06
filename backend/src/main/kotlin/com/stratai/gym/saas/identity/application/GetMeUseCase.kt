@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.identity.application
 
 import com.stratai.gym.saas.identity.domain.UserStatus
+import com.stratai.gym.saas.media.api.MediaReader
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.UserId
@@ -29,6 +30,7 @@ data class MeProfile(
 class GetMeUseCase(
     private val users: AppUserRepository,
     private val gyms: GymBrandingReader,
+    private val media: MediaReader,
 ) {
     /**
      * The profile mapped to [clerkUserId], or null when the Clerk user has no local user or the
@@ -37,6 +39,7 @@ class GetMeUseCase(
     fun getMe(clerkUserId: String): MeProfile? {
         val user = users.findByClerkUserId(clerkUserId)?.takeIf { it.status == UserStatus.ACTIVE } ?: return null
         val gym = user.gymId?.let { gymId -> checkNotNull(gyms.findById(gymId)) { "User ${user.id} references a gym that cannot be read" } }
+            ?.let { branding -> branding.copy(logoUrl = branding.logoMediaId?.let(media::signedGetUrl)) }
         return MeProfile(
             id = user.id,
             role = user.role,

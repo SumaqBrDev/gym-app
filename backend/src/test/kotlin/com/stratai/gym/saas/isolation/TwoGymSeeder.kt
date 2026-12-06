@@ -67,6 +67,11 @@ class TwoGymSeeder(
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 
     /** The stored name of [gym], read as SYSTEM so the check itself is not subject to the tenant under test. */
+    /** The stored logo of [gym], read as SYSTEM. */
+    fun gymLogo(gym: GymId): UUID? = TenantContextHolder.with(system) {
+        tx.execute { jdbc.queryForObject("select logo_media_id from gym where id = ?", UUID::class.java, gym.value) }
+    }
+
     fun gymName(gym: GymId): String? = TenantContextHolder.with(system) {
         tx.execute { jdbc.queryForObject("select name from gym where id = ?", String::class.java, gym.value) }
     }
@@ -108,13 +113,13 @@ class TwoGymSeeder(
         return UserId(checkNotNull(id)) to username
     }
 
-    /** A pending upload of [gym] that nobody in gym A may complete, inserted as SYSTEM. */
+    /** A completed logo of [gym], inserted as SYSTEM: gym A must neither complete it nor link it as its own logo. */
     private fun seedMedia(gym: GymId, owner: UserId): UUID {
         val id = TenantContextHolder.with(system) {
             tx.execute {
                 jdbc.queryForObject(
-                    "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, owner_user_id) " +
-                        "values (?, ?, 'GYM_LOGO', 'image/png', 1000, ?) returning id",
+                    "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id) " +
+                        "values (?, ?, 'GYM_LOGO', 'image/png', 1000, 'READY', ?) returning id",
                     UUID::class.java,
                     gym.value,
                     "gym/${gym.value}/gym_logo/${UUID.randomUUID()}",

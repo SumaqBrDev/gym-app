@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
-/** `updateBranding` writes the name and language of a gym and nothing else, under a gym admin's own context. */
+/** `updateBranding` writes the name, language and logo of a gym and nothing else, under a gym admin's own context. */
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest
 class JdbcGymRepositoryBrandingTest @Autowired constructor(
@@ -40,7 +40,7 @@ class JdbcGymRepositoryBrandingTest @Autowired constructor(
         )
         val admin = TenantContext(gymId = GymId(gymId), userId = UserId(UUID.randomUUID()), role = Role.GYM_ADMIN)
 
-        TenantContextHolder.with(admin) { tx.execute { gyms.updateBranding(GymId(gymId), "Renamed", "pt-BR") } }
+        TenantContextHolder.with(admin) { tx.execute { gyms.updateBranding(GymId(gymId), "Renamed", "pt-BR", null) } }
 
         val stored = checkNotNull(asSystem { jdbc.queryForMap("select name, language, timezone, status, valid_until::text as valid_until, version from gym where id = ?", gymId) })
         assertEquals("Renamed", stored["name"])

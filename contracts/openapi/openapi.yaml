@@ -63,12 +63,13 @@ paths:
   /gym:
     patch:
       operationId: updateMyGym
-      summary: Edit the name and language of the caller's own gym
+      summary: Edit the name, language and logo of the caller's own gym
       description: >-
         Only a GYM_ADMIN may call it; the gym is the caller's own and no id is accepted. Absent fields stay as they
         are. The timezone, the validity, the status and the code belong to the platform: a request that carries a
-        value for any of them is refused with `403`. The logo is linked by the media endpoints, and any other
-        unknown property is refused with `400`.
+        value for any of them is refused with `403`. `logoMediaId` links a logo uploaded through the media endpoints:
+        it must be a READY media with purpose GYM_LOGO of this gym, otherwise `400`. Any other unknown property is
+        refused with `400`.
       tags: [tenancy]
       requestBody:
         required: true
@@ -570,7 +571,7 @@ paths:
       description: >-
         Absent fields stay as they are; the code and the status cannot be edited here (use the activate and
         deactivate operations). A timezone or validity change takes effect on the gym's users at once. Moving
-        `validUntil` into the past expires the gym on purpose.
+        `validUntil` into the past expires the gym on purpose. `logoMediaId` links a READY GYM_LOGO media of that same gym, otherwise `400`.
       tags: [platform]
       requestBody:
         required: true
@@ -865,7 +866,13 @@ components:
         logoMediaId:
           type: [string, "null"]
           format: uuid
-          description: The logo's media id; a signed URL for it is issued by the media endpoints.
+          description: The logo's media id.
+        logoUrl:
+          type: [string, "null"]
+          format: uri
+          description: >-
+            A signed URL that reads the logo, valid for 10 minutes; null when the gym has no logo. Cache the image by
+            `logoMediaId`, never by this URL, which changes on every call. It is a credential: do not log or share it.
         timezone:
           type: string
           description: An IANA region identifier such as `America/Lima`.
@@ -1212,12 +1219,16 @@ components:
         validUntil:
           type: string
           format: date
+        logoMediaId:
+          type: string
+          format: uuid
+          description: A READY media with purpose GYM_LOGO of that gym (see `createMediaUpload`); anything else is rejected with 400.
     UpdateOwnGymRequest:
       type: object
       description: >-
         Fields a gym's own admin changes; a property that is null or absent is left as it is. The timezone, the
         validity, the status and the code belong to the platform, so a value for any of them is rejected with 403;
-        the logo belongs to the media endpoints, so any other property is rejected with 400.
+        any other property is rejected with 400.
       additionalProperties: false
       properties:
         name:
@@ -1226,6 +1237,10 @@ components:
           maxLength: 100
         language:
           $ref: "#/components/schemas/GymLanguage"
+        logoMediaId:
+          type: string
+          format: uuid
+          description: A READY media with purpose GYM_LOGO of this gym (see `createMediaUpload`); anything else is rejected with 400.
     MediaPurpose:
       type: string
       enum: [GYM_LOGO, EXERCISE_MEDIA, PROGRESS_PHOTO, AVATAR]

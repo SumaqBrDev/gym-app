@@ -86,10 +86,13 @@ object IsolationRegistry {
             val before = gyms.probes.gymName(gymB)
             TenantContextHolder.with(gyms.adminA) { gyms.probes.ownGym.update(UpdateOwnGymCommand(name = "Edited by A")) }
             val asMember = runCatching { TenantContextHolder.with(gyms.a) { gyms.probes.ownGym.update(UpdateOwnGymCommand(name = "Edited by a member")) } }
+            // Gym B's completed logo is invisible to gym A, so it cannot become gym A's logo either.
+            val linkB = runCatching { TenantContextHolder.with(gyms.adminA) { gyms.probes.ownGym.update(UpdateOwnGymCommand(logoMediaId = gyms.mediaB)) } }
             when {
                 gyms.probes.gymName(gymB) != before -> IsolationOutcome.Leaked("gym A's admin changed gym B")
                 gyms.probes.gymName(gymA) != "Edited by A" -> IsolationOutcome.Leaked("the edit did not land on the caller's own gym")
                 asMember.exceptionOrNull() !is GymException.NotAllowed -> IsolationOutcome.Leaked("a member edited the gym")
+                linkB.exceptionOrNull() !is GymException.Invalid || gyms.probes.gymLogo(gymA) != null -> IsolationOutcome.Leaked("gym A linked gym B's logo")
                 else -> IsolationOutcome.NotFound
             }
         },
