@@ -62,4 +62,47 @@ describe("Dialog", () => {
     expect(onEscape).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
+
+  it("wraps Shift+Tab inside the trap when focus is on the panel itself", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+    screen.getByRole("dialog").focus();
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "last" })).toHaveFocus();
+  });
+
+  it("pulls focus back into the dialog when it sits outside and Tab is pressed", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+    screen.getByRole("button", { name: "open" }).focus();
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
+  });
+
+  it("reports Escape even when focus is outside the panel", async () => {
+    const onEscape = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onEscape={onEscape} />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+    screen.getByRole("button", { name: "open" }).focus();
+    await user.keyboard("{Escape}");
+
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders in a portal on document.body and makes the rest of the page inert while open", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+
+    expect(screen.getByRole("dialog").parentElement?.parentElement).toBe(document.body);
+    expect(container).toHaveAttribute("inert");
+    await user.keyboard("{Escape}");
+    expect(container).not.toHaveAttribute("inert");
+    expect(screen.getByRole("button", { name: "open" })).toHaveFocus();
+  });
 });
