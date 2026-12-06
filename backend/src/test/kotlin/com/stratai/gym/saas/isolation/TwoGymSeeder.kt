@@ -11,6 +11,7 @@ import com.stratai.gym.saas.shared.UserId
 import com.stratai.gym.saas.shared.probe.TenantProbe
 import com.stratai.gym.saas.shared.probe.TenantProbeRepository
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
+import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
 import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
@@ -44,8 +45,14 @@ class TwoGymSeeder(
     val identity: IdentityOperations,
     val gyms: ManageGymsUseCase,
     val dashboard: ViewPlatformDashboardUseCase,
+    val ownGym: UpdateOwnGymUseCase,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
+
+    /** The stored name of [gym], read as SYSTEM so the check itself is not subject to the tenant under test. */
+    fun gymName(gym: GymId): String? = TenantContextHolder.with(system) {
+        tx.execute { jdbc.queryForObject("select name from gym where id = ?", String::class.java, gym.value) }
+    }
 
     /** Inserts a gym with a unique code (SYSTEM is the only role allowed to create tenants). */
     fun seedGym(): GymId {

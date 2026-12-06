@@ -1,9 +1,9 @@
 package com.stratai.gym.saas.tenancy.application
 
-/** Why a platform gym operation was refused. */
+/** Why a gym operation was refused. */
 sealed class GymException(message: String) : RuntimeException(message) {
-    /** The caller is not the SUPERADMIN. */
-    class NotAllowed : GymException("Only the superadmin manages gyms")
+    /** The caller's role may not do it: the SUPERADMIN manages gyms and a gym's own admin edits its branding. */
+    class NotAllowed : GymException("The caller's role may not do this")
 
     class NotFound : GymException("Gym not found")
 

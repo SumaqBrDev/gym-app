@@ -11,6 +11,7 @@ import com.stratai.gym.saas.tenancy.application.CreateGymCommand
 import com.stratai.gym.saas.tenancy.application.GymException
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateGymCommand
+import com.stratai.gym.saas.tenancy.application.UpdateOwnGymCommand
 import java.time.LocalDate
 import java.util.UUID
 
@@ -36,6 +37,21 @@ object IsolationRegistry {
         },
         // Platform operations span tenants by design and belong to the SUPERADMIN alone: a gym's own admin, whatever
         // gym id it supplies, is refused before anything is looked up.
+        // The operation takes no gym id: it edits the gym of the caller's tenant. Gym B is reachable only if that binding
+        // is ever bypassed, so gym A's admin edits and gym B must be exactly as it was (and a non-admin is refused).
+        "updateMyGym" to IsolationCase.Covered { gyms ->
+            val gymA = checkNotNull(gyms.a.gymId)
+            val gymB = checkNotNull(gyms.b.gymId)
+            val before = gyms.probes.gymName(gymB)
+            TenantContextHolder.with(gyms.adminA) { gyms.probes.ownGym.update(UpdateOwnGymCommand(name = "Edited by A")) }
+            val asMember = runCatching { TenantContextHolder.with(gyms.a) { gyms.probes.ownGym.update(UpdateOwnGymCommand(name = "Edited by a member")) } }
+            when {
+                gyms.probes.gymName(gymB) != before -> IsolationOutcome.Leaked("gym A's admin changed gym B")
+                gyms.probes.gymName(gymA) != "Edited by A" -> IsolationOutcome.Leaked("the edit did not land on the caller's own gym")
+                asMember.exceptionOrNull() !is GymException.NotAllowed -> IsolationOutcome.Leaked("a member edited the gym")
+                else -> IsolationOutcome.NotFound
+            }
+        },
         // The dashboard aggregates across every gym, so a gym's own admin must be refused by role before anything is read.
         "getPlatformDashboard" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = GymException.NotAllowed::class.java, leak = "read the platform dashboard") {

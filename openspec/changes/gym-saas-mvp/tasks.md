@@ -109,12 +109,14 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 - [x] 7.1 Gym list/create/edit/activate forms in `src/features/platform` with tests
 - [x] 7.2 Dashboard page with expiring-soon list; gym admin creation and password reset dialog (shows password once)
-  - Follow-up (API gap): no endpoint lists a gym's admins with ids (the dashboard exposes usernames only), so the platform password reset is offered only where the id is known: the admin-already-created replay view of the create dialog. A listing endpoint (or ids in `adminUsernames`) would allow reset from the gym page.
+  - Follow-up (API gap): no endpoint lists a gym's admins with ids (the dashboard exposes usernames only), so the platform password reset is offered only where the id is known: the admin-already-created replay view of the create dialog. A listing endpoint (or ids in `adminUsernames`) would allow reset from the gym page. Resolved on the API side by `GET /platform/gyms/{id}/admins` (`listGymAdmins`, PR 8a); the web adoption is a follow-up.
 
 ## Phase 8: Gym admin API (PR 8)
 
-- [ ] 8.1 RED/GREEN: `PATCH /gym` branding, language, timezone; logo via media port stub (Branding and language)
-  - MUST publish `shared.GymStatusChanged(gymId)` when the gym timezone changes (expiry is judged in it). TTL-only (60 s) staleness until then.
+- [x] 8.1 RED/GREEN: `PATCH /gym` branding, language, timezone; logo via media port stub (Branding and language)
+  - MUST publish `shared.GymStatusChanged(gymId)` when the gym timezone changes (expiry is judged in it). TTL-only (60 s) staleness until then. Done: published when the timezone value actually changes.
+  - Logo: `PATCH /gym` does NOT accept `logoMediaId` (strict body, 400). No media port stub exists yet; the logo is linked to the gym by the media endpoints of PR 10 (Branding and language: Upload logo, Logo rejected), which also own the `gym/{gym_id}/` key prefix and the 2 MB/format limits.
+  - Spec deviation to confirm: the spec says a GYM_ADMIN MUST NOT edit the timezone and answers an attempt on validity/status with 403; this task and the PR brief allow the timezone and refuse code/status/validUntil with 400 (strict body).
 - [ ] 8.2 RED/GREEN: `/users` trainer/member list, update, deactivate, delete (Deactivate and delete users)
   - MUST publish `shared.UserChanged(userId)` on update, deactivate and delete. Until then staleness is TTL-only (60 s).
 - [ ] 8.3 RED/GREEN: `PUT /members/{id}/trainer` and `/membership` (Member assignment and validity)

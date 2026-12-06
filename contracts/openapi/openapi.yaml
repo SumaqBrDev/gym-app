@@ -60,6 +60,39 @@ paths:
           $ref: "#/components/responses/PasswordChangeRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /gym:
+    patch:
+      operationId: updateMyGym
+      summary: Edit the name, language and timezone of the caller's own gym
+      description: >-
+        Only a GYM_ADMIN may call it; the gym is the caller's own and no id is accepted. Absent fields stay as they
+        are. A timezone change takes effect on the gym's users at once, because the expiry day is judged in it.
+        The code, the status, the validity and the logo cannot be edited here: any other property is refused with
+        `400`.
+      tags: [tenancy]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOwnGymRequest"
+      responses:
+        "200":
+          description: The updated gym
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gym"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /users:
     post:
       operationId: createUser
@@ -787,6 +820,23 @@ components:
         validUntil:
           type: string
           format: date
+    UpdateOwnGymRequest:
+      type: object
+      description: >-
+        Fields a gym's own admin changes; a property that is null or absent is left as it is. The code, the status
+        and the validity belong to the platform and the logo to the media endpoints, so any other property is
+        rejected with 400.
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        language:
+          $ref: "#/components/schemas/GymLanguage"
+        timezone:
+          type: string
+          description: An IANA region identifier such as `America/Lima`; fixed offsets are rejected.
     GymConflictProblem:
       type: object
       description: >-
