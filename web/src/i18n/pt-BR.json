@@ -7,7 +7,21 @@
     "loading": "Carregando...",
     "retry": "Tentar novamente",
     "signOut": "Sair",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "userStatus": {
+      "ACTIVE": "Ativo",
+      "PENDING": "Pendente",
+      "DISABLED": "Desativado",
+      "FAILED": "Com falha"
+    },
+    "passwordReset": {
+      "title": "Gerar nova senha",
+      "intro": "Gerar uma nova senha para {{username}}? Todas as sessões são encerradas e a senha deve ser trocada no próximo login.",
+      "generate": "Gerar nova senha",
+      "generating": "Gerando...",
+      "doneTitle": "Nova senha gerada",
+      "warning": "Esta senha não será mostrada novamente. Copie e entregue agora; ela deve ser trocada no próximo login."
+    }
   },
   "auth": {
     "login": {
@@ -165,7 +179,10 @@
       "reset": "Gerar nova senha",
       "resetting": "Gerando...",
       "resetWarning": "Gerar uma nova senha encerra todas as sessões do administrador.",
-      "close": "Fechar"
+      "close": "Fechar",
+      "listTitle": "Administradores da academia",
+      "listEmpty": "Esta academia ainda não tem administrador.",
+      "resetFor": "Gerar nova senha para {{username}}"
     }
   },
   "admin": {

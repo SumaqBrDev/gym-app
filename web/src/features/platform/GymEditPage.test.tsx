@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -18,8 +18,16 @@ afterEach(() => server.resetHandlers());
 
 const gym = { id: "g1", code: "fitcentral", name: "Fit Central", language: "es", timezone: "America/Lima", status: "ACTIVE", validUntil: "2027-01-31", logoMediaId: null };
 
-async function renderEdit() {
-  server.use(http.get(`${BASE}/platform/gyms/g1`, () => HttpResponse.json(gym)));
+const admins = [
+  { id: "a1", username: "ana", displayName: "Ana Diaz", status: "ACTIVE", mustChangePassword: false },
+  { id: "a2", username: "luis", displayName: "Luis Paz", status: "DISABLED", mustChangePassword: true },
+];
+
+async function renderEdit(items: object[] = admins) {
+  server.use(
+    http.get(`${BASE}/platform/gyms/g1`, () => HttpResponse.json(gym)),
+    http.get(`${BASE}/platform/gyms/g1/admins`, () => HttpResponse.json({ items })),
+  );
   return renderWithProviders(
     <Routes>
       <Route path="/platform/gyms/:id" element={<GymEditPage />} />
@@ -184,5 +192,37 @@ describe("GymEditPage", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent("We could not find what you were looking for.");
+  });
+
+  it("lists the gym admins with their status and says so when there are none", async () => {
+    await renderEdit();
+    const list = await screen.findByRole("region", { name: "Gym admins" });
+    const ana = within(await within(list).findByText("Ana Diaz").then((node) => node.closest("li")!));
+    expect(ana.getByText("ana")).toBeInTheDocument();
+    expect(ana.getByText("Active")).toBeInTheDocument();
+    expect(within(screen.getByText("Luis Paz").closest("li")!).getByText("Disabled")).toBeInTheDocument();
+  });
+
+  it("shows an empty state when the gym has no admin yet", async () => {
+    await renderEdit([]);
+    expect(await screen.findByText("This gym has no admin yet.")).toBeInTheDocument();
+  });
+
+  it("generates a new admin password, shows it once and refreshes the list", async () => {
+    let listCalls = 0;
+    await renderEdit();
+    server.use(
+      http.get(`${BASE}/platform/gyms/g1/admins`, () => { listCalls += 1; return HttpResponse.json({ items: admins }); }),
+      http.post(`${BASE}/platform/users/a1/password-reset`, () => HttpResponse.json({ userId: "a1", newPassword: "N3w-secret" })),
+    );
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Generate new password for ana" }));
+    await actor.click(within(screen.getByRole("dialog", { name: "Generate new password" })).getByRole("button", { name: "Generate new password" }));
+
+    expect(await screen.findByText("N3w-secret")).toBeInTheDocument();
+    expect(screen.getByText(/will not be shown again/)).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "I've saved it" }));
+    expect(screen.queryByText("N3w-secret")).not.toBeInTheDocument();
+    await waitFor(() => expect(listCalls).toBeGreaterThan(0));
   });
 });

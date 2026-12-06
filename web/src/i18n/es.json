@@ -7,7 +7,21 @@
     "loading": "Cargando...",
     "retry": "Intentar de nuevo",
     "signOut": "Cerrar sesión",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "userStatus": {
+      "ACTIVE": "Activo",
+      "PENDING": "Pendiente",
+      "DISABLED": "Deshabilitado",
+      "FAILED": "Fallido"
+    },
+    "passwordReset": {
+      "title": "Generar nueva contraseña",
+      "intro": "¿Generar una nueva contraseña para {{username}}? Se cierran todas sus sesiones y debe cambiarla en su próximo inicio de sesión.",
+      "generate": "Generar nueva contraseña",
+      "generating": "Generando...",
+      "doneTitle": "Nueva contraseña generada",
+      "warning": "Esta contraseña no se volverá a mostrar. Cópiala y entrégala ahora; debe cambiarse en el próximo inicio de sesión."
+    }
   },
   "auth": {
     "login": {
@@ -165,7 +179,10 @@
       "reset": "Generar nueva contraseña",
       "resetting": "Generando...",
       "resetWarning": "Generar una nueva contraseña cierra todas las sesiones del administrador.",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "listTitle": "Administradores del gimnasio",
+      "listEmpty": "Este gimnasio aún no tiene administrador.",
+      "resetFor": "Generar nueva contraseña para {{username}}"
     }
   },
   "admin": {

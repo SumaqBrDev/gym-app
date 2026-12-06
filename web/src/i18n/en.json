@@ -7,7 +7,21 @@
     "loading": "Loading...",
     "retry": "Try again",
     "signOut": "Sign out",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "userStatus": {
+      "ACTIVE": "Active",
+      "PENDING": "Pending",
+      "DISABLED": "Disabled",
+      "FAILED": "Failed"
+    },
+    "passwordReset": {
+      "title": "Generate new password",
+      "intro": "Generate a new password for {{username}}? It signs them out of every session and they must change it at their next sign-in.",
+      "generate": "Generate new password",
+      "generating": "Generating...",
+      "doneTitle": "New password generated",
+      "warning": "This password will not be shown again. Copy it and hand it over now; it must be changed at the next sign-in."
+    }
   },
   "auth": {
     "login": {
@@ -165,7 +179,10 @@
       "reset": "Generate new password",
       "resetting": "Generating...",
       "resetWarning": "Generating a new password signs the admin out of every session.",
-      "close": "Close"
+      "close": "Close",
+      "listTitle": "Gym admins",
+      "listEmpty": "This gym has no admin yet.",
+      "resetFor": "Generate new password for {{username}}"
     }
   },
   "admin": {

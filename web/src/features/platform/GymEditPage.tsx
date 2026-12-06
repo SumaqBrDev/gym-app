@@ -5,6 +5,7 @@ import { getGetGymQueryKey, getListGymsQueryKey, useGetGym, useUpdateGym } from 
 import { Button } from "../../shared/ui/Button";
 import { errorCodeOf } from "./apiErrors";
 import { CreateGymAdminButton } from "./CreateGymAdminButton";
+import { GymAdminsPanel } from "./GymAdminsPanel";
 import { GymForm } from "./GymForm";
 import { buildGymPatch } from "./gymFormRules";
 
@@ -59,6 +60,7 @@ export function GymEditPage() {
           if (Object.keys(patch).length > 0) mutation.mutate({ id, data: patch });
         }}
       />
+      <GymAdminsPanel gymId={gym.id} />
     </section>
   );
 }
