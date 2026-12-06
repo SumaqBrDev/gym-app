@@ -262,6 +262,30 @@ paths:
   /platform/gyms/{id}/admins:
     parameters:
       - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: listGymAdmins
+      summary: List the GYM_ADMIN accounts of a gym (SUPERADMIN only)
+      description: >-
+        Every admin of the gym whatever their status, ordered by username; no other user is listed and no secret is
+        returned. It lets the platform reset the password of an admin that already exists.
+      tags: [platform]
+      responses:
+        "200":
+          description: The admins of the gym
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymAdminList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     post:
       operationId: createGymAdmin
       summary: Create the GYM_ADMIN account of a gym (SUPERADMIN only)
@@ -545,6 +569,30 @@ components:
           $ref: "#/components/schemas/UserStatus"
         mustChangePassword:
           type: boolean
+    GymAdmin:
+      type: object
+      description: An admin of a gym as the platform lists it. `username` is the local one, without the gym prefix.
+      required: [id, username, displayName, status, mustChangePassword]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        status:
+          $ref: "#/components/schemas/UserStatus"
+        mustChangePassword:
+          type: boolean
+    GymAdminList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GymAdmin"
     ProvisionedUser:
       type: object
       required: [user]

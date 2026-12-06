@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.isolation
 
+import com.stratai.gym.saas.identity.application.ListGymAdminsUseCase
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
 import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
 import com.stratai.gym.saas.shared.GymId
@@ -33,7 +34,7 @@ class SeededGyms(
 }
 
 /** The identity use cases the isolation cases drive directly, as the web adapter would. */
-class IdentityOperations(val provision: ProvisionUserUseCase, val resetPassword: ResetPasswordUseCase)
+class IdentityOperations(val provision: ProvisionUserUseCase, val resetPassword: ResetPasswordUseCase, val listGymAdmins: ListGymAdminsUseCase)
 
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(

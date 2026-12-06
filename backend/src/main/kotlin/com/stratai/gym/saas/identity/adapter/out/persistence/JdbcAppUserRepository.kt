@@ -41,6 +41,13 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
             id.value,
         ).firstOrNull()
 
+    override fun findGymAdmins(gymId: GymId): List<AppUser> =
+        jdbc.query(
+            "select $COLUMNS from app_user where gym_id = ? and role = 'GYM_ADMIN' order by username",
+            { rs, _ -> rs.toAppUser() },
+            gymId.value,
+        )
+
     override fun insertPending(
         id: UserId,
         gymId: GymId,

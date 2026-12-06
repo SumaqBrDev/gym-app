@@ -46,6 +46,9 @@ object AccessPolicy {
     /** Only the SUPERADMIN creates the GYM_ADMIN of a gym (account-provisioning: Who creates whom). */
     fun canCreateGymAdmin(principal: AccessPrincipal): Boolean = principal.role == Role.SUPERADMIN
 
+    /** Only the SUPERADMIN lists the admins of a gym, so it can offer a password reset for the existing ones. */
+    fun canListGymAdmins(principal: AccessPrincipal): Boolean = principal.role == Role.SUPERADMIN
+
     /** The SUPERADMIN regenerates the password of any GYM_ADMIN, and of nobody else: gym staff belong to their own admin. */
     fun canResetGymAdminPassword(principal: AccessPrincipal, targetRole: Role): Boolean =
         principal.role == Role.SUPERADMIN && targetRole == Role.GYM_ADMIN

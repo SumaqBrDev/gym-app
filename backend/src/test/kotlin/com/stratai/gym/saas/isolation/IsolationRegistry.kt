@@ -59,6 +59,11 @@ object IsolationRegistry {
                 }
             }
         },
+        "listGymAdmins" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProvisioningException.NotAllowed::class.java, leak = "listed the admins of gym B") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.listGymAdmins.list(gyms.b.gymId!!) }
+            }
+        },
         "resetGymAdminPassword" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = PasswordException.NotAllowed::class.java, leak = "reset the password of a user of gym B from the platform path") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.resetPassword.resetGymAdminPassword(gyms.userB) }

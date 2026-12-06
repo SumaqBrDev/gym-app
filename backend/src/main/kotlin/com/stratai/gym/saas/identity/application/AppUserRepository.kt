@@ -24,6 +24,9 @@ interface AppUserRepository {
 
     fun findById(id: UserId): AppUser?
 
+    /** Every GYM_ADMIN of [gymId], whatever their status, ordered by username. Row level security applies. */
+    fun findGymAdmins(gymId: GymId): List<AppUser>
+
     /**
      * Inserts a user in PENDING with `must_change_password` set, plus the member profile for a
      * MEMBER ([membershipValidUntil] is required then). Throws [DuplicateUsernameException] when the

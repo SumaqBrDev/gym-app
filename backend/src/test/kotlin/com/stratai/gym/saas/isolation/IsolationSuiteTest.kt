@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.isolation
 
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.identity.application.ListGymAdminsUseCase
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCaseTest
 import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
@@ -34,10 +35,11 @@ class IsolationSuiteTest @Autowired constructor(
     probes: TenantProbeRepository,
     provision: ProvisionUserUseCase,
     resetPassword: ResetPasswordUseCase,
+    listGymAdmins: ListGymAdminsUseCase,
     gyms: ManageGymsUseCase,
     dashboard: ViewPlatformDashboardUseCase,
 ) {
-    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword), gyms, dashboard)
+    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins), gyms, dashboard)
 
     @Test
     fun `every OpenAPI operation has an isolation case`() {
