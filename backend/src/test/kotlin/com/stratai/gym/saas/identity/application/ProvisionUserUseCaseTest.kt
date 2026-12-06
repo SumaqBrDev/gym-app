@@ -305,6 +305,72 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         assertEquals("ACTIVE", rows(gym).single()["status"])
     }
 
+    /**
+     * Another request takes the user over while ours is inside Clerk: the row is touched and its version
+     * moves on, but the user stays PENDING with no Clerk id, exactly as a takeover that is still in flight.
+     */
+    private fun takeOverOnFirstClerkCall(gym: GymId) {
+        var taken = false
+        clerk.onCreate = {
+            if (!taken) {
+                taken = true
+                asSystem { jdbc.update("update app_user set version = version + 1, updated_at = now() where gym_id = ?", gym.value) }
+            }
+        }
+    }
+
+    @Test
+    fun `a request that lost its user to a takeover cannot activate it and deletes only its own Clerk user`() {
+        val (gym, _) = seedGym()
+        takeOverOnFirstClerkCall(gym)
+
+        val result = assertIs<ProvisionResult.Replayed>(provision(gym))
+
+        assertEquals(UserStatus.PENDING, result.user.status)
+        assertEquals(1, clerk.deleted.size, "our own Clerk user is compensated")
+        val row = rows(gym).single()
+        assertEquals("PENDING", row["status"])
+        assertNull(row["clerk_user_id"], "the takeover, not the stale request, links the user")
+    }
+
+    @Test
+    fun `a request that lost its user to a takeover cannot mark it FAILED`() {
+        val (gym, _) = seedGym()
+        takeOverOnFirstClerkCall(gym)
+        clerk.down = true
+
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym) }
+
+        assertEquals("PENDING", rows(gym).single()["status"], "the takeover's PENDING user must not be failed by the stale request")
+    }
+
+    @Test
+    fun `a request that lost its user to a takeover cannot delete it after exhausting its attempts`() {
+        val (gym, _) = seedGym()
+        takeOverOnFirstClerkCall(gym)
+        repeat(3) { clerk.script += { CreateUserResult.PasswordRejected } }
+
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym) }
+
+        assertEquals(1, rows(gym).size, "the takeover's user must survive the stale request's compensation")
+    }
+
+    @Test
+    fun `a request that lost its user to a takeover does not delete the Clerk user it finds by external id`() {
+        val (gym, _) = seedGym()
+        takeOverOnFirstClerkCall(gym)
+        clerk.script += {
+            // The takeover created the Clerk user a moment ago; our own create then reports the username as taken.
+            clerk.existing[clerk.created.last().third] = "user_takeover"
+            CreateUserResult.UsernameTaken
+        }
+
+        val result = assertIs<ProvisionResult.Replayed>(provision(gym))
+
+        assertEquals(UserStatus.PENDING, result.user.status)
+        assertTrue(clerk.deleted.isEmpty(), "the takeover's live Clerk user must not be deleted")
+    }
+
     @Test
     fun `every status change moves updated_at forward`() {
         val (gym, _) = seedGym()

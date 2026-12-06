@@ -20,4 +20,6 @@ data class AppUser(
     val role: Role,
     val status: UserStatus,
     val mustChangePassword: Boolean,
+    /** Bumped by every state change; provisioning uses it as a fence token against stale requests. */
+    val version: Long = 0,
 )

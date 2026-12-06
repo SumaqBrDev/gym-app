@@ -28,16 +28,14 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
 
     override fun findByClerkUserId(clerkUserId: String): AppUser? =
         jdbc.query(
-            "select id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password " +
-                "from app_user where clerk_user_id = ?",
+            "select $COLUMNS from app_user where clerk_user_id = ?",
             { rs, _ -> rs.toAppUser() },
             clerkUserId,
         ).firstOrNull()
 
     override fun findById(id: UserId): AppUser? =
         jdbc.query(
-            "select id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password " +
-                "from app_user where id = ?",
+            "select $COLUMNS from app_user where id = ?",
             { rs, _ -> rs.toAppUser() },
             id.value,
         ).firstOrNull()
@@ -69,8 +67,7 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
 
     override fun findByIdForUpdate(id: UserId): AppUser? =
         jdbc.query(
-            "select id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password " +
-                "from app_user where id = ? for update",
+            "select $COLUMNS from app_user where id = ? for update",
             { rs, _ -> rs.toAppUser() },
             id.value,
         ).firstOrNull()
@@ -82,29 +79,27 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
             id.value, staleAfter.toMillis() / 1000.0,
         ) == 1
 
-    override fun activate(id: UserId, clerkUserId: String): Boolean =
+    override fun activate(id: UserId, clerkUserId: String, fence: Long): Boolean =
         jdbc.update(
             "update app_user set clerk_user_id = ?, status = 'ACTIVE', must_change_password = true, " +
                 "updated_at = now(), version = version + 1 " +
-                "where id = ? and status = 'PENDING' and clerk_user_id is null",
-            clerkUserId, id.value,
+                "where id = ? and version = ? and status = 'PENDING' and clerk_user_id is null",
+            clerkUserId, id.value, fence,
         ) == 1
 
-    override fun setStatus(id: UserId, status: UserStatus) = requireOneRow(
+    override fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean =
         jdbc.update(
-            "update app_user set status = ?, updated_at = now(), version = version + 1 where id = ?",
-            status.name, id.value,
-        ),
-        id,
-    )
+            "update app_user set status = ?, updated_at = now(), version = version + 1 where id = ? and version = ?",
+            status.name, id.value, fence,
+        ) == 1
 
-    override fun delete(id: UserId) {
-        jdbc.update("delete from member_profile where user_id = ?", id.value)
-        jdbc.update("delete from app_user where id = ?", id.value)
+    override fun delete(id: UserId, fence: Long): Boolean {
+        jdbc.update(
+            "delete from member_profile where user_id = ? and exists (select 1 from app_user where id = ? and version = ?)",
+            id.value, id.value, fence,
+        )
+        return jdbc.update("delete from app_user where id = ? and version = ?", id.value, fence) == 1
     }
-
-    /** An update that touches no row means the user is gone or hidden by row level security: never silently succeed. */
-    private fun requireOneRow(updated: Int, id: UserId) = check(updated == 1) { "User $id was not updated" }
 
     private fun ResultSet.toAppUser() = AppUser(
         id = UserId(getObject("id", UUID::class.java)),
@@ -115,5 +110,10 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         role = Role.valueOf(getString("role")),
         status = UserStatus.valueOf(getString("status")),
         mustChangePassword = getBoolean("must_change_password"),
+        version = getLong("version"),
     )
+
+    private companion object {
+        const val COLUMNS = "id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password, version"
+    }
 }

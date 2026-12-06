@@ -47,13 +47,14 @@ interface AppUserRepository {
 
     /**
      * Links the Clerk user and makes the user ACTIVE; the user must change the generated password.
-     * Only a PENDING user without a Clerk id qualifies: returns false (changing nothing) when another
-     * request got there first or the user is gone.
+     * Only a PENDING user without a Clerk id whose version is still [fence] qualifies: returns false
+     * (changing nothing) when another request took the user over, got there first or the user is gone.
      */
-    fun activate(id: UserId, clerkUserId: String): Boolean
+    fun activate(id: UserId, clerkUserId: String, fence: Long): Boolean
 
-    fun setStatus(id: UserId, status: UserStatus)
+    /** Sets the status when the user's version is still [fence]; returns false (changing nothing) otherwise. */
+    fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean
 
-    /** Removes the user and its member profile (provisioning compensation). */
-    fun delete(id: UserId)
+    /** Removes the user and its member profile when its version is still [fence] (provisioning compensation). */
+    fun delete(id: UserId, fence: Long): Boolean
 }

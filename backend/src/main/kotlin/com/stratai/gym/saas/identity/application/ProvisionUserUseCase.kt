@@ -142,7 +142,8 @@ class ProvisionUserUseCase(
         val user = checkNotNull(users.findByIdForUpdate(earlier.userId)) { "Idempotency key points at a missing user" }
         if (!users.resume(user.id, pendingTimeout)) return Start.Existing(user)
         events.publishEvent(UserChanged(user.id))
-        return Start.Register(user.copy(status = UserStatus.PENDING), gym.code)
+        // Re-read so the fence is the version this takeover produced; an older request still holds a smaller one.
+        return Start.Register(checkNotNull(users.findById(user.id)), gym.code)
     }
 
     /** Step 2 and 3: create the Clerk user (retrying rejected passwords), then link it locally. */
@@ -177,32 +178,49 @@ class ProvisionUserUseCase(
             when (result) {
                 is CreateUserResult.Created -> return link(user, result.providerUserId, password)
                 CreateUserResult.PasswordRejected -> Unit
-                CreateUserResult.UsernameTaken -> replaceOwnClerkUser(user)
+                CreateUserResult.UsernameTaken -> if (!replaceOwnClerkUser(user)) return supersededReplay(user)
             }
         }
         removeLocal(user)
         throw ProvisioningException.Unavailable("Clerk rejected every generated password")
     }
 
-    /** A Clerk user tagged with our id is a leftover of an answer we never received: its password is unknown. */
-    private fun replaceOwnClerkUser(user: AppUser) {
+    /**
+     * A Clerk user tagged with our id is a leftover of an answer we never received: its password is unknown.
+     * Returns false, deleting nothing, when this request no longer owns the user: that Clerk user then belongs
+     * to the request that took the user over. (The check and the delete are two steps, so a takeover in
+     * between is still possible; the window is the Clerk round trip instead of a whole request.)
+     */
+    private fun replaceOwnClerkUser(user: AppUser): Boolean {
         try {
             val own = identity.findByExternalId(user.id)
             if (own == null) {
                 removeLocal(user)
                 throw ProvisioningException.UsernameTaken()
             }
+            if (!stillOwns(user)) return false
             identity.deleteUser(own)
+            return true
         } catch (e: IdentityProviderUnavailableException) {
             throw failed(user, e)
         }
+    }
+
+    private fun stillOwns(user: AppUser): Boolean =
+        tx.execute { users.findById(user.id) }?.let { it.version == user.version && it.status == UserStatus.PENDING } == true
+
+    /** Another request took the user over; its state is the winner's, so this one only reports it. */
+    private fun supersededReplay(user: AppUser): ProvisionResult {
+        val current = tx.execute { users.findById(user.id) }
+            ?: throw ProvisioningException.Unavailable("Provisioning was superseded by another request")
+        return ProvisionResult.Replayed(current)
     }
 
     private fun link(user: AppUser, providerUserId: String, password: String): ProvisionResult {
         var linked = false
         try {
             tx.executeWithoutResult {
-                linked = users.activate(user.id, providerUserId)
+                linked = users.activate(user.id, providerUserId, user.version)
                 if (linked) events.publishEvent(UserChanged(user.id))
             }
         } catch (e: RuntimeException) {
@@ -238,9 +256,7 @@ class ProvisionUserUseCase(
     private fun lostRace(user: AppUser, ourProviderUserId: String): ProvisionResult {
         runCatching { identity.deleteUser(ourProviderUserId) }
             .onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
-        val current = tx.execute { users.findById(user.id) }
-            ?: throw ProvisioningException.Unavailable("Provisioning was superseded by another request")
-        return ProvisionResult.Replayed(current)
+        return supersededReplay(user)
     }
 
     /** Marks the user FAILED for the reconciler and returns the retryable error to throw. */
@@ -251,23 +267,21 @@ class ProvisionUserUseCase(
     }
 
     private fun markFailedBestEffort(user: AppUser) {
-        runCatching { changeStatus(user.id, UserStatus.FAILED) }
-            .onFailure { logger.warn("Could not mark user {} FAILED: {}", user.id, it.javaClass.simpleName) }
+        runCatching {
+            tx.executeWithoutResult {
+                // Fenced: a user that another request took over is no longer ours to fail.
+                if (users.setStatus(user.id, UserStatus.FAILED, user.version)) events.publishEvent(UserChanged(user.id))
+            }
+        }.onFailure { logger.warn("Could not mark user {} FAILED: {}", user.id, it.javaClass.simpleName) }
     }
 
-    /** Compensation for a definitive failure: nothing of this request may remain. */
+    /** Compensation for a definitive failure: nothing of this request may remain (fenced, like every state change). */
     private fun removeLocal(user: AppUser) {
         runCatching {
             tx.executeWithoutResult {
-                users.delete(user.id)
-                events.publishEvent(UserChanged(user.id))
+                if (users.delete(user.id, user.version)) events.publishEvent(UserChanged(user.id))
             }
         }.onFailure { logger.warn("Could not remove user {}: {}", user.id, it.javaClass.simpleName) }
-    }
-
-    private fun changeStatus(id: UserId, status: UserStatus) = tx.executeWithoutResult {
-        users.setStatus(id, status)
-        events.publishEvent(UserChanged(id))
     }
 
     private fun fingerprint(command: ProvisionUserCommand) = requestFingerprint(command)
