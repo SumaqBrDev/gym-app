@@ -77,7 +77,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 - [ ] 3.4 RED/GREEN: `PrincipalResolutionFilter` + Caffeine cache (TTL 60 s) with eviction on `GymStatusChanged`/`UserChanged` events
 - [ ] 3.5 RED/GREEN: `403 GYM_INACTIVE|GYM_EXPIRED|USER_DISABLED` using gym timezone (Gym status and expiry enforcement, Deactivated users)
 - [ ] 3.6 RED/GREEN: `PASSWORD_CHANGE_REQUIRED` allowlist and member read-only `MEMBERSHIP_EXPIRED` for non-GET (Member membership expiry)
-- [ ] 3.7 RED/GREEN: `identity.api.AccessPolicy.canReadMember` unit tests (Roles)
+- [x] 3.7 RED/GREEN: `identity.api.AccessPolicy.canReadMember` unit tests (Roles)
 
 ## Phase 4: Account provisioning (PR 4)
 
