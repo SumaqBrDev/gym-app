@@ -1,6 +1,6 @@
 package com.stratai.gym.saas
 
-import com.stratai.gym.saas.identity.application.BootstrapCleanupException
+import com.stratai.gym.saas.shared.BootstrapCleanupException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.application
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.PasswordGenerator
 import com.stratai.gym.saas.identity.domain.UserStatus
+import com.stratai.gym.saas.shared.BootstrapCleanupException
 import com.stratai.gym.saas.shared.CoordinatorUseCase
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserChanged
@@ -30,12 +31,6 @@ sealed interface BootstrapResult {
     /** A superadmin exists already; nothing was changed. */
     data object AlreadyExists : BootstrapResult
 }
-
-/**
- * The superadmin could not be created and the Clerk user made for it could not be deleted either. The local row was
- * kept as FAILED so the next run, after the pending timeout, finds and removes both. The message is safe to print.
- */
-class BootstrapCleanupException(message: String) : IllegalStateException(message)
 
 /**
  * Creates the first platform SUPERADMIN (design D10): no gym, Clerk username `platform_{username}`. It is the only
