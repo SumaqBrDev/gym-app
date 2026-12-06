@@ -172,8 +172,8 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 13: Workout and progress (PR 13a, PR 13b)
 
-- [ ] 13.1 RED/GREEN: `V5__training.sql`; log/unlog exercise with `scheduled_date` today or yesterday else 422 `LOG_DATE_NOT_ALLOWED` (workout-tracking: Log completed exercise, Log date rules)
-- [ ] 13.2 RED/GREEN: attendance endpoint, `GET /members/{id}/today` with make-up, read-only enforcement (Attendance, Today's workout view, Read-only and tenancy) [PR 13a ends]
+- [x] 13.1 RED/GREEN: `V13__training.sql` (V5 in the original plan; V12 was the latest); log/unlog exercise with `scheduled_date` today or yesterday else 422 `LOG_DATE_NOT_ALLOWED` (workout-tracking: Log completed exercise, Log date rules)
+- [x] 13.2 RED/GREEN: attendance endpoint, `GET /members/{id}/today` with make-up, read-only enforcement (Attendance, Today's workout view, Read-only and tenancy) [PR 13a ends]
 - [ ] 13.3 RED/GREEN: `PeriodResolver` week Mon-Sun / calendar month in gym tz, DST/UTC edge tests (progress-metrics: Periods)
 - [ ] 13.4 RED/GREEN: `ProgressCalculator` planned/executed/percent cap, `NO_ACTIVE_PROGRAM`, `NOTHING_PLANNED`, mid-period switch (Planned count, Executed count, Percentage and cap, No-program and zero-plan states, Switching the active program mid-period)
 - [ ] 13.5 RED/GREEN: SQL `ProgressReadModel`, `GET /members/{id}/progress`, attendance metric, `GET /trainer/members?include=monthlyProgress` (Attendance metric, Access and tenancy, Trainer overview)
