@@ -329,5 +329,16 @@
     "USERNAME_TAKEN": "This username is already taken in this gym.",
     "IDEMPOTENCY_KEY_REUSED": "This request key was already used with different data. Close this dialog and try again.",
     "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment."
+  },
+  "media": {
+    "errors": {
+      "badType": "This file type is not accepted here.",
+      "tooLarge": "This file is too large.",
+      "empty": "This file is empty.",
+      "tooManyPending": "You have too many unfinished uploads. Wait a few minutes and try again.",
+      "putFailed": "The file could not be uploaded. Check your connection and try again.",
+      "notUploaded": "The upload did not finish. Choose the file again.",
+      "mismatch": "The uploaded file does not match the one you chose. Choose it again."
+    }
   }
 }

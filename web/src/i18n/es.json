@@ -329,5 +329,16 @@
     "USERNAME_TAKEN": "Este usuario ya existe en este gimnasio.",
     "IDEMPOTENCY_KEY_REUSED": "Esta clave de solicitud ya se usó con otros datos. Cierra este diálogo e inténtalo de nuevo.",
     "SERVICE_UNAVAILABLE": "El servicio no está disponible temporalmente. Inténtalo de nuevo en un momento."
+  },
+  "media": {
+    "errors": {
+      "badType": "Este tipo de archivo no es aceptado aquí.",
+      "tooLarge": "Este archivo es demasiado grande.",
+      "empty": "Este archivo está vacío.",
+      "tooManyPending": "Tienes demasiadas subidas sin terminar. Espera unos minutos e inténtalo de nuevo.",
+      "putFailed": "No se pudo subir el archivo. Revisa tu conexión e inténtalo de nuevo.",
+      "notUploaded": "La subida no terminó. Elige el archivo otra vez.",
+      "mismatch": "El archivo subido no coincide con el que elegiste. Elígelo otra vez."
+    }
   }
 }
