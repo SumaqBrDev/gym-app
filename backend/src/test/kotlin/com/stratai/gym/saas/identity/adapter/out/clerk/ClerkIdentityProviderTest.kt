@@ -19,6 +19,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
+import com.stratai.gym.saas.identity.application.ProviderUser
 import com.stratai.gym.saas.identity.application.UpdatePasswordResult
 import com.stratai.gym.saas.shared.UserId
 import java.time.Duration
@@ -108,7 +109,7 @@ class ClerkIdentityProviderTest {
     fun `findByExternalId returns the Clerk id or null`() {
         server.stubFor(
             get(urlPathEqualTo("/v1/users")).withQueryParam("external_id", equalTo(externalId.toString()))
-                .willReturn(okJson("""[{"id":"user_abc"}]""")),
+                .willReturn(okJson("""[{"id":"user_abc","external_id":"$externalId"}]""")),
         )
         assertEquals("user_abc", provider.findByExternalId(externalId))
 
@@ -117,6 +118,44 @@ class ClerkIdentityProviderTest {
 
         server.stubFor(get(urlPathEqualTo("/v1/users")).willReturn(aResponse().withStatus(500)))
         assertFailsWith<IdentityProviderUnavailableException> { provider.findByExternalId(externalId) }
+    }
+
+    @Test
+    fun `findByExternalId ignores a user whose external id is not the requested one`() {
+        server.stubFor(
+            get(urlPathEqualTo("/v1/users")).willReturn(
+                okJson("""[{"id":"user_other","external_id":"${UUID.randomUUID()}"},{"id":"user_untagged"}]"""),
+            ),
+        )
+        assertNull(provider.findByExternalId(externalId))
+
+        server.stubFor(
+            get(urlPathEqualTo("/v1/users")).willReturn(
+                okJson("""[{"id":"user_other","external_id":"${UUID.randomUUID()}"},{"id":"user_mine","external_id":"$externalId"}]"""),
+            ),
+        )
+        assertEquals("user_mine", provider.findByExternalId(externalId))
+    }
+
+    @Test
+    fun `findByUsername returns the user holding exactly that username with its external id`() {
+        server.stubFor(
+            get(urlPathEqualTo("/v1/users")).withQueryParam("username", equalTo("platform_root"))
+                .willReturn(okJson("""[{"id":"user_abc","username":"platform_root","external_id":"$externalId"}]""")),
+        )
+        assertEquals(ProviderUser("user_abc", externalId.toString()), provider.findByUsername("platform_root"))
+
+        server.stubFor(get(urlPathEqualTo("/v1/users")).willReturn(okJson("""[{"id":"user_abc","username":"platform_root"}]""")))
+        assertEquals(ProviderUser("user_abc", null), provider.findByUsername("platform_root"))
+
+        server.stubFor(get(urlPathEqualTo("/v1/users")).willReturn(okJson("""[{"id":"user_x","username":"platform_other"}]""")))
+        assertNull(provider.findByUsername("platform_root"))
+
+        server.stubFor(get(urlPathEqualTo("/v1/users")).willReturn(okJson("[]")))
+        assertNull(provider.findByUsername("platform_root"))
+
+        server.stubFor(get(urlPathEqualTo("/v1/users")).willReturn(aResponse().withStatus(500)))
+        assertFailsWith<IdentityProviderUnavailableException> { provider.findByUsername("platform_root") }
     }
 
     @Test

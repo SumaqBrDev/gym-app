@@ -48,7 +48,8 @@ class FakeIdentityProvider : IdentityProvider {
         created += Triple(username, password, externalId)
         onCreate?.invoke()
         if (down) throw IdentityProviderUnavailableException("down")
-        val result = script.removeFirstOrNull()?.invoke() ?: CreateUserResult.Created("user_${UUID.randomUUID()}")
+        val result = script.removeFirstOrNull()?.invoke()
+            ?: if (held.containsKey(username)) CreateUserResult.UsernameTaken else CreateUserResult.Created("user_${UUID.randomUUID()}")
         if (result is CreateUserResult.Created) existing[externalId] = result.providerUserId
         return result
     }
@@ -69,9 +70,26 @@ class FakeIdentityProvider : IdentityProvider {
         return existing[externalId]
     }
 
+    /** Users Clerk holds that nobody here created through the fake (an orphan of an earlier run), by username. */
+    val held = ConcurrentHashMap<String, ProviderUser>()
+
+    /** Every username looked up, in order. */
+    val usernameLookups = CopyOnWriteArrayList<String>()
+
+    /** Makes only the deletion fail, so a test can let creation work and cleanup break. */
+    @Volatile var deleteDown = false
+
+    override fun findByUsername(username: String): ProviderUser? {
+        usernameLookups += username
+        if (lookupDown) throw IdentityProviderUnavailableException("down")
+        return held[username]
+    }
+
     override fun deleteUser(providerUserId: String) {
         deleted += providerUserId
+        if (deleteDown) throw IdentityProviderUnavailableException("down")
         existing.values.remove(providerUserId)
+        held.values.removeIf { it.providerUserId == providerUserId }
     }
 
     /** Every password set through [updatePassword], in order, as (provider id, password). */
@@ -103,6 +121,7 @@ class FakeIdentityProvider : IdentityProvider {
     fun reset() {
         created.clear(); deleted.clear(); script.clear(); existing.clear(); down = false; onCreate = null
         lookups.clear(); lookupDown = false; onFind = null
+        held.clear(); usernameLookups.clear(); deleteDown = false
         updates.clear(); updateScript.clear(); verifications.clear(); currentPassword = null; onUpdate = null
     }
 }

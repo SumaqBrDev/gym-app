@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.adapter.out.clerk
 import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.IdentityProvider
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
+import com.stratai.gym.saas.identity.application.ProviderUser
 import com.stratai.gym.saas.identity.application.UpdatePasswordResult
 import com.stratai.gym.saas.shared.UserId
 import java.net.http.HttpClient
@@ -55,7 +56,20 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
                 .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
         }
         if (!response.status.is2xxSuccessful) unexpected("find user", response.status)
-        return parse(response.body, "find user").firstOrNull()?.stringField("id")
+        // Clerk ignores a filter it does not understand and answers with unrelated users, so the answer is checked.
+        return parse(response.body, "find user").toList()
+            .firstOrNull { it.stringField("external_id") == externalId.toString() }?.stringField("id")
+    }
+
+    override fun findByUsername(username: String): ProviderUser? {
+        val response = call("find user") {
+            client.get().uri("/v1/users?username={username}", username)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        if (!response.status.is2xxSuccessful) unexpected("find user", response.status)
+        return parse(response.body, "find user").toList()
+            .firstOrNull { it.stringField("username") == username }
+            ?.let { user -> user.stringField("id")?.let { ProviderUser(it, user.stringField("external_id")) } }
     }
 
     override fun deleteUser(providerUserId: String) {

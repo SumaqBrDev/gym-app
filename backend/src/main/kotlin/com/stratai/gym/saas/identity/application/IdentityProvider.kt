@@ -22,6 +22,9 @@ sealed interface UpdatePasswordResult {
     data object Rejected : UpdatePasswordResult
 }
 
+/** A user as the provider holds it: its own id and the external id (our local user id) it was tagged with, if any. */
+data class ProviderUser(val providerUserId: String, val externalId: String?)
+
 /**
  * The provider could not be asked or did not give a usable answer (timeout, 5xx, rejected
  * credentials, unexpected response). The call may or may not have taken effect on the provider.
@@ -37,8 +40,14 @@ interface IdentityProvider {
     /** Creates a user whose login is [username] with [password], tagged with [externalId]. */
     fun createUser(username: String, password: String, externalId: UserId): CreateUserResult
 
-    /** The provider id of the user tagged with [externalId], or null when there is none. */
+    /**
+     * The provider id of the user tagged with [externalId], or null when there is none. The provider's filter is not
+     * trusted: only a user whose own external id equals [externalId] counts.
+     */
     fun findByExternalId(externalId: UserId): String?
+
+    /** The user holding exactly [username] (the provider's filter is not trusted), or null when there is none. */
+    fun findByUsername(username: String): ProviderUser?
 
     /** Deletes the user; deleting one that no longer exists succeeds. */
     fun deleteUser(providerUserId: String)
