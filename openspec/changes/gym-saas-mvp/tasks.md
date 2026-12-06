@@ -170,13 +170,13 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
   - API gap found in the 12d review: `POST /members/{id}/programs` accepts no `Idempotency-Key`, so a retry after a timeout or network error can create a duplicate. The web app mitigates it by marking the member's program list stale and telling the admin the program may exist, with a link to check the list before retrying.
   - API gap found in 12e: `GET /members/{id}/programs/{programId}` has no ETag or version, and `PUT` has no `If-Match`, so a concurrent edit is detected only by comparing refetched content client-side; two admins saving at once is last-write-wins.
 
-## Phase 13: Workout and progress (PR 13a, PR 13b)
+## Phase 13: Workout and progress (PR 13a, PR 13b, PR 13c)
 
 - [x] 13.1 RED/GREEN: `V13__training.sql` (V5 in the original plan; V12 was the latest); log/unlog exercise with `scheduled_date` today or yesterday else 422 `LOG_DATE_NOT_ALLOWED` (workout-tracking: Log completed exercise, Log date rules)
 - [x] 13.2 RED/GREEN: attendance endpoint, `GET /members/{id}/today` with make-up, read-only enforcement (Attendance, Today's workout view, Read-only and tenancy) [PR 13a ends]
 - [x] 13.3 RED/GREEN: `PeriodResolver` week Mon-Sun / calendar month in gym tz, DST/UTC edge tests (progress-metrics: Periods)
 - [x] 13.4 RED/GREEN: `ProgressCalculator` planned/executed/percent cap, `NO_PROGRAM`, `NO_PLAN` (spec names; the design said `NO_ACTIVE_PROGRAM`/`NOTHING_PLANNED`), mid-period switch (Planned count, Executed count, Percentage and cap, No-program and zero-plan states, Switching the active program mid-period)
-- [ ] 13.5 RED/GREEN: SQL `ProgressReadModel`, `GET /members/{id}/progress`, attendance metric, `GET /trainer/members?include=monthlyProgress` (Attendance metric, Access and tenancy, Trainer overview). PR 13b done: SQL read model, `GET /members/{id}/progress`, attendance metric, access and isolation. Left for PR 13c: `GET /trainer/members?include=monthlyProgress` (needs an identity port listing a trainer's members and a batch read of schedules and counts, so there is no N+1) [PR 13b ends; 13.5 closes with 13c]
+- [x] 13.5 RED/GREEN: SQL `ProgressReadModel`, `GET /members/{id}/progress`, attendance metric, `GET /trainer/members?include=monthlyProgress` (Attendance metric, Access and tenancy, Trainer overview). PR 13b done: SQL read model, `GET /members/{id}/progress`, attendance metric, access and isolation. PR 13c done: `GET /trainer/members?include=monthlyProgress` (TRAINER only, assigned ACTIVE members, capped at 200; `identity.api.TrainerRoster`, batch `ProgramSchedule.findAll` and `ProgressReadModel.countsOfMany`, constant statement count) [PR 13b ends; PR 13c closes 13.5 and phase 13]
 
 ## Phase 14: Body data and photos API (PR 14)
 
