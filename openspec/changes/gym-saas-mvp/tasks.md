@@ -99,10 +99,10 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 6: Web foundation (PR 6)
 
-- [ ] 6.1 Create `web/` Vite + React + TS + Tailwind (prototype tokens), Vitest, MSW; `.github/workflows/web.yml`
-- [ ] 6.2 Add `orval.config.ts` generating TanStack Query client from `contracts/`
+- [x] 6.1 Create `web/` Vite + React + TS + Tailwind (prototype tokens), Vitest, MSW; `.github/workflows/web.yml`
+- [x] 6.2 Add `orval.config.ts` generating TanStack Query client from `contracts/`
 - [ ] 6.3 Create `src/features/auth` two-field login composing `{gymCode}_{username}` with Clerk React (Login with gym code and username)
-- [ ] 6.4 Create react-i18next `src/i18n/{es,en,pt-BR}.json` + missing-key test (localization: Translation completeness)
+- [x] 6.4 Create react-i18next `src/i18n/{es,en,pt-BR}.json` + missing-key test (localization: Translation completeness)
 - [ ] 6.5 Role-based lazy routes `/platform/*`, `/admin/*`; blocked-gym and forced-password-change screens
 
 ## Phase 7: Superadmin web (PR 7)
