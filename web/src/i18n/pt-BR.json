@@ -269,6 +269,51 @@
         "replayTitle": "Usuário já criado",
         "replay": "{{username}} já foi criado por esta solicitação, por isso a senha não é mostrada de novo. Abra o usuário e gere uma nova senha se ela foi perdida.",
         "close": "Fechar"
+      },
+      "deactivate": {
+        "button": "Desativar",
+        "again": "Desativar novamente",
+        "title": "Desativar usuário",
+        "intro": "Desativar {{username}}? O acesso é bloqueado imediatamente e a pessoa não consegue entrar. Os dados são mantidos e não há como reativar.",
+        "trainerNote": "Os alunos dele ficarão sem treinador.",
+        "confirm": "Desativar",
+        "confirming": "Desativando...",
+        "doneTitle": "Usuário desativado",
+        "done": "{{username}} foi desativado e não pode mais usar o aplicativo.",
+        "banWarning": "Não foi possível aplicar o bloqueio no provedor de identidade. O acesso continua bloqueado pelo aplicativo. Tente novamente mais tarde desativando este usuário outra vez.",
+        "close": "Fechar"
+      },
+      "delete": {
+        "button": "Excluir aluno",
+        "title": "Excluir aluno",
+        "intro": "Isto exclui {{username}} permanentemente, com a conta e os dados. Não pode ser desfeito.",
+        "typeLabel": "Digite {{username}} para confirmar",
+        "confirm": "Excluir permanentemente",
+        "confirming": "Excluindo...",
+        "unavailable": "Não foi possível acessar o provedor de identidade. O aluno já está bloqueado; tente novamente para concluir a exclusão.",
+        "partial": "A conta já foi excluída no provedor de identidade. Tente novamente para terminar de removê-la aqui."
+      },
+      "trainerAssign": {
+        "title": "Atribuir treinador",
+        "search": "Buscar treinadores",
+        "select": "Treinador",
+        "none": "Sem treinador",
+        "save": "Salvar treinador",
+        "saving": "Salvando...",
+        "saved": "Treinador salvo.",
+        "unavailable": "Esse treinador não está disponível. Escolha outro.",
+        "tooMany": "Mostrando os primeiros {{count}} treinadores. Refine a busca para encontrar outros.",
+        "noMatches": "Nenhum treinador ativo corresponde à busca."
+      },
+      "membership": {
+        "title": "Mensalidade",
+        "label": "Nova data de término",
+        "hint": "Último dia em que o aluno pode escrever, entre 2000-01-01 e 2100-12-31.",
+        "save": "Salvar data",
+        "saving": "Salvando...",
+        "saved": "Data da mensalidade salva.",
+        "invalid": "Informe uma data entre 2000-01-01 e 2100-12-31.",
+        "past": "Esta data já passou: o aluno ficará somente leitura imediatamente (pode ler, não pode escrever)."
       }
     }
   },

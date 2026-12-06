@@ -269,6 +269,51 @@
         "replayTitle": "User already created",
         "replay": "{{username}} was already created by this request, so the password is not shown again. Open the user and generate a new password if it was lost.",
         "close": "Close"
+      },
+      "deactivate": {
+        "button": "Deactivate",
+        "again": "Deactivate again",
+        "title": "Deactivate user",
+        "intro": "Deactivate {{username}}? They are blocked right away and cannot sign in. Their data is kept and there is no way to reactivate them.",
+        "trainerNote": "Their members will be left without a trainer.",
+        "confirm": "Deactivate",
+        "confirming": "Deactivating...",
+        "doneTitle": "User deactivated",
+        "done": "{{username}} was deactivated and can no longer use the app.",
+        "banWarning": "The identity provider ban could not be applied. Access is still blocked by the app. Try again later by deactivating this user again.",
+        "close": "Close"
+      },
+      "delete": {
+        "button": "Delete member",
+        "title": "Delete member",
+        "intro": "This permanently deletes {{username}} with their account and data. It cannot be undone.",
+        "typeLabel": "Type {{username}} to confirm",
+        "confirm": "Delete permanently",
+        "confirming": "Deleting...",
+        "unavailable": "The identity provider could not be reached. The member is already blocked; try again to finish the deletion.",
+        "partial": "The account was already deleted in the identity provider. Try again to finish removing it here."
+      },
+      "trainerAssign": {
+        "title": "Assign trainer",
+        "search": "Search trainers",
+        "select": "Trainer",
+        "none": "No trainer",
+        "save": "Save trainer",
+        "saving": "Saving...",
+        "saved": "Trainer saved.",
+        "unavailable": "That trainer is not available. Choose another one.",
+        "tooMany": "Showing the first {{count}} trainers. Narrow the search to find others.",
+        "noMatches": "No active trainers match your search."
+      },
+      "membership": {
+        "title": "Membership",
+        "label": "New end date",
+        "hint": "Last day the member may write, from 2000-01-01 to 2100-12-31.",
+        "save": "Save date",
+        "saving": "Saving...",
+        "saved": "Membership date saved.",
+        "invalid": "Enter a date between 2000-01-01 and 2100-12-31.",
+        "past": "This date has passed: the member will be read-only right away (can read, cannot write)."
       }
     }
   },
