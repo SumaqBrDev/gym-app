@@ -1,0 +1,56 @@
+package com.stratai.gym.saas.identity.application
+
+import com.stratai.gym.saas.shared.CoordinatorUseCase
+import com.stratai.gym.saas.shared.TenantContextHolder
+import com.stratai.gym.saas.shared.UserChanged
+import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
+
+/**
+ * The caller sets their own password (account-provisioning: Forced password change). Clerk judges the new
+ * password (length, breach list); only when it accepts does the local flag clear, so a rejected password leaves
+ * the user exactly where they were. The Clerk call runs outside any transaction (see [CoordinatorUseCase]).
+ * The password is never logged.
+ */
+@Service
+@CoordinatorUseCase
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class ChangeOwnPasswordUseCase(
+    private val users: AppUserRepository,
+    private val identity: IdentityProvider,
+    private val events: ApplicationEventPublisher,
+    private val tx: TransactionTemplate,
+) {
+    fun changePassword(newPassword: String) {
+        // Clerk's own minimum is the binding rule; checking it here only spares a round trip for the obvious case.
+        if (newPassword.length < MIN_LENGTH) throw PasswordException.PasswordRejected("The password must have at least $MIN_LENGTH characters")
+        val callerId = TenantContextHolder.require().userId ?: throw PasswordException.NotAllowed()
+        val providerUserId = tx.execute { users.findById(callerId)?.clerkUserId }
+            ?: throw PasswordException.AccountNotActive()
+        val result = try {
+            identity.updatePassword(providerUserId, newPassword)
+        } catch (e: IdentityProviderUnavailableException) {
+            logger.warn("Could not change the password of user {}: {}", callerId, e.javaClass.simpleName)
+            throw PasswordException.Unavailable("Identity provider unavailable")
+        }
+        if (result == UpdatePasswordResult.Rejected) {
+            throw PasswordException.PasswordRejected("The password was rejected: it is too weak or appears in a data breach")
+        }
+        try {
+            tx.executeWithoutResult { if (users.setMustChangePassword(callerId, false)) events.publishEvent(UserChanged(callerId)) }
+        } catch (e: RuntimeException) {
+            // The new password already works at Clerk; the flag stays, so the caller just submits again.
+            logger.warn("Could not clear the password change flag of user {}: {}", callerId, e.javaClass.simpleName)
+            throw PasswordException.Unavailable("Could not confirm the password change; try again")
+        }
+    }
+
+    private companion object {
+        const val MIN_LENGTH = 8
+        val logger = LoggerFactory.getLogger(ChangeOwnPasswordUseCase::class.java)
+    }
+}

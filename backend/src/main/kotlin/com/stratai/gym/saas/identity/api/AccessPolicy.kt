@@ -30,4 +30,18 @@ object AccessPolicy {
             Role.SUPERADMIN, Role.SYSTEM -> false
         }
     }
+
+    /**
+     * GYM_ADMIN creates TRAINER and MEMBER accounts, in their own gym only (account-provisioning: Who creates
+     * whom). Gym admins are created by the SUPERADMIN through the platform endpoints, which apply their own rule.
+     */
+    fun canCreateUser(principal: AccessPrincipal, role: Role): Boolean =
+        principal.role == Role.GYM_ADMIN && principal.gymId != null && role in GYM_ADMIN_MANAGED_ROLES
+
+    /** GYM_ADMIN regenerates the password of a TRAINER or MEMBER of their own gym, never of another admin. */
+    fun canResetPassword(principal: AccessPrincipal, targetGymId: GymId?, targetRole: Role): Boolean =
+        principal.role == Role.GYM_ADMIN && principal.gymId != null && principal.gymId == targetGymId &&
+            targetRole in GYM_ADMIN_MANAGED_ROLES
+
+    private val GYM_ADMIN_MANAGED_ROLES = setOf(Role.TRAINER, Role.MEMBER)
 }

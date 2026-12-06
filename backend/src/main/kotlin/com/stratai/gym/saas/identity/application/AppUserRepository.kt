@@ -52,6 +52,9 @@ interface AppUserRepository {
      */
     fun activate(id: UserId, clerkUserId: String, fence: Long): Boolean
 
+    /** Sets the forced-password-change flag; returns true only when it actually changed (callers publish the event then). */
+    fun setMustChangePassword(id: UserId, value: Boolean): Boolean
+
     /** Sets the status when the user's version is still [fence]; returns false (changing nothing) otherwise. */
     fun setStatus(id: UserId, status: UserStatus, fence: Long): Boolean
 

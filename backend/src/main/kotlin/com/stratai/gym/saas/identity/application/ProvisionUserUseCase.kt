@@ -34,7 +34,10 @@ data class ProvisionUserCommand(
 
 sealed interface ProvisionResult {
     /** The account was created; [initialPassword] is shown to the caller this once and never stored. */
-    data class Created(val user: AppUser, val initialPassword: String) : ProvisionResult
+    data class Created(val user: AppUser, val initialPassword: String) : ProvisionResult {
+        /** A data class would print the password; nothing that logs a result may ever see it. */
+        override fun toString() = "Created(user=${user.id})"
+    }
 
     /** The idempotency key was already used by an equal request; the password is not shown again. */
     data class Replayed(val user: AppUser) : ProvisionResult

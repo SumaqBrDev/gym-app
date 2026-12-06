@@ -44,6 +44,30 @@ class AccessPolicyTest {
     }
 
     @Test
+    fun `only a gym admin with a gym creates trainers and members`() {
+        listOf(Role.TRAINER, Role.MEMBER).forEach { assertTrue(AccessPolicy.canCreateUser(principal(Role.GYM_ADMIN), it), "$it") }
+        listOf(Role.GYM_ADMIN, Role.SUPERADMIN, Role.SYSTEM).forEach {
+            assertFalse(AccessPolicy.canCreateUser(principal(Role.GYM_ADMIN), it), "an admin must not create $it")
+        }
+        listOf(Role.MEMBER, Role.TRAINER, Role.SUPERADMIN, Role.SYSTEM).forEach {
+            assertFalse(AccessPolicy.canCreateUser(principal(it, gymId = gym.takeIf { _ -> it != Role.SUPERADMIN && it != Role.SYSTEM }), Role.MEMBER), "$it")
+        }
+        assertFalse(AccessPolicy.canCreateUser(principal(Role.GYM_ADMIN, gymId = null), Role.MEMBER))
+    }
+
+    @Test
+    fun `a gym admin resets trainers and members of their own gym only`() {
+        listOf(Role.TRAINER, Role.MEMBER).forEach {
+            assertTrue(AccessPolicy.canResetPassword(principal(Role.GYM_ADMIN), gym, it), "$it")
+            assertFalse(AccessPolicy.canResetPassword(principal(Role.GYM_ADMIN), otherGym, it), "$it of another gym")
+        }
+        assertFalse(AccessPolicy.canResetPassword(principal(Role.GYM_ADMIN), gym, Role.GYM_ADMIN))
+        assertFalse(AccessPolicy.canResetPassword(principal(Role.GYM_ADMIN), null, Role.SUPERADMIN))
+        assertFalse(AccessPolicy.canResetPassword(principal(Role.TRAINER), gym, Role.MEMBER))
+        assertFalse(AccessPolicy.canResetPassword(principal(Role.SUPERADMIN, gymId = null), gym, Role.MEMBER))
+    }
+
+    @Test
     fun `nobody reads a member of another gym even when the user ids match`() {
         val foreign = member.copy(gymId = otherGym)
         assertFalse(AccessPolicy.canReadMember(principal(Role.MEMBER, userId = member.memberId), foreign))
