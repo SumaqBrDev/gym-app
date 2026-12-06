@@ -5,7 +5,7 @@ import { getListGymAdminsQueryKey, resetGymAdminPassword, useListGymAdmins } fro
 import type { GymAdmin } from "../../shared/api/generated/model";
 import { Button } from "../../shared/ui/Button";
 import { ResetPasswordDialog } from "../../shared/ui/ResetPasswordDialog";
-import { errorCodeOf } from "./apiErrors";
+import { errorCodeOf } from "../../shared/api/apiErrors";
 
 /** Admins of one gym with their status and a "generate new password" action (one-time display). */
 export function GymAdminsPanel({ gymId }: Readonly<{ gymId: string }>) {

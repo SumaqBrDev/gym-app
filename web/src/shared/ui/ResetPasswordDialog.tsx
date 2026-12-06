@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { errorCodeOf } from "../../features/platform/apiErrors";
+import { errorCodeOf } from "../api/apiErrors";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { OneTimePassword } from "./OneTimePassword";

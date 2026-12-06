@@ -6,7 +6,7 @@ import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
 import { OneTimePassword } from "../../shared/ui/OneTimePassword";
 import { TextField } from "../../shared/ui/TextField";
-import { errorCodeOf } from "./apiErrors";
+import { errorCodeOf } from "../../shared/api/apiErrors";
 
 
 const USERNAME_PATTERN = /^[a-z0-9.]{3,30}$/;

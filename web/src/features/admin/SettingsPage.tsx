@@ -7,7 +7,7 @@ import { useUpdateMyGym } from "../../shared/api/generated/tenancy/tenancy";
 import { Button } from "../../shared/ui/Button";
 import { SelectField } from "../../shared/ui/SelectField";
 import { TextField } from "../../shared/ui/TextField";
-import { errorCodeOf } from "../platform/apiErrors";
+import { errorCodeOf } from "../../shared/api/apiErrors";
 import { GYM_LANGUAGES } from "../platform/gymFormRules";
 
 const MAX_NAME_LENGTH = 100;
