@@ -120,6 +120,25 @@ class ProvisionUserUseCase(
 
     /** Step 2 and 3: create the Clerk user (retrying rejected passwords), then link it locally. */
     private fun registerWithClerk(user: AppUser, gymCode: String): ProvisionResult {
+        // Whatever happens below, the user must not stay PENDING without anyone driving it: every path that
+        // settles its state sets `settled`, and the finally block marks it FAILED when none did.
+        var settled = false
+        try {
+            val result = attemptClerkCreation(user, gymCode)
+            settled = true
+            return result
+        } catch (e: ProvisioningException) {
+            settled = true // these are only thrown after the state was settled (FAILED, removed or replayed)
+            throw e
+        } catch (e: RuntimeException) {
+            settled = true
+            throw failed(user, e)
+        } finally {
+            if (!settled) markFailedBestEffort(user)
+        }
+    }
+
+    private fun attemptClerkCreation(user: AppUser, gymCode: String): ProvisionResult {
         val clerkUsername = "${gymCode}_${user.username}"
         repeat(MAX_ATTEMPTS) {
             val password = passwords.generate()
@@ -160,9 +179,22 @@ class ProvisionUserUseCase(
                 if (linked) events.publishEvent(UserChanged(user.id))
             }
         } catch (e: RuntimeException) {
-            // The Clerk user must not outlive a failed local write; if even that fails the reconciler finds it by external_id.
-            runCatching { identity.deleteUser(providerUserId) }.onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
-            throw failed(user, e)
+            // The exception may have come after the server committed (for example from commit itself), so the
+            // outcome is read back before compensating: an ACTIVE user holding this Clerk id keeps its Clerk user.
+            val current = runCatching { tx.execute { users.findById(user.id) } }
+            if (current.isFailure) {
+                // Cannot tell. Deleting a live Clerk user is worse than leaving an orphan: the reconciler finds it by
+                // external_id and a PENDING user is resumed after the timeout.
+                logger.warn("Could not verify the outcome of linking user {}: {}", user.id, e.javaClass.simpleName)
+                throw ProvisioningException.Unavailable("Could not confirm the account was created")
+            }
+            val linkedAnyway = current.getOrNull()?.let { it.status == UserStatus.ACTIVE && it.clerkUserId == providerUserId } == true
+            if (!linkedAnyway) {
+                // The Clerk user must not outlive a failed local write; if even that fails the reconciler finds it by external_id.
+                runCatching { identity.deleteUser(providerUserId) }.onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
+                throw failed(user, e)
+            }
+            linked = true
         }
         if (!linked) return lostRace(user, providerUserId)
         return ProvisionResult.Created(
@@ -187,9 +219,13 @@ class ProvisionUserUseCase(
     /** Marks the user FAILED for the reconciler and returns the retryable error to throw. */
     private fun failed(user: AppUser, cause: Exception): ProvisioningException.Unavailable {
         logger.warn("Provisioning of user {} failed: {}", user.id, cause.javaClass.simpleName)
+        markFailedBestEffort(user)
+        return ProvisioningException.Unavailable("Identity provider unavailable")
+    }
+
+    private fun markFailedBestEffort(user: AppUser) {
         runCatching { changeStatus(user.id, UserStatus.FAILED) }
             .onFailure { logger.warn("Could not mark user {} FAILED: {}", user.id, it.javaClass.simpleName) }
-        return ProvisioningException.Unavailable("Identity provider unavailable")
     }
 
     /** Compensation for a definitive failure: nothing of this request may remain. */

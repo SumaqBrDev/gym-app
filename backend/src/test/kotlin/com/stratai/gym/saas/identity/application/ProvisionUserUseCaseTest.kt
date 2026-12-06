@@ -29,6 +29,8 @@ import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 
 /** Scripted stand-in for Clerk that records what the use case asked of it. */
@@ -70,6 +72,7 @@ class ProvisionUserUseCaseTest @Autowired constructor(
     private val useCase: ProvisionUserUseCase,
     private val clerk: FakeIdentityProvider,
     private val events: ProvisionUserUseCaseTest.Events,
+    private val commitBomb: ProvisionUserUseCaseTest.CommitBomb,
     private val jdbc: JdbcTemplate,
     private val tx: TransactionTemplate,
 ) {
@@ -81,6 +84,29 @@ class ProvisionUserUseCaseTest @Autowired constructor(
 
         @Bean
         fun events() = Events()
+
+        @Bean
+        fun commitBomb() = CommitBomb()
+    }
+
+    /**
+     * When armed, makes the transaction that publishes [UserChanged] fail in `afterCommit`: the data is
+     * committed and the caller of commit still gets an exception (a transactional event listener would
+     * have its exception swallowed, so a raw synchronization is used).
+     */
+    class CommitBomb {
+        @Volatile var armed = false
+
+        @EventListener
+        fun on(event: UserChanged) {
+            if (!armed) return
+            armed = false
+            TransactionSynchronizationManager.registerSynchronization(
+                object : TransactionSynchronization {
+                    override fun afterCommit() = throw IllegalStateException("failure after commit")
+                },
+            )
+        }
     }
 
     class Events {
@@ -98,6 +124,7 @@ class ProvisionUserUseCaseTest @Autowired constructor(
     fun reset() {
         clerk.reset()
         events.users.clear()
+        commitBomb.armed = false
     }
 
     private fun <T> asSystem(block: () -> T): T? = TenantContextHolder.with(system) { tx.execute { block() } }
@@ -336,6 +363,36 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         assertEquals(listOf(takenClerkId), clerk.deleted)
         assertEquals("FAILED", rows(gym).single()["status"])
         assertEquals("ACTIVE", rows(otherGym).single()["status"])
+    }
+
+    @Test
+    fun `an exception at commit time after the user became ACTIVE keeps the Clerk user and succeeds`() {
+        val (gym, _) = seedGym()
+        // The transaction commits, then an after-commit listener throws: the caller of commit sees an exception.
+        commitBomb.armed = true
+
+        val result = assertIs<ProvisionResult.Created>(provision(gym))
+
+        assertFalse(commitBomb.armed, "the after-commit failure must actually have happened")
+        assertTrue(clerk.deleted.isEmpty(), "the Clerk user belongs to an ACTIVE local user and must stay")
+        val row = rows(gym).single()
+        assertEquals("ACTIVE", row["status"])
+        assertEquals(clerk.existing[result.user.id], row["clerk_user_id"])
+        assertEquals(clerk.created.single().second, result.initialPassword)
+    }
+
+    @Test
+    fun `an unexpected exception from the Clerk step marks the user FAILED instead of leaving it PENDING`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.onCreate = { throw IllegalStateException("unexpected client bug") }
+
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym, key = key) }
+
+        assertEquals("FAILED", rows(gym).single()["status"])
+        clerk.onCreate = null
+
+        assertIs<ProvisionResult.Created>(provision(gym, key = key))
     }
 
     @Test
