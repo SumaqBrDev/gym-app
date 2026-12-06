@@ -6,6 +6,10 @@ plugins {
 }
 
 val apiBaseUrl = providers.gradleProperty("apiBaseUrl")
+// Per-environment secrets and endpoints come from -P or ~/.gradle/gradle.properties, never from the repository.
+val clerkPublishableKey = providers.gradleProperty("clerkPublishableKey")
+val posthogApiKey = providers.gradleProperty("posthogApiKey")
+val posthogHost = providers.gradleProperty("posthogHost")
 
 android {
     namespace = "com.stratai.gym.saas"
@@ -19,6 +23,12 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        // Empty key: debug shows a configuration error screen, release fails verifyReleaseClerkKey.
+        buildConfigField("String", "CLERK_PUBLISHABLE_KEY", "\"${clerkPublishableKey.getOrElse("")}\"")
+        // Empty PostHog key: analytics is a no-op.
+        buildConfigField("String", "POSTHOG_API_KEY", "\"${posthogApiKey.getOrElse("")}\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"${posthogHost.getOrElse("https://us.i.posthog.com")}\"")
     }
 
     buildTypes {
@@ -56,7 +66,17 @@ val verifyReleaseApiBaseUrl = tasks.register("verifyReleaseApiBaseUrl") {
         }
     }
 }
-tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyReleaseApiBaseUrl) }
+val verifyReleaseClerkKey = tasks.register("verifyReleaseClerkKey") {
+    val key = clerkPublishableKey.orElse("")
+    doFirst {
+        if (!key.get().startsWith("pk_")) {
+            throw GradleException(
+                "Release builds require -PclerkPublishableKey=pk_... (the Clerk publishable key of the production instance).",
+            )
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyReleaseApiBaseUrl, verifyReleaseClerkKey) }
 
 dependencies {
     implementation(project(":core:network"))

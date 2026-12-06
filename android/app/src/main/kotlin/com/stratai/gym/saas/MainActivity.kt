@@ -1,18 +1,46 @@
 package com.stratai.gym.saas
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.stratai.gym.saas.core.auth.AppSession
+import com.stratai.gym.saas.core.auth.SessionManager
 import com.stratai.gym.saas.core.designsystem.GymTheme
+import com.stratai.gym.saas.core.i18n.AppLocale
+import com.stratai.gym.saas.ui.AppRoot
+import com.stratai.gym.saas.ui.ConfigErrorScreen
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.launch
 
-/** Single activity; screens are added by the feature work. */
+/** Single activity. AppCompat is required for per-app locales before Android 13. */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
+    @Inject
+    lateinit var sessionManager: SessionManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            GymTheme {}
+            GymTheme {
+                if (BuildConfig.CLERK_PUBLISHABLE_KEY.isBlank()) {
+                    ConfigErrorScreen()
+                } else {
+                    val session by sessionManager.state.collectAsStateWithLifecycle()
+                    (session as? AppSession.Ready)?.let { ready ->
+                        LaunchedEffect(ready.profile.locale) { AppLocale.apply(ready.profile.locale) }
+                    }
+                    AppRoot(
+                        session = session,
+                        onSignOut = { lifecycleScope.launch { sessionManager.signOut() } },
+                        onRetry = sessionManager::retry,
+                    )
+                }
+            }
         }
     }
 }

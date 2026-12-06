@@ -14,4 +14,12 @@ object AppModule {
     @Provides
     @Named("apiBaseUrl")
     fun apiBaseUrl(): String = BuildConfig.API_BASE_URL
+
+    @Provides
+    @Named("posthogApiKey")
+    fun posthogApiKey(): String = BuildConfig.POSTHOG_API_KEY
+
+    @Provides
+    @Named("posthogHost")
+    fun posthogHost(): String = BuildConfig.POSTHOG_HOST
 }

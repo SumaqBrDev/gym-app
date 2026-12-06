@@ -27,6 +27,21 @@ A release build without an `https://` `-PapiBaseUrl` fails with a clear message:
 The check runs only when a release variant is built (`preReleaseBuild`), so `assembleDebug`, unit tests and lint do
 not need the property. The URL must end with `/` (Retrofit requirement).
 
+## Sign-in, analytics and locale configuration
+
+Secrets and endpoints are Gradle properties (`-P...` or `~/.gradle/gradle.properties`), never committed:
+
+| Property | Debug | Release |
+|----------|-------|---------|
+| `clerkPublishableKey` | empty: the app shows a configuration error screen and does not reach Clerk | **required** (`pk_...`), else `verifyReleaseClerkKey` fails |
+| `posthogApiKey` | empty: analytics is a no-op | empty: analytics is a no-op |
+| `posthogHost` | defaults to `https://us.i.posthog.com` | same |
+
+Accounts are created by gym admins without an email. The sign-in form composes the Clerk identifier as
+`{gymCode}_{username}` (trimmed, lowercased). Only members and trainers use the app; after sign-in `/me` decides the
+screen (web-only role, forced password change, blocked gym or account, or the app). Analytics receives only the local
+user id and the gym id, never a name or username. The app language comes from the gym language in `/me` (en, es, pt-BR).
+
 ## Shrinking (R8)
 
 `isMinifyEnabled` is `false` for now. `app/proguard-rules.pro` already holds keep rules for kotlinx.serialization,
