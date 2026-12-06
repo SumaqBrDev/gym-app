@@ -18,6 +18,10 @@ const BROWSER_CONTROLLED = new Set(["content-length", "host"]);
  */
 function putFile(url: string, file: File, headers: Readonly<Record<string, string>>, onProgress: (percent: number) => void, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException("Upload aborted", "AbortError"));
+      return;
+    }
     const request = new XMLHttpRequest();
     const onAbort = () => request.abort();
     signal.addEventListener("abort", onAbort, { once: true });
@@ -78,26 +82,23 @@ export function useMediaUpload() {
     let step: "create" | "complete" = "create";
     try {
       const target = await createMediaUpload({ purpose, contentType: file.type, sizeBytes: file.size });
+      if (abort.signal.aborted) return null;
       await putFile(target.uploadUrl, file, target.headers, setPercent, abort.signal);
+      if (abort.signal.aborted) return null;
       step = "complete";
       const media = await completeMediaUpload(target.id);
+      if (abort.signal.aborted) return null;
       setPercent(100);
       setStatus("done");
       return media.id;
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return null;
+      // An aborted upload (unmounted or superseded) must not report anything, not even its failure.
+      if (abort.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) return null;
       setStatus("error");
       setErrorKey(keyOf(error, error instanceof StorageError ? "create" : step));
       return null;
     }
   }, []);
 
-  const reset = useCallback(() => {
-    controller.current?.abort();
-    setStatus("idle");
-    setPercent(0);
-    setErrorKey(null);
-  }, []);
-
-  return { upload, reset, status, percent, errorKey };
+  return { upload, status, percent, errorKey };
 }

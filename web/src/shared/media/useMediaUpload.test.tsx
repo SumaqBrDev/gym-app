@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureApi } from "../api/mutator";
 import { validateMediaFile } from "./mediaRules";
 import { useMediaUpload } from "./useMediaUpload";
@@ -34,7 +34,9 @@ interface Calls {
   completed: string[];
 }
 
-function mockBackend(overrides: { create?: () => Response; put?: () => Response | Promise<Response>; complete?: () => Response } = {}): Calls {
+const createdResponse = () => HttpResponse.json({ id: "m1", uploadUrl: SIGNED_URL, expiresAt: "2030-01-01T00:00:00Z", headers: { "Content-Type": "image/png" } }, { status: 201 });
+
+function mockBackend(overrides: { create?: () => Response | Promise<Response>; put?: () => Response | Promise<Response>; complete?: () => Response } = {}): Calls {
   const calls: Calls = { created: [], putHeaders: [], completed: [] };
   server.use(
     http.post(`${BASE}/media/uploads`, async ({ request }) => {
@@ -148,5 +150,121 @@ describe("useMediaUpload", () => {
 
     await expect(pending).resolves.toBeNull();
     expect(calls.completed).toHaveLength(0);
+  });
+
+  it("does not start the PUT nor complete when the component unmounts while the upload is being announced", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = mockBackend({
+      create: async () => {
+        await gate;
+        return createdResponse();
+      },
+    });
+    const { result, unmount } = renderHook(() => useMediaUpload());
+
+    let pending: Promise<string | null> = Promise.resolve("x");
+    act(() => {
+      pending = result.current.upload(fileOf("image/png"), "GYM_LOGO");
+    });
+    await waitFor(() => expect(calls.created).toHaveLength(1));
+    unmount();
+    release();
+
+    await expect(pending).resolves.toBeNull();
+    expect(calls.putHeaders).toHaveLength(0);
+    expect(calls.completed).toHaveLength(0);
+  });
+
+  it("reports upload progress capped at 99 until the upload is verified, then 100", async () => {
+    class FakeXhr {
+      static last: FakeXhr | null = null;
+      status = 200;
+      upload: { onprogress: ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onabort: (() => void) | null = null;
+      constructor() {
+        FakeXhr.last = this;
+      }
+      open() {}
+      setRequestHeader() {}
+      send() {}
+      abort() {}
+    }
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    try {
+      let releaseComplete: () => void = () => undefined;
+      const completeGate = new Promise<void>((resolve) => {
+        releaseComplete = resolve;
+      });
+      mockBackend();
+      server.use(
+        http.post(`${BASE}/media/uploads/m1:complete`, async () => {
+          await completeGate;
+          return HttpResponse.json({ id: "m1", purpose: "GYM_LOGO", status: "READY", contentType: "image/png", sizeBytes: 10 });
+        }),
+      );
+      const { result } = renderHook(() => useMediaUpload());
+
+      let pending: Promise<string | null> = Promise.resolve("x");
+      act(() => {
+        pending = result.current.upload(fileOf("image/png"), "GYM_LOGO");
+      });
+      await waitFor(() => expect(FakeXhr.last?.upload.onprogress).toBeTypeOf("function"));
+      act(() => FakeXhr.last?.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 }));
+      expect(result.current.percent).toBe(50);
+      act(() => FakeXhr.last?.upload.onprogress?.({ lengthComputable: true, loaded: 100, total: 100 }));
+      expect(result.current.percent).toBe(99);
+      expect(result.current.status).toBe("uploading");
+
+      await act(async () => {
+        FakeXhr.last?.onload?.();
+      });
+      expect(result.current.percent).toBe(99);
+      releaseComplete();
+      await act(async () => {
+        await pending;
+      });
+      expect(result.current.percent).toBe(100);
+      expect(result.current.status).toBe("done");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("lets a second upload supersede the first, which never reports", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let announced = 0;
+    const calls = mockBackend({
+      create: async () => {
+        announced += 1;
+        if (announced === 1) await gate;
+        return createdResponse();
+      },
+    });
+    const { result } = renderHook(() => useMediaUpload());
+
+    let first: Promise<string | null> = Promise.resolve("x");
+    act(() => {
+      first = result.current.upload(fileOf("image/png"), "GYM_LOGO");
+    });
+    await waitFor(() => expect(calls.created).toHaveLength(1));
+    let second: string | null = null;
+    await act(async () => {
+      second = await result.current.upload(fileOf("image/png"), "GYM_LOGO");
+    });
+    release();
+
+    await expect(first).resolves.toBeNull();
+    expect(second).toBe("m1");
+    expect(calls.putHeaders).toHaveLength(1);
+    expect(calls.completed).toHaveLength(1);
+    expect(result.current.status).toBe("done");
   });
 });
