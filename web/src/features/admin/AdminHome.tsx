@@ -1,19 +1,45 @@
 import { useTranslation } from "react-i18next";
+import { Navigate, NavLink, Route, Routes } from "react-router";
+import { useGetMe } from "../../shared/api/generated/identity/identity";
 import { Button } from "../../shared/ui/Button";
-import { Screen } from "../../shared/ui/Screen";
 import { useSignOut } from "../auth/useSignOut";
+import { SettingsPage } from "./SettingsPage";
 
-/** Placeholder landing for `/admin`; the real pages arrive with the gym admin slices. */
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `inline-flex min-h-12 items-center border-b-2 px-gutter-xs text-body-md font-label ${
+    isActive ? "border-light-primary text-light-primary" : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+  }`;
+
+/**
+ * Shell for `/admin/*`: header with the gym's branding (its name; the logo needs the media API, which arrives later),
+ * sign-out, section navigation and the gym admin pages.
+ */
 export default function AdminHome() {
   const { t } = useTranslation();
   const signOut = useSignOut();
+  const { data: me } = useGetMe();
 
   return (
-    <Screen title={t("admin.title")}>
-      <p className="text-body-md text-light-on-surface-variant">{t("admin.placeholder")}</p>
-      <Button variant="secondary" onClick={() => void signOut()}>
-        {t("common.signOut")}
-      </Button>
-    </Screen>
+    <div className="min-h-screen bg-light-background">
+      <header className="border-b border-light-outline-variant bg-light-surface-container-lowest">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-gutter-lg px-page-margin">
+          <span className="font-headline text-headline-md text-light-primary">{me?.gym?.name ?? t("app.name")}</span>
+          <nav aria-label={t("admin.nav.label")} className="order-last flex w-full gap-gutter-md md:order-none md:w-auto">
+            <NavLink to="/admin/settings" className={navLinkClass}>
+              {t("admin.nav.settings")}
+            </NavLink>
+          </nav>
+          <Button type="button" variant="secondary" onClick={() => void signOut()}>
+            {t("common.signOut")}
+          </Button>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-page-margin py-gutter-xl">
+        <Routes>
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/admin/settings" replace />} />
+        </Routes>
+      </main>
+    </div>
   );
 }

@@ -186,8 +186,27 @@
     }
   },
   "admin": {
-    "title": "Administración del gimnasio",
-    "placeholder": "Socios, entrenadores y ajustes del gimnasio llegarán pronto."
+    "nav": {
+      "label": "Administración del gimnasio",
+      "members": "Socios",
+      "trainers": "Entrenadores",
+      "settings": "Ajustes"
+    },
+    "settings": {
+      "title": "Ajustes del gimnasio",
+      "branding": "Marca",
+      "name": "Nombre",
+      "language": "Idioma",
+      "platformFields": "Gestionado por la plataforma",
+      "code": "Código del gimnasio",
+      "timezone": "Zona horaria",
+      "logoSoon": "La carga del logo estará disponible pronto.",
+      "save": "Guardar cambios",
+      "saving": "Guardando...",
+      "saved": "Cambios guardados.",
+      "nameRequired": "Ingresa un nombre.",
+      "nameTooLong": "El nombre debe tener como máximo 100 caracteres."
+    }
   },
   "errors": {
     "UNAUTHENTICATED": "Su sesión ha expirado. Inicie sesión nuevamente.",

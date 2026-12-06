@@ -186,8 +186,27 @@
     }
   },
   "admin": {
-    "title": "Gym administration",
-    "placeholder": "Members, trainers and gym settings are coming soon."
+    "nav": {
+      "label": "Gym administration",
+      "members": "Members",
+      "trainers": "Trainers",
+      "settings": "Settings"
+    },
+    "settings": {
+      "title": "Gym settings",
+      "branding": "Branding",
+      "name": "Name",
+      "language": "Language",
+      "platformFields": "Managed by the platform",
+      "code": "Gym code",
+      "timezone": "Time zone",
+      "logoSoon": "Logo upload is coming soon.",
+      "save": "Save changes",
+      "saving": "Saving...",
+      "saved": "Changes saved.",
+      "nameRequired": "Enter a name.",
+      "nameTooLong": "The name must have at most 100 characters."
+    }
   },
   "errors": {
     "UNAUTHENTICATED": "Your session has expired. Please sign in again.",

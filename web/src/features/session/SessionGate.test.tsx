@@ -38,7 +38,7 @@ afterEach(() => {
 function me(overrides: Record<string, unknown> = {}) {
   server.use(
     http.get(`${BASE}/me`, () =>
-      HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: "en", flags: { mustChangePassword: false }, ...overrides }),
+      HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: "en", flags: { mustChangePassword: false }, gym: { code: "fitcentral", name: "Fit Central", logoMediaId: null, timezone: "America/Lima" }, ...overrides }),
     ),
   );
 }
@@ -75,14 +75,14 @@ describe("SessionGate routing by role", () => {
     me({ role: "GYM_ADMIN" });
     await renderGate("/");
 
-    expect(await screen.findByRole("heading", { name: "Gym administration" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Gym settings" })).toBeInTheDocument();
   });
 
   it("keeps a gym admin out of /platform", async () => {
     me({ role: "GYM_ADMIN" });
     await renderGate("/platform");
 
-    expect(await screen.findByRole("heading", { name: "Gym administration" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Gym settings" })).toBeInTheDocument();
   });
 
   it("keeps a superadmin out of /admin", async () => {

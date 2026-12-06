@@ -186,8 +186,27 @@
     }
   },
   "admin": {
-    "title": "Administração da academia",
-    "placeholder": "Alunos, treinadores e ajustes da academia chegarão em breve."
+    "nav": {
+      "label": "Administração da academia",
+      "members": "Alunos",
+      "trainers": "Treinadores",
+      "settings": "Configurações"
+    },
+    "settings": {
+      "title": "Configurações da academia",
+      "branding": "Identidade",
+      "name": "Nome",
+      "language": "Idioma",
+      "platformFields": "Gerenciado pela plataforma",
+      "code": "Código da academia",
+      "timezone": "Fuso horário",
+      "logoSoon": "O envio do logo estará disponível em breve.",
+      "save": "Salvar alterações",
+      "saving": "Salvando...",
+      "saved": "Alterações salvas.",
+      "nameRequired": "Informe um nome.",
+      "nameTooLong": "O nome deve ter no máximo 100 caracteres."
+    }
   },
   "errors": {
     "UNAUTHENTICATED": "Sua sessão expirou. Entre novamente.",
