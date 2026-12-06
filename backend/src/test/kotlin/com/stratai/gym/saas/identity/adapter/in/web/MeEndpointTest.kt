@@ -1,0 +1,170 @@
+package com.stratai.gym.saas.identity.adapter.`in`.web
+
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.stratai.gym.saas.TestJwts
+import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContext
+import com.stratai.gym.saas.shared.TenantContextHolder
+import java.util.UUID
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.transaction.support.TransactionTemplate
+
+/** `GET /me` (identity-access: Local user mapping) through the real security chain and database. */
+@Import(TestcontainersConfiguration::class)
+@AutoConfigureMockMvc
+@SpringBootTest
+class MeEndpointTest @Autowired constructor(
+    private val mvc: MockMvc,
+    private val clerk: WireMockServer,
+    private val jdbc: JdbcTemplate,
+    private val tx: TransactionTemplate,
+) {
+    private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
+
+    private fun unique(prefix: String) = prefix + UUID.randomUUID().toString().replace("-", "").take(8)
+
+    private fun <T> asSystem(block: () -> T): T? = TenantContextHolder.with(system) { tx.execute { block() } }
+
+    private fun seedGym(language: String = "pt-BR", logo: UUID? = null): UUID {
+        val code = unique("g")
+        return checkNotNull(
+            asSystem {
+                jdbc.queryForObject(
+                    "insert into gym (code, name, logo_media_id, language, timezone, valid_until) " +
+                        "values (?, ?, ?, ?, 'America/Sao_Paulo', current_date + 30) returning id",
+                    UUID::class.java,
+                    code,
+                    "Gym $code",
+                    logo,
+                    language,
+                )
+            },
+        )
+    }
+
+    private fun seedUser(gym: UUID?, role: String, clerkUser: String, status: String = "ACTIVE", mustChange: Boolean = false): UUID =
+        checkNotNull(
+            asSystem {
+                jdbc.queryForObject(
+                    "insert into app_user (gym_id, clerk_user_id, username, display_name, role, status, must_change_password) " +
+                        "values (?, ?, ?, 'Ana Souza', ?, ?, ?) returning id",
+                    UUID::class.java,
+                    gym,
+                    clerkUser,
+                    unique("u"),
+                    role,
+                    status,
+                    mustChange,
+                )
+            },
+        )
+
+    private fun me(subject: String, vararg extra: Pair<String, String>) =
+        mvc.perform(
+            get("/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer ${TestJwts.token(clerk.baseUrl(), subject = subject)}")
+                .apply { extra.forEach { (name, value) -> header(name, value) } },
+        )
+
+    @Test
+    fun `a gym member gets their profile, the gym branding, the gym language and their flags`() {
+        val logo = UUID.randomUUID()
+        val gym = seedGym(language = "pt-BR", logo = logo)
+        val clerkUser = unique("user_")
+        val id = seedUser(gym, "MEMBER", clerkUser, mustChange = true)
+
+        me(clerkUser)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(id.toString()))
+            .andExpect(jsonPath("$.role").value("MEMBER"))
+            .andExpect(jsonPath("$.gymId").value(gym.toString()))
+            .andExpect(jsonPath("$.displayName").value("Ana Souza"))
+            .andExpect(jsonPath("$.locale").value("pt-BR"))
+            .andExpect(jsonPath("$.gym.name").value(org.hamcrest.Matchers.startsWith("Gym g")))
+            .andExpect(jsonPath("$.gym.code").isString)
+            .andExpect(jsonPath("$.gym.logoMediaId").value(logo.toString()))
+            .andExpect(jsonPath("$.flags.mustChangePassword").value(true))
+    }
+
+    @Test
+    fun `a gym without a logo reports a null logoMediaId`() {
+        val gym = seedGym(language = "es")
+        val clerkUser = unique("user_")
+        seedUser(gym, "TRAINER", clerkUser)
+
+        me(clerkUser)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.locale").value("es"))
+            .andExpect(jsonPath("$.gym.logoMediaId").value(org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.flags.mustChangePassword").value(false))
+    }
+
+    @Test
+    fun `the superadmin has no gym, no branding and the default language en`() {
+        val clerkUser = unique("user_")
+        val id = seedUser(null, "SUPERADMIN", clerkUser)
+
+        me(clerkUser)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(id.toString()))
+            .andExpect(jsonPath("$.role").value("SUPERADMIN"))
+            .andExpect(jsonPath("$.gymId").value(org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.gym").doesNotExist())
+            .andExpect(jsonPath("$.locale").value("en"))
+    }
+
+    @Test
+    fun `a valid token whose subject has no local user is a 403 FORBIDDEN problem`() {
+        me(unique("user_unmapped_"))
+            .andExpect(status().isForbidden)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+            .andExpect(jsonPath("$.status").value(403))
+    }
+
+    @Test
+    fun `a user that is not active is refused with 403`() {
+        val gym = seedGym()
+        listOf("PENDING", "DISABLED", "FAILED").forEach { status ->
+            val clerkUser = unique("user_")
+            seedUser(gym, "MEMBER", clerkUser, status = status)
+
+            me(clerkUser).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        }
+    }
+
+    @Test
+    fun `a gym id sent by the client is ignored and the gym comes from the local database`() {
+        val gymA = seedGym()
+        val gymB = seedGym()
+        val clerkUser = unique("user_")
+        seedUser(gymA, "MEMBER", clerkUser)
+
+        me(clerkUser, "X-Gym-Id" to gymB.toString())
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.gymId").value(gymA.toString()))
+    }
+
+    @Test
+    fun `the tenant context bound for the lookup does not leak to the thread afterwards`() {
+        val clerkUser = unique("user_")
+        seedUser(null, "SUPERADMIN", clerkUser)
+
+        me(clerkUser).andExpect(status().isOk)
+
+        org.junit.jupiter.api.Assertions.assertNull(TenantContextHolder.get())
+    }
+}

@@ -52,6 +52,29 @@ components:
         locale:
           type: string
           enum: [es, en, pt-BR]
+          description: The gym's language; `en` for the superadmin, who belongs to no gym.
+        gym:
+          $ref: "#/components/schemas/MeGym"
+        flags:
+          $ref: "#/components/schemas/MeFlags"
+    MeGym:
+      type: object
+      description: Branding of the caller's gym. Absent for the superadmin.
+      required: [code, name, logoMediaId]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        logoMediaId:
+          type: [string, "null"]
+          format: uuid
+    MeFlags:
+      type: object
+      required: [mustChangePassword]
+      properties:
+        mustChangePassword:
+          type: boolean
     ErrorCode:
       type: string
       description: Stable machine-readable error code; clients switch on this, never on `detail`.

@@ -9,7 +9,7 @@ import com.stratai.gym.saas.shared.TenantContextHolder
 object IsolationRegistry {
 
     val cases: Map<String, IsolationCase> = mapOf(
-        "getMe" to IsolationCase.Exempt("returns only the caller's own principal; it takes no tenant-scoped id"),
+        "getMe" to IsolationCase.Exempt("resolves the caller from the verified JWT subject and returns only that user's own profile; it takes no client-supplied id"),
     )
 
     /** Cases against the test-only tenant table; they keep the harness itself honest. */
