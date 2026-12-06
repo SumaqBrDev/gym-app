@@ -71,11 +71,12 @@ export function Dialog({ title, onEscape, children }: DialogProps) {
 
   // After any render, if focus was lost (its control was removed or disabled, e.g. a pending state started or ended,
   // an error appeared, or the view switched) move it to the first control so keyboard users are never stranded.
+  // Focus resting on the panel itself is deliberate after mount (the user clicked dialog text), so it is not "lost".
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
     const active = document.activeElement;
-    const lost = !(active instanceof HTMLElement) || !panel.contains(active) || active === panel || active.matches(":disabled");
+    const lost = !(active instanceof HTMLElement) || !panel.contains(active) || active.matches(":disabled");
     const first = panel.querySelector<HTMLElement>(FOCUSABLE);
     if (lost) (first ?? panel).focus();
   });
