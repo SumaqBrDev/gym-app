@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes } from "react-router";
 import { getGetMeQueryKey, useGetMe } from "../../shared/api/generated/identity/identity";
 import { Button } from "../../shared/ui/Button";
 import { useSignOut } from "../auth/useSignOut";
+import { ExercisesPage } from "./exercises/ExercisesPage";
 import { SettingsPage } from "./SettingsPage";
 import { useSignedUrlRefreshOnError } from "../../shared/media/useSignedUrlRefreshOnError";
 import { UserDetailPage } from "./users/UserDetailPage";
@@ -38,6 +39,9 @@ export default function AdminHome() {
             <NavLink to="/admin/trainers" className={navLinkClass}>
               {t("admin.nav.trainers")}
             </NavLink>
+            <NavLink to="/admin/exercises" className={navLinkClass}>
+              {t("admin.nav.exercises")}
+            </NavLink>
             <NavLink to="/admin/settings" className={navLinkClass}>
               {t("admin.nav.settings")}
             </NavLink>
@@ -53,6 +57,7 @@ export default function AdminHome() {
           <Route path="members/:id" element={<UserDetailPage role="MEMBER" />} />
           <Route path="trainers" element={<UsersPage role="TRAINER" />} />
           <Route path="trainers/:id" element={<UserDetailPage role="TRAINER" />} />
+          <Route path="exercises" element={<ExercisesPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/admin/members" replace />} />
         </Routes>

@@ -37,6 +37,14 @@ describe("AdminHome", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
+  it("links to the exercise catalog from the navigation and renders it", async () => {
+    server.use(http.get(`${BASE}/exercises`, () => HttpResponse.json({ items: [], total: 0, limit: 20, offset: 0 })));
+    await renderShell("/admin/exercises");
+
+    expect(within(await screen.findByRole("navigation", { name: "Gym administration" })).getByRole("link", { name: "Exercises" })).toHaveAttribute("href", "/admin/exercises");
+    expect(await screen.findByText("No exercises yet.")).toBeInTheDocument();
+  });
+
   it("shows the gym logo in the header when the gym has one", async () => {
     server.use(http.get(`${BASE}/me`, () => HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: "en", gym: { code: "fitcentral", name: "Fit Central", logoMediaId: "m1", logoUrl: "https://cdn.test/logo.png", timezone: "America/Lima" } })));
     await renderShell("/admin/members");

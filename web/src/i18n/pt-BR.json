@@ -190,7 +190,8 @@
       "label": "Administração da academia",
       "members": "Alunos",
       "trainers": "Treinadores",
-      "settings": "Configurações"
+      "settings": "Configurações",
+      "exercises": "Exercícios"
     },
     "settings": {
       "title": "Configurações da academia",
@@ -322,7 +323,22 @@
         "past": "Esta data já passou: o aluno ficará somente leitura imediatamente (pode ler, não pode escrever)."
       }
     },
-    "logoAlt": "Logo de {{name}}"
+    "logoAlt": "Logo de {{name}}",
+    "exercises": {
+      "title": "Exercícios",
+      "search": "Buscar",
+      "muscleGroup": "Grupo muscular",
+      "muscleGroupAll": "Todos os grupos musculares",
+      "equipment": "Equipamento",
+      "equipmentAll": "Todos os equipamentos",
+      "empty": "Ainda não há exercícios.",
+      "noResults": "Nenhum exercício corresponde à sua busca.",
+      "global": "Global",
+      "custom": "Personalizado",
+      "range": "Mostrando {{from}}-{{to}} de {{total}}",
+      "previous": "Página anterior",
+      "next": "Próxima página"
+    }
   },
   "errors": {
     "UNAUTHENTICATED": "Sua sessão expirou. Entre novamente.",

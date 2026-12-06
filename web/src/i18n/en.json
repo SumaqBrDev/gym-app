@@ -190,7 +190,8 @@
       "label": "Gym administration",
       "members": "Members",
       "trainers": "Trainers",
-      "settings": "Settings"
+      "settings": "Settings",
+      "exercises": "Exercises"
     },
     "settings": {
       "title": "Gym settings",
@@ -322,7 +323,22 @@
         "past": "This date has passed: the member will be read-only right away (can read, cannot write)."
       }
     },
-    "logoAlt": "{{name}} logo"
+    "logoAlt": "{{name}} logo",
+    "exercises": {
+      "title": "Exercises",
+      "search": "Search",
+      "muscleGroup": "Muscle group",
+      "muscleGroupAll": "All muscle groups",
+      "equipment": "Equipment",
+      "equipmentAll": "All equipment",
+      "empty": "No exercises yet.",
+      "noResults": "No exercises match your search.",
+      "global": "Global",
+      "custom": "Custom",
+      "range": "Showing {{from}}-{{to}} of {{total}}",
+      "previous": "Previous page",
+      "next": "Next page"
+    }
   },
   "errors": {
     "UNAUTHENTICATED": "Your session has expired. Please sign in again.",

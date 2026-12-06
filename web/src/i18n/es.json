@@ -190,7 +190,8 @@
       "label": "Administración del gimnasio",
       "members": "Socios",
       "trainers": "Entrenadores",
-      "settings": "Ajustes"
+      "settings": "Ajustes",
+      "exercises": "Ejercicios"
     },
     "settings": {
       "title": "Ajustes del gimnasio",
@@ -322,7 +323,22 @@
         "past": "Esta fecha ya pasó: el miembro quedará en solo lectura de inmediato (puede leer, no escribir)."
       }
     },
-    "logoAlt": "Logo de {{name}}"
+    "logoAlt": "Logo de {{name}}",
+    "exercises": {
+      "title": "Ejercicios",
+      "search": "Buscar",
+      "muscleGroup": "Grupo muscular",
+      "muscleGroupAll": "Todos los grupos musculares",
+      "equipment": "Equipamiento",
+      "equipmentAll": "Todo el equipamiento",
+      "empty": "Todavía no hay ejercicios.",
+      "noResults": "Ningún ejercicio coincide con tu búsqueda.",
+      "global": "Global",
+      "custom": "Personalizado",
+      "range": "Mostrando {{from}}-{{to}} de {{total}}",
+      "previous": "Página anterior",
+      "next": "Página siguiente"
+    }
   },
   "errors": {
     "UNAUTHENTICATED": "Su sesión ha expirado. Inicie sesión nuevamente.",
