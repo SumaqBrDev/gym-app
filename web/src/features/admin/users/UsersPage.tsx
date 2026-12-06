@@ -34,10 +34,12 @@ export function UsersPage({ role }: Readonly<{ role: ManagedRole }>) {
   const code = errorCodeOf(error);
   const pastTheEnd = data !== undefined && data.items.length === 0 && data.total > 0 && data.offset > 0;
   const lastPageOffset = data ? Math.floor((data.total - 1) / PAGE_SIZE) * PAGE_SIZE : 0;
-  // Rows were removed while paging: an empty page beyond the first falls back to the last page that has rows.
+  // Rows were removed while paging: an empty page beyond the first falls back to the last page that has rows. Only a
+  // response for the current offset counts: with keepPreviousData the shown data may belong to an earlier request.
+  const settled = data !== undefined && data.offset === offset;
   useEffect(() => {
-    if (pastTheEnd) setOffset(Math.min(lastPageOffset, Math.max(0, offset - PAGE_SIZE)));
-  }, [pastTheEnd, lastPageOffset, offset]);
+    if (pastTheEnd && settled) setOffset(Math.min(lastPageOffset, Math.max(0, offset - PAGE_SIZE)));
+  }, [pastTheEnd, settled, lastPageOffset, offset]);
   const filtered = status !== "" || q !== "";
 
   let body;

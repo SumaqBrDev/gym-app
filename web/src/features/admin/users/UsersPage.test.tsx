@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { configureApi } from "../../../shared/api/mutator";
@@ -129,6 +129,31 @@ describe("UsersPage", () => {
     await waitFor(() => expect(requests.at(-1)!.get("offset")).toBe("0"));
     expect(await screen.findByText("Member 1")).toBeInTheDocument();
     expect(screen.queryByText("No members yet.")).not.toBeInTheDocument();
+  });
+
+  it("clamps to the page that holds the last row while the clamped page is still loading", async () => {
+    let total = 65;
+    let slow = false;
+    const requests = listReplies(async (params) => {
+      const offset = Number(params.get("offset"));
+      if (slow && offset === 40) await delay(150);
+      return offset >= total ? page([], total, offset) : page([member(offset + 1)], total, offset);
+    });
+    const { queryClient } = await renderWithProviders(<UsersPage role="MEMBER" />);
+    const actor = userEvent.setup();
+    await screen.findByText("Member 1");
+    for (const next of ["Member 21", "Member 41", "Member 61"]) {
+      await actor.click(screen.getByRole("button", { name: "Next page" }));
+      await screen.findByText(next);
+    }
+    total = 45;
+    slow = true;
+    queryClient.removeQueries({ predicate: (query) => (query.queryKey[1] as { offset?: number }).offset !== 60 });
+    const before = requests.length;
+    await queryClient.invalidateQueries();
+
+    expect(await screen.findByText("Member 41")).toBeInTheDocument();
+    expect(requests.slice(before).map((params) => params.get("offset"))).toEqual(["60", "40"]);
   });
 
   it("shows a translated error with a retry", async () => {
