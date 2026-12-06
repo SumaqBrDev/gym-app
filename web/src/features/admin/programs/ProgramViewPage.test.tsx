@@ -114,6 +114,29 @@ describe("ProgramViewPage delete", () => {
     expect(queryClient.getQueryState(getListMemberProgramsQueryKey("m1"))?.isInvalidated).toBe(true);
   });
 
+  it("never flashes the not-found error of the deleted program while leaving the view", async () => {
+    let deleted = false;
+    server.use(http.get(`${BASE}/members/m1/programs/p1`, () => (deleted ? problem(404, "NOT_FOUND") : HttpResponse.json(program({ active: false })))));
+    removable(() => {
+      deleted = true;
+      return new HttpResponse(null, { status: 204 });
+    });
+    await render();
+    let flashed = false;
+    const watcher = new MutationObserver(() => {
+      if (document.body.textContent?.includes("We could not find what you were looking for.")) flashed = true;
+    });
+    watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Delete program" }));
+    await actor.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Member page")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    watcher.disconnect();
+    expect(flashed).toBe(false);
+  });
+
   it("warns that deleting the member's active program leaves them without one", async () => {
     serve(program({ active: true }));
     await render();
