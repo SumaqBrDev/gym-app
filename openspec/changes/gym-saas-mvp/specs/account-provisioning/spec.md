@@ -82,6 +82,7 @@ A GYM_ADMIN MUST be able to regenerate the password of TRAINER and MEMBER users 
 - GIVEN member `ana` in gym A
 - WHEN the GYM_ADMIN of gym A regenerates her password
 - THEN a new password is shown once and the old one stops working
+- AND every active session of the user is signed out, in the same identity provider call that sets the password
 - AND `must_change_password = true`
 
 #### Scenario: Cross-gym reset blocked

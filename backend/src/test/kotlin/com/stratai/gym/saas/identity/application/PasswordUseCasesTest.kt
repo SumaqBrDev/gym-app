@@ -113,7 +113,6 @@ class PasswordUseCasesTest @Autowired constructor(
 
         assertEquals(16, result.newPassword.length)
         assertEquals(listOf(member.clerkId to result.newPassword), clerk.updates.toList())
-        assertEquals(listOf(member.clerkId), clerk.revoked.toList(), "the old sessions must stop working")
         assertTrue(mustChange(member))
         assertTrue(result.user.mustChangePassword)
         assertTrue(member.id in events.users, "UserChanged must be published when the flag changes")
@@ -134,7 +133,7 @@ class PasswordUseCasesTest @Autowired constructor(
     }
 
     @Test
-    fun `a breached regenerated password is replaced by a new one and exhausted attempts fail without revoking`() {
+    fun `a breached regenerated password is replaced by a new one and exhausted attempts fail`() {
         val gym = seedGym()
         val admin = seedUser(gym, Role.GYM_ADMIN)
         val member = seedUser(gym, Role.MEMBER)
@@ -150,7 +149,6 @@ class PasswordUseCasesTest @Autowired constructor(
         repeat(3) { clerk.updateScript += UpdatePasswordResult.Rejected }
         assertFailsWith<PasswordException.Unavailable> { actingAs(admin) { reset.resetPassword(member.id) } }
         assertEquals(3, clerk.updates.size)
-        assertTrue(clerk.revoked.isEmpty())
     }
 
     @Test
@@ -163,16 +161,6 @@ class PasswordUseCasesTest @Autowired constructor(
         assertFailsWith<PasswordException.Unavailable> { actingAs(admin) { reset.resetPassword(member.id) } }
 
         assertTrue(mustChange(member), "fail safe: the flag is set before Clerk is asked")
-    }
-
-    @Test
-    fun `a failed session revocation fails the reset so the admin retries`() {
-        val gym = seedGym()
-        val admin = seedUser(gym, Role.GYM_ADMIN)
-        val member = seedUser(gym, Role.MEMBER)
-        clerk.revokeFails = true
-
-        assertFailsWith<PasswordException.Unavailable> { actingAs(admin) { reset.resetPassword(member.id) } }
     }
 
     @Test

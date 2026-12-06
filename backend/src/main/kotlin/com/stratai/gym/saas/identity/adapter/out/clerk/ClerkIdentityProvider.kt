@@ -67,7 +67,7 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
     }
 
     override fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult {
-        val body = json.writeValueAsString(mapOf("password" to password, "skip_password_checks" to false))
+        val body = json.writeValueAsString(mapOf("password" to password, "skip_password_checks" to false, "sign_out_of_other_sessions" to true))
         val response = call("update password") {
             client.patch().uri("/v1/users/{id}", providerUserId).contentType(MediaType.APPLICATION_JSON).body(body)
                 .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
@@ -77,25 +77,6 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
             response.status.value() == UNPROCESSABLE && fieldErrors(response.body, "update password").params.contains("password") ->
                 UpdatePasswordResult.Rejected
             else -> unexpected("update password", response.status)
-        }
-    }
-
-    override fun revokeSessions(providerUserId: String) {
-        val list = call("list sessions") {
-            client.get().uri("/v1/sessions?user_id={id}&status=active&limit={limit}", providerUserId, SESSION_PAGE_SIZE)
-                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
-        }
-        if (!list.status.is2xxSuccessful) unexpected("list sessions", list.status)
-        // Clerk answers with a bare array or, on newer API versions, a page with the items under `data`.
-        val root = parse(list.body, "list sessions")
-        val sessions = (if (root.isArray) root else root.path("data")).toList().mapNotNull { it.stringField("id") }
-        sessions.forEach { sessionId ->
-            val response = call("revoke session") {
-                client.post().uri("/v1/sessions/{id}/revoke", sessionId)
-                    .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
-            }
-            // A session that vanished meanwhile is as good as revoked.
-            if (!response.status.is2xxSuccessful && response.status.value() != NOT_FOUND) unexpected("revoke session", response.status)
         }
     }
 
@@ -144,7 +125,5 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
     private companion object {
         const val UNPROCESSABLE = 422
         const val NOT_FOUND = 404
-        /** A user holds a handful of sessions; Clerk's default page is 10, so ask for more to make one call enough. */
-        const val SESSION_PAGE_SIZE = 100
     }
 }

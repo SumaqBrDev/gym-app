@@ -43,9 +43,11 @@ interface IdentityProvider {
     /** Deletes the user; deleting one that no longer exists succeeds. */
     fun deleteUser(providerUserId: String)
 
-    /** Replaces the user's password. The provider's own checks (length, breach list) stay on, hence [UpdatePasswordResult.Rejected]. */
+    /**
+     * Replaces the user's password and, in the same call, signs the user out of every active session, so the previous
+     * password and any session opened with it stop working. The provider's own checks (length, breach list) stay on,
+     * hence [UpdatePasswordResult.Rejected].
+     */
     fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult
 
-    /** Ends every active session of the user, so a replaced password also stops working for whoever holds a session. */
-    fun revokeSessions(providerUserId: String)
 }

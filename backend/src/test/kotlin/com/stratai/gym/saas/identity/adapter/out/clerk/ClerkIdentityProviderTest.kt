@@ -134,7 +134,7 @@ class ClerkIdentityProviderTest {
     }
 
     @Test
-    fun `updatePassword patches the user with the password and keeps Clerk's password checks on`() {
+    fun `updatePassword patches the password with Clerk's checks on and signs the user out of every session in the same call`() {
         server.stubFor(patch(urlEqualTo("/v1/users/user_abc")).willReturn(okJson("""{"id":"user_abc"}""")))
 
         assertEquals(UpdatePasswordResult.Updated, provider.updatePassword("user_abc", PASSWORD))
@@ -142,7 +142,7 @@ class ClerkIdentityProviderTest {
         server.verify(
             patchRequestedFor(urlEqualTo("/v1/users/user_abc"))
                 .withHeader("Authorization", equalTo("Bearer $SECRET"))
-                .withRequestBody(equalToJson("""{"password":"$PASSWORD","skip_password_checks":false}""")),
+                .withRequestBody(equalToJson("""{"password":"$PASSWORD","skip_password_checks":false,"sign_out_of_other_sessions":true}""")),
         )
     }
 
@@ -170,46 +170,6 @@ class ClerkIdentityProviderTest {
             val text = generateSequence<Throwable>(failure) { it.cause }.joinToString { it.message.orEmpty() }
             assertFalse(text.contains(SECRET) || text.contains(PASSWORD), "failure leaked a credential: $text")
         }
-    }
-
-    @Test
-    fun `revokeSessions revokes every active session of the user`() {
-        server.stubFor(
-            get(urlPathEqualTo("/v1/sessions")).withQueryParam("user_id", equalTo("user_abc"))
-                .withQueryParam("status", equalTo("active"))
-                .willReturn(okJson("""[{"id":"sess_1"},{"id":"sess_2"}]""")),
-        )
-        server.stubFor(post(urlPathMatching("/v1/sessions/sess_./revoke")).willReturn(okJson("""{"status":"revoked"}""")))
-
-        provider.revokeSessions("user_abc")
-
-        server.verify(1, postRequestedFor(urlEqualTo("/v1/sessions/sess_1/revoke")).withHeader("Authorization", containing("Bearer")))
-        server.verify(1, postRequestedFor(urlEqualTo("/v1/sessions/sess_2/revoke")))
-    }
-
-    @Test
-    fun `revokeSessions understands a paginated list and does nothing when there is no active session`() {
-        server.stubFor(get(urlPathEqualTo("/v1/sessions")).willReturn(okJson("""{"data":[{"id":"sess_9"}],"total_count":1}""")))
-        server.stubFor(post(urlEqualTo("/v1/sessions/sess_9/revoke")).willReturn(okJson("{}")))
-        provider.revokeSessions("user_abc")
-        server.verify(1, postRequestedFor(urlEqualTo("/v1/sessions/sess_9/revoke")))
-
-        server.resetRequests()
-        server.stubFor(get(urlPathEqualTo("/v1/sessions")).willReturn(okJson("[]")))
-        provider.revokeSessions("user_abc")
-        assertTrue(server.findAll(postRequestedFor(urlPathMatching("/v1/sessions/.*"))).isEmpty())
-    }
-
-    @Test
-    fun `revokeSessions fails when listing or revoking fails, and treats an already gone session as revoked`() {
-        server.stubFor(get(urlPathEqualTo("/v1/sessions")).willReturn(aResponse().withStatus(500)))
-        assertFailsWith<IdentityProviderUnavailableException> { provider.revokeSessions("user_abc") }
-
-        server.stubFor(get(urlPathEqualTo("/v1/sessions")).willReturn(okJson("""[{"id":"sess_1"},{"id":"sess_2"}]""")))
-        server.stubFor(post(urlEqualTo("/v1/sessions/sess_1/revoke")).willReturn(aResponse().withStatus(404)))
-        server.stubFor(post(urlEqualTo("/v1/sessions/sess_2/revoke")).willReturn(aResponse().withStatus(502)))
-        assertFailsWith<IdentityProviderUnavailableException> { provider.revokeSessions("user_abc") }
-        server.verify(1, postRequestedFor(urlEqualTo("/v1/sessions/sess_2/revoke")))
     }
 
     private companion object {

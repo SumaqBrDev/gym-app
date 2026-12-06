@@ -275,7 +275,6 @@ class AccountEndpointsTest @Autowired constructor(
             .andExpect(jsonPath("$.newPassword", hasLength(16)))
 
         assertTrue(mustChange(member.id))
-        assertEquals(listOf(member.clerkId), clerk.revoked.toList())
         assertEquals(1, clerk.updates.size)
     }
 

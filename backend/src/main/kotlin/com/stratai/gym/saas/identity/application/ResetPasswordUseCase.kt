@@ -31,9 +31,9 @@ class PasswordReset(val user: AppUser, val newPassword: String) {
  * 1. The user is forced to change the password (flag and [UserChanged]) BEFORE Clerk is asked, so a half-done
  *    reset can never leave an account with a password somebody was told but no obligation to replace it.
  * 2. Clerk gets the new password (a rejected one is regenerated, up to [MAX_ATTEMPTS] attempts).
- * 3. Every session of the user is revoked, so the previous password and any stolen session stop working.
+ *    The same call signs the user out of every session, so the previous password and any stolen session stop working.
  *
- * If step 2 or 3 fails the request fails and nothing is shown; the admin simply retries. The password is
+ * If step 2 fails the request fails and nothing is shown; the admin simply retries. The password is
  * never logged.
  */
 @Service
@@ -51,12 +51,6 @@ class ResetPasswordUseCase(
         val principal = AccessPrincipal(caller.userId ?: throw PasswordException.NotAllowed(), caller.gymId, caller.role)
         val (user, providerUserId) = checkNotNull(tx.execute { forceChange(principal, targetId) })
         val password = setNewPassword(providerUserId)
-        try {
-            identity.revokeSessions(providerUserId)
-        } catch (e: IdentityProviderUnavailableException) {
-            logger.warn("Could not revoke the sessions of user {}: {}", user.id, e.javaClass.simpleName)
-            throw PasswordException.Unavailable("Could not end the user's sessions; retry the reset")
-        }
         return PasswordReset(user.copy(mustChangePassword = true), password)
     }
 
