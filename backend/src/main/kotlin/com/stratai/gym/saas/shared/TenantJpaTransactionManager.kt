@@ -51,14 +51,26 @@ open class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactor
             }
     }
 
-    /** Rolls back and releases a transaction whose tenant binding failed, so nothing half-bound survives. */
+    /**
+     * Rolls back and releases a transaction whose tenant binding failed, so nothing half-bound
+     * survives. Cleanup always runs; if both steps fail the cleanup failure is attached to the
+     * rollback failure, so neither is lost.
+     */
     private fun abandon(transaction: Any, holder: EntityManagerHolder) {
         val jpaTransaction = holder.entityManager.transaction
+        var rollbackFailure: Throwable? = null
         try {
             if (jpaTransaction.isActive) rollbackBinding(jpaTransaction)
-        } finally {
-            doCleanupAfterCompletion(transaction)
+        } catch (ex: Throwable) {
+            rollbackFailure = ex
         }
+        try {
+            doCleanupAfterCompletion(transaction)
+        } catch (cleanupFailure: Throwable) {
+            if (rollbackFailure == null) throw cleanupFailure
+            rollbackFailure.addSuppressed(cleanupFailure)
+        }
+        if (rollbackFailure != null) throw rollbackFailure
     }
 
     /** Open only so tests can make the rollback itself fail. */

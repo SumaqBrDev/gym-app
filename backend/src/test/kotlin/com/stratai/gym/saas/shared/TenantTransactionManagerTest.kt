@@ -96,6 +96,37 @@ class TenantTransactionManagerTest @Autowired constructor(
         assertEquals(1, jdbc.queryForObject("select 1", Int::class.javaObjectType), "the single pooled connection must be usable")
     }
 
+    /** Fails the binding, the rollback and the cleanup, so every failure must be kept. */
+    private class ExplodingEverything(emf: EntityManagerFactory) : TenantJpaTransactionManager(emf) {
+        override fun bind(connection: Connection, context: TenantContext): Unit = throw NotImplementedError("boom")
+
+        override fun rollbackBinding(transaction: EntityTransaction) {
+            super.rollbackBinding(transaction)
+            throw IllegalStateException("rollback failed")
+        }
+
+        override fun doCleanupAfterCompletion(transaction: Any) {
+            super.doCleanupAfterCompletion(transaction)
+            throw IllegalArgumentException("cleanup failed")
+        }
+    }
+
+    @Test
+    fun `when rollback and cleanup both fail the original error keeps both failures`() {
+        val failure = assertFailsWith<NotImplementedError> {
+            TenantContextHolder.with(member) { TransactionTemplate(ExplodingEverything(emf)).execute { } }
+        }
+
+        assertEquals("boom", failure.message)
+        val rollback = failure.suppressed.firstOrNull { it is IllegalStateException && it.message == "rollback failed" }
+        assertTrue(rollback != null, "the rollback failure must be attached to the original error")
+        assertTrue(
+            rollback.suppressed.any { it is IllegalArgumentException && it.message == "cleanup failed" },
+            "the cleanup failure must be attached to the rollback failure, not replace it",
+        )
+        assertEquals(1, jdbc.queryForObject("select 1", Int::class.javaObjectType), "the single pooled connection must be usable")
+    }
+
     private companion object {
         const val CUSTOM_TIMEOUT_SECONDS = 42
     }
