@@ -32,3 +32,11 @@ not need the property. The URL must end with `/` (Retrofit requirement).
 `isMinifyEnabled` is `false` for now. `app/proguard-rules.pro` already holds keep rules for kotlinx.serialization,
 Retrofit interfaces and the generated models, so enabling R8 is a one-line change; verify a release build against a
 real backend before turning it on.
+
+## Build notes
+
+- The configuration cache is enabled (`org.gradle.configuration-cache=true`); the generator patch in
+  `core/network/build.gradle.kts` is written to stay compatible with it.
+- The generated `ApiClient` references `HttpLoggingInterceptor`, so `okhttp-logging` must stay on the compile
+  classpath even though `NetworkModule` never uses that default builder.
+- CI installs `platforms;android-37.2` and `build-tools;36.0.0` explicitly after `setup-android`.

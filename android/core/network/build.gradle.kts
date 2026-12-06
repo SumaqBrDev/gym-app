@@ -32,17 +32,19 @@ openApiGenerate {
 //  - a boolean schema with `enum: [true]` becomes an enum class whose constructor takes a Boolean literal "true".
 // The patch fails the build when a pattern matches nothing (the generator changed and the patch is stale) and when a
 // forbidden construct is still present afterwards (a new occurrence the patch does not cover).
-val unqualifiedEnumDefault = Regex("""(@Query\("\w+"\) \w+: (\w+)\? = )([A-Z][A-Z0-9_]*)(?=[,)])""")
-val booleanEnumClass = Regex("""enum class \w+\(val value: kotlin\.Boolean\)""")
-val completedEnumBlock = Regex("""\n\) \{.*enum class Completed.*\}\s*$""", RegexOption.DOT_MATCHES_ALL)
-val completedType = "val completed: LoggedExercise.Completed"
 
 tasks.named("openApiGenerate") {
     // The plugin only tracks the spec path as a string; track the spec content and the output directory explicitly.
     inputs.file(specFile)
     outputs.dir(generatedApiDir)
+    val outputRoot = generatedApiDir.get().asFile
     doLast {
-        val sources = generatedApiDir.get().asFile.walkTopDown().filter { it.extension == "kt" }.toList()
+        // Declared here, not at the top level, so the action does not capture the script object (configuration cache).
+        val unqualifiedEnumDefault = Regex("""(@Query\("\w+"\) \w+: (\w+)\? = )([A-Z][A-Z0-9_]*)(?=[,)])""")
+        val booleanEnumClass = Regex("""enum class \w+\(val value: kotlin\.Boolean\)""")
+        val completedEnumBlock = Regex("""\n\) \{.*enum class Completed.*\}\s*$""", RegexOption.DOT_MATCHES_ALL)
+        val completedType = "val completed: LoggedExercise.Completed"
+        val sources = outputRoot.walkTopDown().filter { it.extension == "kt" }.toList()
         var enumDefaults = 0
         var completedTypes = 0
         var completedEnums = 0
