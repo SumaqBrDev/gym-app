@@ -148,7 +148,8 @@ class PrincipalEnforcementTest @Autowired constructor(
     fun `a pending password change allows only GET me and POST me password`() {
         val (sub) = seedUser(seedGym(), mustChange = true)
         call(sub).andExpect(status().isOk)
-        call(sub, "POST", "/me/password").andExpect(status().isNotFound)
+        // Past the gate and into the controller, which refuses the missing body: 400, not PASSWORD_CHANGE_REQUIRED.
+        call(sub, "POST", "/me/password").andExpect(status().isBadRequest)
         call(sub, "GET", "/members").blockedWith("PASSWORD_CHANGE_REQUIRED")
         call(sub, "POST", "/me").blockedWith("PASSWORD_CHANGE_REQUIRED")
         call(sub, "GET", "/me/password").blockedWith("PASSWORD_CHANGE_REQUIRED")
