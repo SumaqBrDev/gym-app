@@ -28,7 +28,7 @@ const dashboard = {
   ],
 };
 
-function returns(body: unknown) {
+function returns(body: object) {
   server.use(http.get(`${BASE}/platform/dashboard`, () => HttpResponse.json(body)));
 }
 

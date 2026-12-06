@@ -18,6 +18,17 @@ afterAll(() => server.close());
 beforeEach(() => {
   configureApi({ baseUrl: BASE, getToken: async () => "tok" });
   signOut.mockResolvedValue(true);
+  // The real platform shell mounts the dashboard, which loads its metrics.
+  server.use(
+    http.get(`${BASE}/platform/dashboard`, () =>
+      HttpResponse.json({
+        gyms: { total: 0, active: 0, inactive: 0, expired: 0, expiringSoon: 0 },
+        users: { gymAdmins: 0, trainers: 0, members: 0 },
+        membersByGym: [],
+        expiringSoon: [],
+      }),
+    ),
+  );
 });
 afterEach(() => {
   server.resetHandlers();

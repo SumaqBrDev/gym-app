@@ -30,6 +30,13 @@ async function renderEdit() {
 }
 
 describe("GymEditPage", () => {
+  it("offers to create the gym admin from the edit page", async () => {
+    await renderEdit();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Create admin for Fit Central" }));
+
+    expect(screen.getByRole("dialog", { name: "Create gym admin" })).toBeInTheDocument();
+  });
+
   it("loads the gym with a read-only code", async () => {
     await renderEdit();
 
