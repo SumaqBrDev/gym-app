@@ -100,4 +100,51 @@ describe("editing a global exercise", () => {
     expect(within(screen.getByRole("group", { name: "English" })).getByLabelText("Name")).toHaveValue("Bench press");
     expect(screen.getByLabelText("Equipment")).toHaveValue("dumbbell");
   });
+
+  it("saves over a change made elsewhere to another language without reverting it", async () => {
+    const { queryClient } = await renderWithProviders(<PlatformExercisesPage />);
+    const actor = userEvent.setup();
+    await openEditor(actor);
+    await actor.type(within(screen.getByRole("group", { name: "Spanish" })).getByLabelText("Name"), " plano");
+    current = { ...current, translations: { es: { name: "Press", description: "Empujar." }, en: { name: "Flat bench", description: "Push hard." }, "pt-BR": { name: "Supino plano", description: "Empurrar." } } };
+    await queryClient.invalidateQueries();
+    await screen.findByText(/updated elsewhere/);
+    await actor.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toEqual({ translations: { es: { name: "Press plano", description: "Empujar." }, en: { name: "Flat bench", description: "Push hard." }, "pt-BR": { name: "Supino plano", description: "Empurrar." } } });
+  });
+
+  it("keeps Save disabled while a language edited here was also changed elsewhere, until the form is reloaded", async () => {
+    const { queryClient } = await renderWithProviders(<PlatformExercisesPage />);
+    const actor = userEvent.setup();
+    await openEditor(actor);
+    await actor.type(within(screen.getByRole("group", { name: "Spanish" })).getByLabelText("Name"), " plano");
+    current = { ...current, translations: { ...(current.translations as object), es: { name: "Press banca", description: "Empujar." } } };
+    await queryClient.invalidateQueries();
+
+    expect(await screen.findByText(/changed a language you also edited/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await actor.click(screen.getByRole("button", { name: "Reload" }));
+
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    expect(within(screen.getByRole("group", { name: "Spanish" })).getByLabelText("Name")).toHaveValue("Press banca");
+    expect(patches).toHaveLength(0);
+  });
+
+  it("treats a replaced media as a change made elsewhere even though the signed URL carries a new signature", async () => {
+    current = { ...current, mediaType: "IMAGE", mediaUrl: "https://cdn.test/a.png?sig=1" };
+    const { queryClient } = await renderWithProviders(<PlatformExercisesPage />);
+    const actor = userEvent.setup();
+    await openEditor(actor);
+    await actor.type(within(screen.getByRole("group", { name: "English" })).getByLabelText("Name"), "!");
+    current = { ...current, mediaUrl: "https://cdn.test/a.png?sig=2" };
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled());
+    expect(screen.queryByText(/updated elsewhere/)).not.toBeInTheDocument();
+
+    current = { ...current, mediaUrl: "https://cdn.test/b.png?sig=3" };
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText(/updated elsewhere/)).toBeInTheDocument();
+  });
 });

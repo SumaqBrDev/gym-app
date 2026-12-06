@@ -217,7 +217,8 @@
         "create": "Crear ejercicio",
         "save": "Guardar cambios",
         "staleNotice": "Este ejercicio se actualizó en otro lugar. Recargue para ver los valores más recientes; se perderán sus cambios sin guardar.",
-        "reload": "Recargar"
+        "reload": "Recargar",
+        "conflictNotice": "Otro superadministrador cambió un idioma que usted también editó. Recargue para verlo antes de guardar."
       },
       "retire": {
         "button": "Retirar",

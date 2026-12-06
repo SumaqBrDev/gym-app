@@ -24,12 +24,14 @@ interface PlatformExerciseFormProps {
   readonly onCancel?: () => void;
   /** Tells the owner whether the fields differ from `initial` (an upload counts), so it can protect unsaved edits. */
   readonly onDirtyChange?: (dirty: boolean) => void;
+  /** Explains why the current values cannot be saved (e.g. a clash with a change made elsewhere); while it returns text, Save is disabled and the text is shown. */
+  readonly blockedReason?: (values: PlatformExerciseValues) => string | null;
 }
 
 const isFilled = (value: string) => value.trim() !== "";
 
 /** Fields of a global exercise: name and description in es, en and pt-BR (all required), muscle group, equipment and an optional media upload. */
-export function PlatformExerciseForm({ initial, submitLabel, pending, error, onSubmit, onCancel, onDirtyChange }: Readonly<PlatformExerciseFormProps>) {
+export function PlatformExerciseForm({ initial, submitLabel, pending, error, onSubmit, onCancel, onDirtyChange, blockedReason }: Readonly<PlatformExerciseFormProps>) {
   const { t } = useTranslation();
   const idBase = useId();
   const [translations, setTranslations] = useState<ExerciseTranslations>(initial?.translations ?? { es: EMPTY, en: EMPTY, "pt-BR": EMPTY });
@@ -43,6 +45,8 @@ export function PlatformExerciseForm({ initial, submitLabel, pending, error, onS
     || EXERCISE_LANGUAGES.some((language) => translations[language].name !== initial.translations[language].name || translations[language].description !== initial.translations[language].description)
   );
 
+  const blocked = blockedReason?.({ translations, muscleGroup, equipment, mediaId }) ?? null;
+
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -54,7 +58,7 @@ export function PlatformExerciseForm({ initial, submitLabel, pending, error, onS
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     // Saving mid-upload would silently drop the media, whichever way the submit was triggered (button or Enter).
-    if (uploading) return;
+    if (uploading || blocked) return;
     setSubmitted(true);
     if (EXERCISE_LANGUAGES.some((language) => !isFilled(translations[language].name) || !isFilled(translations[language].description))) return;
     onSubmit({ translations, muscleGroup, equipment, mediaId });
@@ -95,9 +99,10 @@ export function PlatformExerciseForm({ initial, submitLabel, pending, error, onS
       <div role="status" className="text-body-sm text-light-on-surface">
         {uploading ? t("platform.exercises.form.uploadInProgress") : mediaId ? t("platform.exercises.form.mediaReady") : null}
       </div>
+      {blocked ? <p role="status" className="text-body-md text-light-on-surface">{blocked}</p> : null}
       {error ? <p role="alert" className="text-body-md text-light-error">{error}</p> : null}
       <div className="flex flex-wrap gap-gutter-sm">
-        <Button type="submit" disabled={pending || uploading}>{submitLabel}</Button>
+        <Button type="submit" disabled={pending || uploading || blocked !== null}>{submitLabel}</Button>
         {onCancel ? <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>{t("common.cancel")}</Button> : null}
       </div>
     </form>

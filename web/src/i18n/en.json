@@ -217,7 +217,8 @@
         "create": "Create exercise",
         "save": "Save changes",
         "staleNotice": "This exercise was updated elsewhere. Reload to see the latest values; your unsaved changes will be lost.",
-        "reload": "Reload"
+        "reload": "Reload",
+        "conflictNotice": "Another superadmin changed a language you also edited. Reload to see it before saving."
       },
       "retire": {
         "button": "Retire",
