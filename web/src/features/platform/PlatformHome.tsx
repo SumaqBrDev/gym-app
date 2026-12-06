@@ -6,6 +6,7 @@ import { DashboardPage } from "./DashboardPage";
 import { GymCreatePage } from "./GymCreatePage";
 import { GymEditPage } from "./GymEditPage";
 import { GymListPage } from "./GymListPage";
+import { PlatformCreateExercisePage } from "./exercises/PlatformCreateExercisePage";
 import { PlatformExercisesPage } from "./exercises/PlatformExercisesPage";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -46,6 +47,7 @@ export default function PlatformHome() {
           <Route path="gyms/new" element={<GymCreatePage />} />
           <Route path="gyms/:id" element={<GymEditPage />} />
           <Route path="exercises" element={<PlatformExercisesPage />} />
+          <Route path="exercises/new" element={<PlatformCreateExercisePage />} />
           <Route path="*" element={<Navigate to="/platform" replace />} />
         </Routes>
       </main>

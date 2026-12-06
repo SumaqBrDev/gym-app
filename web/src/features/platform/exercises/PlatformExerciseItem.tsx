@@ -5,12 +5,15 @@ import type { PlatformExercise } from "../../../shared/api/generated/model";
 import { ExerciseMedia } from "../../../shared/catalog/ExerciseMedia";
 import { equipmentKey, muscleGroupKey } from "../../../shared/catalog/labels";
 import { useSignedUrlRefreshOnError } from "../../../shared/media/useSignedUrlRefreshOnError";
+import { Button } from "../../../shared/ui/Button";
+import { EditPlatformExercise } from "./EditPlatformExercise";
 import { EXERCISE_LANGUAGES, translationFor } from "./translationFor";
 
 /** One row of the global catalog: summary and a toggle that opens the preview with every translation. */
 export function PlatformExerciseItem({ exercise }: Readonly<{ exercise: PlatformExercise }>) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const media = useSignedUrlRefreshOnError(exercise.mediaUrl, getListPlatformExercisesQueryKey());
   const name = translationFor(exercise.translations, i18n.language).name;
   const panelId = `preview-${exercise.id}`;
@@ -24,7 +27,12 @@ export function PlatformExerciseItem({ exercise }: Readonly<{ exercise: Platform
         </button>
         {exercise.archived ? <span className="rounded-md border border-light-outline-variant px-gutter-sm text-body-sm text-light-on-surface-variant">{t("platform.exercises.retired")}</span> : null}
       </div>
-      {open ? (
+      {open && editing ? (
+        <div id={panelId} className="flex flex-col gap-gutter-md">
+          <h2 className="text-title-md font-title text-light-on-surface">{t("platform.exercises.form.editTitle", { name })}</h2>
+          <EditPlatformExercise exercise={exercise} onDone={() => setEditing(false)} />
+        </div>
+      ) : open ? (
         <div id={panelId} className="flex flex-col gap-gutter-md">
           <dl className="grid gap-gutter-md md:grid-cols-3">
             {EXERCISE_LANGUAGES.map((language) => (
@@ -37,6 +45,7 @@ export function PlatformExerciseItem({ exercise }: Readonly<{ exercise: Platform
               </div>
             ))}
           </dl>
+          {exercise.archived ? null : <div><Button type="button" onClick={() => setEditing(true)}>{t("platform.exercises.edit")}</Button></div>}
           <ExerciseMedia name={name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={media.onError} onLoad={media.onLoad} />
         </div>
       ) : null}

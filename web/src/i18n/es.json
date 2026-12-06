@@ -197,6 +197,27 @@
         "es": "Español",
         "en": "Inglés",
         "pt-BR": "Portugués (Brasil)"
+      },
+      "back": "Volver a los ejercicios",
+      "edit": "Editar",
+      "form": {
+        "createTitle": "Nuevo ejercicio global",
+        "editTitle": "Editar {{name}}",
+        "name": "Nombre",
+        "nameRequired": "Ingrese un nombre.",
+        "description": "Descripción",
+        "descriptionRequired": "Ingrese una descripción.",
+        "muscleGroup": "Grupo muscular",
+        "equipment": "Equipamiento",
+        "media": "Imagen o video",
+        "mediaHint": "MP4 de hasta 50 MB; JPEG, PNG, WebP o GIF de hasta 5 MB.",
+        "mediaReplaceHint": "Suba un archivo para reemplazar el contenido actual. El contenido no se puede quitar, solo reemplazar.",
+        "mediaReady": "Multimedia lista.",
+        "uploadInProgress": "Espere a que termine la subida antes de guardar.",
+        "create": "Crear ejercicio",
+        "save": "Guardar cambios",
+        "staleNotice": "Este ejercicio se actualizó en otro lugar. Recargue para ver los valores más recientes; se perderán sus cambios sin guardar.",
+        "reload": "Recargar"
       }
     }
   },
