@@ -103,6 +103,8 @@
         "validUntil": "Válida até",
         "create": "Criar academia",
         "save": "Salvar alterações",
+        "staleNotice": "Esta academia foi atualizada em outro lugar. Recarregue para ver os valores mais recentes; suas alterações não salvas serão perdidas.",
+        "reload": "Recarregar",
         "saving": "Salvando...",
         "errors": {
           "codeInvalid": "Use de 3 a 20 letras minúsculas ou dígitos.",

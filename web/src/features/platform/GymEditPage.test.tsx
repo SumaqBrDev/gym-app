@@ -81,6 +81,59 @@ describe("GymEditPage", () => {
     expect(patches).toBe(0);
   });
 
+  describe("when the gym changes on the server while editing", () => {
+    const updated = { ...gym, timezone: "America/Bogota", validUntil: "2027-06-30" };
+
+    async function refetchWith(view: Awaited<ReturnType<typeof renderEdit>>, next: typeof gym) {
+      server.use(http.get(`${BASE}/platform/gyms/g1`, () => HttpResponse.json(next)));
+      await view.queryClient.invalidateQueries();
+    }
+
+    it("adopts the new server values silently when the form is untouched", async () => {
+      const view = await renderEdit();
+      await screen.findByLabelText("Name");
+
+      await refetchWith(view, updated);
+
+      await waitFor(() => expect(screen.getByLabelText("Time zone")).toHaveValue("America/Bogota"));
+      expect(screen.getByLabelText("Valid until")).toHaveValue("2027-06-30");
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("keeps in-progress edits and offers a reload notice instead of overwriting them", async () => {
+      const view = await renderEdit();
+      const user = userEvent.setup();
+      await user.type(await screen.findByLabelText("Name"), " 2");
+
+      await refetchWith(view, updated);
+
+      expect(await screen.findByRole("status")).toHaveTextContent("updated elsewhere");
+      expect(screen.getByLabelText("Name")).toHaveValue("Fit Central 2");
+      expect(screen.getByLabelText("Time zone")).toHaveValue("America/Lima");
+
+      await user.click(screen.getByRole("button", { name: "Reload" }));
+
+      expect(screen.getByLabelText("Name")).toHaveValue("Fit Central");
+      expect(screen.getByLabelText("Time zone")).toHaveValue("America/Bogota");
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("saves only what the user edited, so stale fields never overwrite the other admin's change", async () => {
+      let body: unknown;
+      server.use(http.patch(`${BASE}/platform/gyms/g1`, async ({ request }) => { body = await request.json(); return HttpResponse.json(gym); }));
+      const view = await renderEdit();
+      const user = userEvent.setup();
+      await user.type(await screen.findByLabelText("Name"), " 2");
+      await refetchWith(view, updated);
+      await screen.findByRole("status");
+
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+      await screen.findByText("gym list page");
+      expect(body).toEqual({ name: "Fit Central 2" });
+    });
+  });
+
   it("reports a failed save as a form error and stays on the page", async () => {
     server.use(http.patch(`${BASE}/platform/gyms/g1`, () => HttpResponse.json({ type: "about:blank", title: "x", status: 400, code: "VALIDATION_FAILED" }, { status: 400, headers: { "Content-Type": "application/problem+json" } })));
     await renderEdit();

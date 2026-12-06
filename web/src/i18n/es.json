@@ -103,6 +103,8 @@
         "validUntil": "Vigente hasta",
         "create": "Crear gimnasio",
         "save": "Guardar cambios",
+        "staleNotice": "Este gimnasio fue actualizado en otro lugar. Recargue para ver los valores más recientes; se perderán sus cambios sin guardar.",
+        "reload": "Recargar",
         "saving": "Guardando...",
         "errors": {
           "codeInvalid": "Use de 3 a 20 letras minúsculas o dígitos.",

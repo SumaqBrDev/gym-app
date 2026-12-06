@@ -104,6 +104,8 @@
         "create": "Create gym",
         "save": "Save changes",
         "saving": "Saving...",
+        "staleNotice": "This gym was updated elsewhere. Reload to see the latest values; your unsaved changes will be lost.",
+        "reload": "Reload",
         "errors": {
           "codeInvalid": "Use 3 to 20 lowercase letters or digits.",
           "codeReserved": "This code is reserved.",

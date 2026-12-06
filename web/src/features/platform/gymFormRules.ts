@@ -39,8 +39,8 @@ export function validateGymForm(values: GymFormValues, { includeCode }: { includ
   return errors;
 }
 
-/** PATCH body with only the editable fields that differ from the stored gym (never `code` or `status`). */
-export function buildGymPatch(original: Gym, values: GymFormValues): UpdateGymRequest {
+/** PATCH body with only the editable fields that differ from `original` (never `code` or `status`). */
+export function buildGymPatch(original: Pick<Gym, "name" | "language" | "timezone" | "validUntil">, values: GymFormValues): UpdateGymRequest {
   const patch: UpdateGymRequest = {};
   const name = values.name.trim();
   if (name !== original.name) patch.name = name;

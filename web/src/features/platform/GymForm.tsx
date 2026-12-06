@@ -21,17 +21,35 @@ interface GymFormProps {
   readonly formError: string | null;
   /** Translated error returned by the backend for the code field (code already taken). */
   readonly codeError?: string;
-  readonly onSubmit: (values: GymFormValues) => void;
+  /** Receives the values plus the baseline they were edited from, so callers can diff against what the user actually saw. */
+  readonly onSubmit: (values: GymFormValues, baseline: GymFormValues) => void;
 }
 
-/** Create/edit gym form. In edit mode the code is read-only and saving stays disabled until something changes. */
+/**
+ * Create/edit gym form. In edit mode the code is read-only and saving stays disabled until something changes.
+ * `initial` may change while the form is open (a refetch): an untouched form adopts it silently, a dirty one
+ * keeps the user's edits and shows a notice with a reload action.
+ */
 export function GymForm({ mode, initial, submitting, formError, codeError, onSubmit }: GymFormProps) {
   const { t } = useTranslation();
+  const [baseline, setBaseline] = useState<GymFormValues>(initial);
   const [values, setValues] = useState<GymFormValues>(initial);
   const [errors, setErrors] = useState<GymFormErrors>({});
   const isEdit = mode === "edit";
-  const timeZones = listTimeZones(initial.timezone);
-  const unchanged = sameGymValues(values, initial);
+  const timeZones = listTimeZones(values.timezone || initial.timezone);
+  const unchanged = sameGymValues(values, baseline);
+  const serverChanged = !sameGymValues(initial, baseline);
+
+  if (serverChanged && unchanged) {
+    setBaseline(initial);
+    setValues(initial);
+  }
+
+  function reload() {
+    setBaseline(initial);
+    setValues(initial);
+    setErrors({});
+  }
   const message = (key: keyof GymFormValues) => {
     const errorKey = errors[key];
     return errorKey ? t(`platform.gyms.form.errors.${errorKey}`) : undefined;
@@ -43,11 +61,19 @@ export function GymForm({ mode, initial, submitting, formError, codeError, onSub
     const found = validateGymForm(values, { includeCode: !isEdit });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    onSubmit({ ...values, code: normalizeGymCode(values.code), name: values.name.trim() });
+    onSubmit({ ...values, code: normalizeGymCode(values.code), name: values.name.trim() }, baseline);
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex max-w-xl flex-col gap-gutter-md" noValidate>
+      {serverChanged && !unchanged ? (
+        <div role="status" className="flex flex-wrap items-center gap-gutter-sm rounded-md bg-light-secondary-container p-gutter-sm text-body-md text-light-on-secondary-container">
+          <span>{t("platform.gyms.form.staleNotice")}</span>
+          <Button type="button" variant="secondary" onClick={reload}>
+            {t("platform.gyms.form.reload")}
+          </Button>
+        </div>
+      ) : null}
       <TextField
         label={t("platform.gyms.form.code")}
         hint={t(isEdit ? "platform.gyms.form.codeHintEdit" : "platform.gyms.form.codeHint")}
