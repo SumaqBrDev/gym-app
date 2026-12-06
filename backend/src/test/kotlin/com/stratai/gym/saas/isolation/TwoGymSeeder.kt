@@ -6,6 +6,8 @@ import com.stratai.gym.saas.identity.application.ManageUsersUseCase
 import com.stratai.gym.saas.identity.application.UserLifecycleUseCase
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
 import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
+import com.stratai.gym.saas.media.application.CompleteMediaUploadUseCase
+import com.stratai.gym.saas.media.application.RequestMediaUploadUseCase
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContext
@@ -31,6 +33,7 @@ class SeededGyms(
     val probeB: UUID,
     val userB: UserId,
     val usernameB: String,
+    val mediaB: UUID,
     val probes: TwoGymSeeder,
 ) {
     /** Gym A's context as an admin who really exists nowhere: only the role and gym matter to the use cases. */
@@ -47,6 +50,9 @@ class IdentityOperations(
     val members: ManageMembersUseCase,
 )
 
+/** The media use cases the isolation cases drive directly, as the web adapter would. */
+class MediaOperations(val request: RequestMediaUploadUseCase, val complete: CompleteMediaUploadUseCase)
+
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(
     private val jdbc: JdbcTemplate,
@@ -56,6 +62,7 @@ class TwoGymSeeder(
     val gyms: ManageGymsUseCase,
     val dashboard: ViewPlatformDashboardUseCase,
     val ownGym: UpdateOwnGymUseCase,
+    val media: MediaOperations,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 
@@ -101,6 +108,23 @@ class TwoGymSeeder(
         return UserId(checkNotNull(id)) to username
     }
 
+    /** A pending upload of [gym] that nobody in gym A may complete, inserted as SYSTEM. */
+    private fun seedMedia(gym: GymId, owner: UserId): UUID {
+        val id = TenantContextHolder.with(system) {
+            tx.execute {
+                jdbc.queryForObject(
+                    "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, owner_user_id) " +
+                        "values (?, ?, 'GYM_LOGO', 'image/png', 1000, ?) returning id",
+                    UUID::class.java,
+                    gym.value,
+                    "gym/${gym.value}/gym_logo/${UUID.randomUUID()}",
+                    owner.value,
+                )
+            }
+        }
+        return checkNotNull(id)
+    }
+
     fun seed(): SeededGyms {
         val a = member(seedGym())
         val gymB = seedGym()
@@ -110,7 +134,7 @@ class TwoGymSeeder(
         TenantContextHolder.with(a) { tx.execute { probes.save(probeA) } }
         TenantContextHolder.with(b) { tx.execute { probes.save(probeB) } }
         val (userB, usernameB) = seedMember(gymB)
-        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, this)
+        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), this)
     }
 
     /** Reads under the bound context: [IsolationOutcome.NotFound] when invisible, otherwise a leak. */

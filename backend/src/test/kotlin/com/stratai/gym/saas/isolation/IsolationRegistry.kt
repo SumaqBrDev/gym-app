@@ -5,6 +5,8 @@ import com.stratai.gym.saas.identity.application.PasswordException
 import com.stratai.gym.saas.identity.application.ProvisionResult
 import com.stratai.gym.saas.identity.application.ProvisionUserCommand
 import com.stratai.gym.saas.identity.application.ProvisioningException
+import com.stratai.gym.saas.media.api.MediaPurpose
+import com.stratai.gym.saas.media.application.MediaException
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContextHolder
@@ -89,6 +91,23 @@ object IsolationRegistry {
                 gyms.probes.gymName(gymA) != "Edited by A" -> IsolationOutcome.Leaked("the edit did not land on the caller's own gym")
                 asMember.exceptionOrNull() !is GymException.NotAllowed -> IsolationOutcome.Leaked("a member edited the gym")
                 else -> IsolationOutcome.NotFound
+            }
+        },
+        // The gym of a new upload is the caller's tenant, never client input, and the owner role is checked first: gym A's admin
+        // gets an object of gym A, and a member of gym A may not upload a logo at all.
+        "createMediaUpload" to IsolationCase.Covered { gyms ->
+            val created = TenantContextHolder.with(gyms.adminA) { gyms.probes.media.request.request(MediaPurpose.GYM_LOGO, "image/png", 1000) }
+            val asMember = runCatching { TenantContextHolder.with(gyms.a) { gyms.probes.media.request.request(MediaPurpose.GYM_LOGO, "image/png", 1000) } }
+            when {
+                created.media.gymId != gyms.a.gymId -> IsolationOutcome.Leaked("the upload landed in another gym")
+                asMember.exceptionOrNull() !is MediaException.NotAllowed -> IsolationOutcome.Leaked("a member uploaded a gym logo")
+                else -> IsolationOutcome.NotFound
+            }
+        },
+        // Gym A's admin addresses gym B's pending upload by id: it must be as if the id did not exist (404, never 403).
+        "completeMediaUpload" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = MediaException.NotFound::class.java, leak = "completed gym B's upload") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.media.complete.complete(gyms.mediaB) }
             }
         },
         // The dashboard aggregates across every gym, so a gym's own admin must be refused by role before anything is read.
