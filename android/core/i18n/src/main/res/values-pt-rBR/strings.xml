@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gym</string>
+    <string name="loading">Carregando…</string>
+    <string name="retry">Tentar novamente</string>
+    <string name="sign_out">Sair</string>
+    <string name="gym_logo_description">Logotipo da academia</string>
+    <string name="home_placeholder">Você está conectado.</string>
+
+    <string name="sign_in_title">Entrar</string>
+    <string name="sign_in_gym_code">Código da academia</string>
+    <string name="sign_in_username">Usuário</string>
+    <string name="sign_in_password">Senha</string>
+    <string name="sign_in_submit">Entrar</string>
+    <string name="sign_in_error_missing_fields">Informe o código da academia e o seu usuário.</string>
+    <string name="sign_in_error_invalid">O código da academia, o usuário ou a senha não estão corretos.</string>
+    <string name="sign_in_error_too_many">Muitas tentativas. Aguarde alguns minutos e tente novamente.</string>
+    <string name="sign_in_error_contact_admin">Esta conta não pode entrar aqui. Fale com o administrador da sua academia.</string>
+    <string name="sign_in_error_unavailable">Não foi possível acessar o serviço. Verifique sua conexão e tente novamente.</string>
+
+    <string name="change_password_title">Escolha uma nova senha</string>
+    <string name="change_password_hint">Você precisa trocar a senha antes de continuar. Depois, entre novamente.</string>
+    <string name="change_password_current">Senha atual</string>
+    <string name="change_password_new">Nova senha</string>
+    <string name="change_password_confirm">Repita a nova senha</string>
+    <string name="change_password_submit">Trocar senha</string>
+    <string name="change_password_error_mismatch">As novas senhas não coincidem.</string>
+    <string name="change_password_error_length">A nova senha deve ter entre 8 e 128 caracteres.</string>
+    <string name="change_password_error_current_invalid">A senha atual não está correta.</string>
+    <string name="change_password_error_rejected">Essa senha não é aceita. Escolha outra.</string>
+    <string name="change_password_error_conflict">Um administrador redefiniu sua senha. Use a nova senha temporária como senha atual.</string>
+    <string name="change_password_error_unavailable">Não foi possível trocar a senha. Tente novamente.</string>
+
+    <string name="blocked_title">Acesso indisponível</string>
+    <string name="blocked_gym_inactive">A conta da sua academia não está ativa. Fale com o administrador da sua academia.</string>
+    <string name="blocked_gym_expired">A assinatura da sua academia expirou. Fale com o administrador da sua academia.</string>
+    <string name="blocked_user_disabled">Sua conta foi desativada. Fale com o administrador da sua academia.</string>
+
+    <string name="web_only_title">Use o painel web</string>
+    <string name="web_only_body">Os administradores gerenciam a academia pelo painel web. Este aplicativo é para alunos e treinadores.</string>
+
+    <string name="config_error_title">Aplicativo não configurado</string>
+    <string name="config_error_body">Esta versão não tem a chave pública do Clerk. Compile com -PclerkPublishableKey=pk_test_…</string>
+
+    <string name="load_failed_title">Algo deu errado</string>
+    <string name="load_failed_body">Não foi possível carregar sua conta. Verifique sua conexão e tente novamente.</string>
+</resources>

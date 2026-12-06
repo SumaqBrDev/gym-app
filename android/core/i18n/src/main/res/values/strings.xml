@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gym</string>
+    <string name="loading">Loading…</string>
+    <string name="retry">Try again</string>
+    <string name="sign_out">Sign out</string>
+    <string name="gym_logo_description">Gym logo</string>
+    <string name="home_placeholder">You are signed in.</string>
+
+    <string name="sign_in_title">Sign in</string>
+    <string name="sign_in_gym_code">Gym code</string>
+    <string name="sign_in_username">Username</string>
+    <string name="sign_in_password">Password</string>
+    <string name="sign_in_submit">Sign in</string>
+    <string name="sign_in_error_missing_fields">Enter your gym code and username.</string>
+    <string name="sign_in_error_invalid">The gym code, username or password is not correct.</string>
+    <string name="sign_in_error_too_many">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="sign_in_error_contact_admin">This account cannot sign in here. Contact your gym administrator.</string>
+    <string name="sign_in_error_unavailable">We could not reach the service. Check your connection and try again.</string>
+
+    <string name="change_password_title">Choose a new password</string>
+    <string name="change_password_hint">You must change your password before you continue. You will sign in again afterwards.</string>
+    <string name="change_password_current">Current password</string>
+    <string name="change_password_new">New password</string>
+    <string name="change_password_confirm">Repeat the new password</string>
+    <string name="change_password_submit">Change password</string>
+    <string name="change_password_error_mismatch">The new passwords do not match.</string>
+    <string name="change_password_error_length">The new password must have between 8 and 128 characters.</string>
+    <string name="change_password_error_current_invalid">The current password is not correct.</string>
+    <string name="change_password_error_rejected">That password is not accepted. Choose a different one.</string>
+    <string name="change_password_error_conflict">Your password was reset by an administrator. Use the new temporary password as the current one.</string>
+    <string name="change_password_error_unavailable">We could not change the password. Try again.</string>
+
+    <string name="blocked_title">Access unavailable</string>
+    <string name="blocked_gym_inactive">Your gym account is not active. Contact your gym administrator.</string>
+    <string name="blocked_gym_expired">Your gym subscription has expired. Contact your gym administrator.</string>
+    <string name="blocked_user_disabled">Your account has been disabled. Contact your gym administrator.</string>
+
+    <string name="web_only_title">Use the web panel</string>
+    <string name="web_only_body">Administrators manage the gym from the web panel. This app is for members and trainers.</string>
+
+    <string name="config_error_title">App not configured</string>
+    <string name="config_error_body">This build has no Clerk publishable key. Build with -PclerkPublishableKey=pk_test_…</string>
+
+    <string name="load_failed_title">Something went wrong</string>
+    <string name="load_failed_body">We could not load your account. Check your connection and try again.</string>
+</resources>

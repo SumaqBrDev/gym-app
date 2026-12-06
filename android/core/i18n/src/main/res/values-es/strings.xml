@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gym</string>
+    <string name="loading">Cargando…</string>
+    <string name="retry">Reintentar</string>
+    <string name="sign_out">Cerrar sesión</string>
+    <string name="gym_logo_description">Logotipo del gimnasio</string>
+    <string name="home_placeholder">Has iniciado sesión.</string>
+
+    <string name="sign_in_title">Iniciar sesión</string>
+    <string name="sign_in_gym_code">Código del gimnasio</string>
+    <string name="sign_in_username">Usuario</string>
+    <string name="sign_in_password">Contraseña</string>
+    <string name="sign_in_submit">Iniciar sesión</string>
+    <string name="sign_in_error_missing_fields">Ingresa el código del gimnasio y tu usuario.</string>
+    <string name="sign_in_error_invalid">El código del gimnasio, el usuario o la contraseña no son correctos.</string>
+    <string name="sign_in_error_too_many">Demasiados intentos. Espera unos minutos e inténtalo de nuevo.</string>
+    <string name="sign_in_error_contact_admin">Esta cuenta no puede iniciar sesión aquí. Contacta al administrador de tu gimnasio.</string>
+    <string name="sign_in_error_unavailable">No pudimos conectar con el servicio. Revisa tu conexión e inténtalo de nuevo.</string>
+
+    <string name="change_password_title">Elige una contraseña nueva</string>
+    <string name="change_password_hint">Debes cambiar tu contraseña antes de continuar. Después tendrás que iniciar sesión de nuevo.</string>
+    <string name="change_password_current">Contraseña actual</string>
+    <string name="change_password_new">Contraseña nueva</string>
+    <string name="change_password_confirm">Repite la contraseña nueva</string>
+    <string name="change_password_submit">Cambiar contraseña</string>
+    <string name="change_password_error_mismatch">Las contraseñas nuevas no coinciden.</string>
+    <string name="change_password_error_length">La contraseña nueva debe tener entre 8 y 128 caracteres.</string>
+    <string name="change_password_error_current_invalid">La contraseña actual no es correcta.</string>
+    <string name="change_password_error_rejected">Esa contraseña no es aceptada. Elige otra distinta.</string>
+    <string name="change_password_error_conflict">Un administrador restableció tu contraseña. Usa la nueva contraseña temporal como contraseña actual.</string>
+    <string name="change_password_error_unavailable">No pudimos cambiar la contraseña. Inténtalo de nuevo.</string>
+
+    <string name="blocked_title">Acceso no disponible</string>
+    <string name="blocked_gym_inactive">La cuenta de tu gimnasio no está activa. Contacta al administrador de tu gimnasio.</string>
+    <string name="blocked_gym_expired">La suscripción de tu gimnasio ha vencido. Contacta al administrador de tu gimnasio.</string>
+    <string name="blocked_user_disabled">Tu cuenta ha sido deshabilitada. Contacta al administrador de tu gimnasio.</string>
+
+    <string name="web_only_title">Usa el panel web</string>
+    <string name="web_only_body">Los administradores gestionan el gimnasio desde el panel web. Esta aplicación es para socios y entrenadores.</string>
+
+    <string name="config_error_title">Aplicación sin configurar</string>
+    <string name="config_error_body">Esta compilación no tiene la clave pública de Clerk. Compila con -PclerkPublishableKey=pk_test_…</string>
+
+    <string name="load_failed_title">Algo salió mal</string>
+    <string name="load_failed_body">No pudimos cargar tu cuenta. Revisa tu conexión e inténtalo de nuevo.</string>
+</resources>
