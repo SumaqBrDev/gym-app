@@ -85,11 +85,14 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 - [ ] 4.2 RED/GREEN: `adapter/out/clerk` Clerk Backend API client behind `identity` port, WireMock tests (422 breached, 422 exists, 5xx)
 - [ ] 4.3 RED/GREEN: local-first provisioning use case, `Idempotency-Key`, compensation (Atomic provisioning, Username uniqueness)
 - [ ] 4.4 RED/GREEN: `POST /users`, `POST /users/{id}/password-reset`, `POST /me/password` + `must_change_password` flow (Password regeneration, Forced password change)
+  - MUST publish `shared.UserChanged(userId)` whenever `must_change_password` changes (password reset, forced change). Until published, the principal cache (PR 3b) is stale for up to its 60 s TTL.
 - [ ] 4.5 RED/GREEN: PENDING/FAILED reconciler job as `SYSTEM` role; superadmin bootstrap CLI from `SUPERADMIN_BOOTSTRAP_*` env
+  - MUST publish `shared.UserChanged(userId)` when the reconciler moves a user out of PENDING/FAILED (status change). TTL-only (60 s) staleness until then.
 
 ## Phase 5: Superadmin API (PR 5)
 
 - [ ] 5.1 RED/GREEN: `/platform/gyms` CRUD, `:activate|:deactivate`, validity (Gym creation, Gym update, activation and validity)
+  - MUST publish `shared.GymStatusChanged(gymId)` on activate, deactivate and validity changes so blocking and unblocking take effect at once. Until then staleness is TTL-only (60 s).
 - [ ] 5.2 RED/GREEN: `POST /platform/gyms/{id}/admins` and `/platform/users/{id}/password-reset`
 - [ ] 5.3 RED/GREEN: `GET /platform/dashboard` metrics + 15-day expiring-soon list, no member PII (superadmin-dashboard)
 - [ ] 5.4 Add isolation-suite cases and OpenAPI paths for all new operations
@@ -110,8 +113,11 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 ## Phase 8: Gym admin API (PR 8)
 
 - [ ] 8.1 RED/GREEN: `PATCH /gym` branding, language, timezone; logo via media port stub (Branding and language)
+  - MUST publish `shared.GymStatusChanged(gymId)` when the gym timezone changes (expiry is judged in it). TTL-only (60 s) staleness until then.
 - [ ] 8.2 RED/GREEN: `/users` trainer/member list, update, deactivate, delete (Deactivate and delete users)
+  - MUST publish `shared.UserChanged(userId)` on update, deactivate and delete. Until then staleness is TTL-only (60 s).
 - [ ] 8.3 RED/GREEN: `PUT /members/{id}/trainer` and `/membership` (Member assignment and validity)
+  - MUST publish `shared.UserChanged(memberUserId)` when membership validity changes (it is part of the cached principal). TTL-only (60 s) staleness until then.
 - [ ] 8.4 Add isolation cases; branding delivery in `/me` (Branding delivery to clients)
 
 ## Phase 9: Gym admin web (PR 9)

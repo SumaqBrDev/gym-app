@@ -157,7 +157,10 @@ components:
             - MEMBERSHIP_EXPIRED
   responses:
     ForbiddenOrBlocked:
-      description: The caller may not do this (`FORBIDDEN`), or is blocked by their gym, account or membership state
+      description: >-
+        The caller may not do this (`FORBIDDEN`), or is blocked by their gym, account or membership state.
+        The problem `code` distinguishes the variants: `FORBIDDEN` for a plain refusal, otherwise one of the
+        `BlockedProblem` codes.
       content:
         application/problem+json:
           schema:
