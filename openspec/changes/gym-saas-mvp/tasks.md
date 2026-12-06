@@ -145,8 +145,8 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 ## Phase 10: Catalog and media API (PR 10)
 
 - [x] 10.1 RED/GREEN: `V7__media_object.sql` (V3 was taken), `media` presign/complete/HEAD with SeaweedFS Testcontainers (MinIO images are not pullable; R2 in production) (exercise-catalog: Media upload and access); links the gym logo on the backend (`logoMediaId` on `PATCH /gym` and `PATCH /platform/gyms/{id}`, signed `logoUrl` in `/me`); the logo upload UI of 9.1 is still pending in the web app
-- [ ] 10.2 RED/GREEN: `GET /exercises?muscleGroup&q` with locale translation fallback (Search and filter, localization: Translated server content)
-- [ ] 10.3 RED/GREEN: custom exercise CRUD per gym; `/platform/exercises` global; seed global catalog migration (Global catalog, Custom exercises per gym)
+- [x] 10.2 RED/GREEN: `GET /exercises?muscleGroup&equipment&q` with locale translation fallback (Search and filter, localization: Translated server content); the spec also filters by equipment, and `GET /exercises/{id}` serves the fetch-by-id scenario
+- [x] 10.3 RED/GREEN: custom exercise CRUD per gym; `/platform/exercises` global (V9 tables, V10 seed of 20 exercises); a custom delete is a hard delete until 10.4 routes used exercises to archive (Global catalog, Custom exercises per gym)
 - [ ] 10.4 RED/GREEN: exercise deletion vs usage -> archive (Deletion and usage); PENDING media cleanup job
 
 ## Phase 11: Programs API (PR 11a, PR 11b)

@@ -1,0 +1,304 @@
+package com.stratai.gym.saas.catalog.application
+
+import com.stratai.gym.saas.catalog.domain.CatalogLocales
+import com.stratai.gym.saas.catalog.domain.Equipment
+import com.stratai.gym.saas.catalog.domain.Exercise
+import com.stratai.gym.saas.catalog.domain.ExerciseMediaType
+import com.stratai.gym.saas.catalog.domain.ExerciseText
+import com.stratai.gym.saas.catalog.domain.MuscleGroup
+import com.stratai.gym.saas.identity.api.GymLanguageReader
+import com.stratai.gym.saas.media.api.MediaPurpose
+import com.stratai.gym.saas.media.api.MediaReader
+import com.stratai.gym.saas.shared.GymId
+import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContext
+import com.stratai.gym.saas.shared.TenantContextHolder
+import java.util.UUID
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+/** Why an exercise operation was refused. [message] is written for the caller and never contains request data. */
+sealed class ExerciseException(message: String) : RuntimeException(message) {
+    class NotAllowed : ExerciseException("The caller's role may not do this")
+
+    /** No such exercise for this caller; also what another gym's exercise and a retired one look like. */
+    class NotFound : ExerciseException("Exercise not found")
+
+    class Invalid(message: String) : ExerciseException(message)
+}
+
+/** What the picker filters by; every part is optional and [q] is plain text matched against the name in the user's language. */
+data class ExerciseFilter(val muscleGroup: MuscleGroup? = null, val equipment: Equipment? = null, val q: String? = null)
+
+/** An exercise as one user reads it: the text already resolved to their language (see [ExerciseRepository.search]). */
+data class LocalizedExercise(
+    val id: UUID,
+    val gymId: GymId?,
+    val name: String,
+    val description: String?,
+    val muscleGroup: MuscleGroup,
+    val equipment: Equipment,
+    val mediaId: UUID?,
+    val mediaType: ExerciseMediaType?,
+)
+
+/** A [LocalizedExercise] with the short-lived URL of its media; the URL is a credential and is never printed. */
+class ExerciseView(val exercise: LocalizedExercise, val mediaUrl: String?) {
+    override fun toString() = "ExerciseView(id=${exercise.id})"
+}
+
+/** An [Exercise] with every translation and the URL of its media, as the superadmin manages it. */
+class PlatformExerciseView(val exercise: Exercise, val mediaUrl: String?) {
+    override fun toString() = "PlatformExerciseView(id=${exercise.id})"
+}
+
+class Page<T>(val items: List<T>, val total: Long, val limit: Int, val offset: Int)
+
+/** Outbound port to `exercise` and `exercise_translation`. Every method joins the caller's transaction. */
+interface ExerciseRepository {
+    /**
+     * Active exercises that are global or of [gymId], with the text in [language], else `en`, else the first language
+     * there is; ordered by that name. [ExerciseFilter.q] matches that same resolved name, ignoring case.
+     */
+    fun search(gymId: GymId?, language: String, filter: ExerciseFilter, limit: Int, offset: Int): Page<LocalizedExercise>
+
+    /** The active exercise [id] if it is global or of [gymId], resolved like [search]. */
+    fun findLocalized(id: UUID, gymId: GymId?, language: String): LocalizedExercise?
+
+    /** The exercise [id], retired or not, with all its translations, if the caller's tenant can see it. */
+    fun findById(id: UUID): Exercise?
+
+    /** Every global exercise, retired ones included, ordered by English name. */
+    fun listGlobal(limit: Int, offset: Int): Page<Exercise>
+
+    fun insert(exercise: Exercise)
+
+    /** Writes the columns and upserts every translation of [exercise], bumping its version. */
+    fun update(exercise: Exercise)
+
+    fun delete(id: UUID)
+
+    /** Retires the exercise: it leaves the picker but stays readable by what already uses it. */
+    fun archive(id: UUID)
+}
+
+private const val MAX_LIMIT = 100
+
+/** Validates a page request the way the contract states it. */
+internal fun requirePage(limit: Int, offset: Int) {
+    if (limit !in 1..MAX_LIMIT) throw ExerciseException.Invalid("limit must be between 1 and $MAX_LIMIT")
+    if (offset < 0) throw ExerciseException.Invalid("offset must not be negative")
+}
+
+/** Runs [block] turning the domain's validation failures into [ExerciseException.Invalid]. */
+internal fun <T> validating(block: () -> T): T = try {
+    block()
+} catch (e: IllegalArgumentException) {
+    throw ExerciseException.Invalid(e.message.orEmpty())
+}
+
+/**
+ * A media is attachable when it is a completed EXERCISE_MEDIA of exactly the scope of the exercise ([gymId] null for a
+ * global one). A missing media, another gym's (invisible through row level security) and one that does not qualify all
+ * look the same.
+ */
+internal fun MediaReader.requireExerciseMedia(gymId: GymId?, mediaId: UUID): ExerciseMediaType {
+    val media = find(mediaId)
+    if (media == null || !media.ready || media.purpose != MediaPurpose.EXERCISE_MEDIA || media.gymId != gymId) {
+        throw ExerciseException.Invalid("mediaId must be a completed exercise media of the same scope as the exercise")
+    }
+    return ExerciseMediaType.of(media.contentType)
+}
+
+/**
+ * Browses the catalog: the global exercises and the caller's own gym's, in the language of the gym (the superadmin,
+ * who has no gym, reads `es`). A user of another gym, or a retired exercise, is simply not there.
+ */
+@Service
+@Transactional
+class BrowseExercisesUseCase(
+    private val exercises: ExerciseRepository,
+    private val media: MediaReader,
+    private val languages: GymLanguageReader,
+) {
+    fun search(filter: ExerciseFilter, limit: Int, offset: Int): Page<ExerciseView> {
+        requirePage(limit, offset)
+        val caller = TenantContextHolder.require()
+        val page = exercises.search(caller.gymId, languageOf(caller), filter, limit, offset)
+        return Page(page.items.map { view(it) }, page.total, page.limit, page.offset)
+    }
+
+    fun get(id: UUID): ExerciseView {
+        val caller = TenantContextHolder.require()
+        return exercises.findLocalized(id, caller.gymId, languageOf(caller))?.let { view(it) } ?: throw ExerciseException.NotFound()
+    }
+
+    private fun languageOf(caller: TenantContext): String = caller.gymId?.let(languages::languageOf) ?: CatalogLocales.DEFAULT
+
+    private fun view(exercise: LocalizedExercise) = ExerciseView(exercise, exercise.mediaId?.let(media::signedGetUrl))
+}
+
+/** What a gym admin sends to create or change a custom exercise; on a change a null field stays as it is. */
+data class CustomExerciseCommand(
+    val name: String? = null,
+    val description: String? = null,
+    val muscleGroup: String? = null,
+    val equipment: String? = null,
+    val mediaId: UUID? = null,
+)
+
+/**
+ * A GYM_ADMIN's custom exercises (exercise-catalog: Custom exercises per gym). They belong to the caller's gym, have a
+ * single text in the gym's language, and cannot touch the global catalog or another gym. The role is decided before
+ * anything is read; a global exercise is forbidden, another gym's is not found.
+ */
+@Service
+@Transactional
+class ManageCustomExercisesUseCase(
+    private val exercises: ExerciseRepository,
+    private val media: MediaReader,
+    private val languages: GymLanguageReader,
+) {
+    fun create(command: CustomExerciseCommand): ExerciseView {
+        val gymId = adminGym()
+        val language = languages.languageOf(gymId) ?: throw ExerciseException.NotAllowed()
+        val created = validating {
+            Exercise(
+                id = UUID.randomUUID(),
+                gymId = gymId,
+                muscleGroup = MuscleGroup.parse(command.muscleGroup),
+                equipment = Equipment.parse(command.equipment),
+                mediaId = command.mediaId,
+                mediaType = command.mediaId?.let { media.requireExerciseMedia(gymId, it) },
+                archived = false,
+                translations = mapOf(language to ExerciseText.of(command.name, command.description)),
+            )
+        }
+        exercises.insert(created)
+        return view(created.id, gymId, language)
+    }
+
+    fun update(id: UUID, command: CustomExerciseCommand): ExerciseView {
+        val gymId = adminGym()
+        val current = editable(id, gymId)
+        val (locale, text) = current.translations.entries.first()
+        val updated = validating {
+            current.copy(
+                muscleGroup = command.muscleGroup?.let(MuscleGroup::parse) ?: current.muscleGroup,
+                equipment = command.equipment?.let(Equipment::parse) ?: current.equipment,
+                mediaId = command.mediaId ?: current.mediaId,
+                mediaType = command.mediaId?.let { media.requireExerciseMedia(gymId, it) } ?: current.mediaType,
+                translations = mapOf(locale to ExerciseText.of(command.name ?: text.name, command.description ?: text.description)),
+            )
+        }
+        exercises.update(updated)
+        return view(id, gymId, languages.languageOf(gymId) ?: locale)
+    }
+
+    fun delete(id: UUID) {
+        val gymId = adminGym()
+        editable(id, gymId)
+        exercises.delete(id)
+    }
+
+    private fun adminGym(): GymId {
+        val caller = TenantContextHolder.require()
+        return caller.gymId?.takeIf { caller.role == Role.GYM_ADMIN } ?: throw ExerciseException.NotAllowed()
+    }
+
+    private fun editable(id: UUID, gymId: GymId): Exercise {
+        val current = exercises.findById(id)?.takeUnless { it.archived } ?: throw ExerciseException.NotFound()
+        if (current.isGlobal) throw ExerciseException.NotAllowed()
+        if (current.gymId != gymId) throw ExerciseException.NotFound()
+        return current
+    }
+
+    private fun view(id: UUID, gymId: GymId, language: String): ExerciseView {
+        val saved = checkNotNull(exercises.findLocalized(id, gymId, language))
+        return ExerciseView(saved, saved.mediaId?.let(media::signedGetUrl))
+    }
+}
+
+/** One language of a global exercise as the superadmin sends it. */
+data class TextCommand(val name: String?, val description: String?)
+
+/** What the superadmin sends to create or change a global exercise; on a change a null field stays as it is. */
+data class GlobalExerciseCommand(
+    val translations: Map<String, TextCommand>? = null,
+    val muscleGroup: String? = null,
+    val equipment: String? = null,
+    val mediaId: UUID? = null,
+)
+
+/**
+ * The SUPERADMIN's global catalog (exercise-catalog: Global catalog). Every global exercise has a name and a description
+ * in all of `es`, `en` and `pt-BR` (assumption A1) and global media only. Removing one retires it: it leaves the picker
+ * but programs and logs that already use it keep working.
+ */
+@Service
+@Transactional
+class ManageGlobalExercisesUseCase(private val exercises: ExerciseRepository, private val media: MediaReader) {
+
+    fun list(limit: Int, offset: Int): Page<PlatformExerciseView> {
+        requireSuperadmin()
+        requirePage(limit, offset)
+        val page = exercises.listGlobal(limit, offset)
+        return Page(page.items.map(::view), page.total, page.limit, page.offset)
+    }
+
+    fun create(command: GlobalExerciseCommand): PlatformExerciseView {
+        requireSuperadmin()
+        val created = validating {
+            Exercise(
+                id = UUID.randomUUID(),
+                gymId = null,
+                muscleGroup = MuscleGroup.parse(command.muscleGroup),
+                equipment = Equipment.parse(command.equipment),
+                mediaId = command.mediaId,
+                mediaType = command.mediaId?.let { media.requireExerciseMedia(null, it) },
+                archived = false,
+                translations = allLanguages(command.translations),
+            )
+        }
+        exercises.insert(created)
+        return view(created)
+    }
+
+    fun update(id: UUID, command: GlobalExerciseCommand): PlatformExerciseView {
+        requireSuperadmin()
+        val current = global(id)
+        val updated = validating {
+            current.copy(
+                muscleGroup = command.muscleGroup?.let(MuscleGroup::parse) ?: current.muscleGroup,
+                equipment = command.equipment?.let(Equipment::parse) ?: current.equipment,
+                mediaId = command.mediaId ?: current.mediaId,
+                mediaType = command.mediaId?.let { media.requireExerciseMedia(null, it) } ?: current.mediaType,
+                translations = command.translations?.let(::allLanguages) ?: current.translations,
+            )
+        }
+        exercises.update(updated)
+        return view(updated)
+    }
+
+    fun retire(id: UUID) {
+        requireSuperadmin()
+        global(id)
+        exercises.archive(id)
+    }
+
+    private fun requireSuperadmin() {
+        if (TenantContextHolder.require().role != Role.SUPERADMIN) throw ExerciseException.NotAllowed()
+    }
+
+    private fun global(id: UUID): Exercise = exercises.findById(id)?.takeIf { it.isGlobal && !it.archived } ?: throw ExerciseException.NotFound()
+
+    /** A text for each of es, en and pt-BR with a description, and nothing else. */
+    private fun allLanguages(texts: Map<String, TextCommand>?): Map<String, ExerciseText> {
+        require(texts != null && texts.keys == CatalogLocales.ALL) { "translations must have exactly ${CatalogLocales.ALL.joinToString()}" }
+        return texts.mapValues { (locale, text) ->
+            ExerciseText.of(text.name, text.description).also { require(it.description != null) { "the $locale description is required" } }
+        }
+    }
+
+    private fun view(exercise: Exercise) = PlatformExerciseView(exercise, exercise.mediaId?.let(media::signedGetUrl))
+}

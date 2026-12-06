@@ -1,5 +1,9 @@
 package com.stratai.gym.saas.isolation
 
+import com.stratai.gym.saas.catalog.application.CustomExerciseCommand
+import com.stratai.gym.saas.catalog.application.ExerciseException
+import com.stratai.gym.saas.catalog.application.ExerciseFilter
+import com.stratai.gym.saas.catalog.application.GlobalExerciseCommand
 import com.stratai.gym.saas.identity.application.ManageUserException
 import com.stratai.gym.saas.identity.application.PasswordException
 import com.stratai.gym.saas.identity.application.ProvisionResult
@@ -113,6 +117,43 @@ object IsolationRegistry {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.media.complete.complete(gyms.mediaB) }
             }
         },
+        // A list has no id to aim at: gym A's admin must see exactly the global catalog and gym A's exercises, never gym B's.
+        "listExercises" to IsolationCase.Covered { gyms ->
+            val page = TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.browse.search(ExerciseFilter(), 100, 0) }
+            if (page.items.any { it.exercise.id == gyms.exerciseB || (it.exercise.gymId != null && it.exercise.gymId != gyms.a.gymId) }) IsolationOutcome.Leaked("listed gym B's exercises")
+            else IsolationOutcome.NotFound
+        },
+        "getExercise" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ExerciseException.NotFound::class.java, leak = "read gym B's exercise") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.browse.get(gyms.exerciseB) }
+            }
+        },
+        // The gym of a new exercise is the caller's tenant, never input, and the role is checked first.
+        "createExercise" to IsolationCase.Covered { gyms ->
+            val command = CustomExerciseCommand("Own", null, "chest", "other")
+            val created = TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.custom.create(command) }
+            val asMember = runCatching { TenantContextHolder.with(gyms.a) { gyms.probes.catalog.custom.create(command) } }
+            when {
+                created.exercise.gymId != gyms.a.gymId -> IsolationOutcome.Leaked("the exercise landed in another gym")
+                asMember.exceptionOrNull() !is ExerciseException.NotAllowed -> IsolationOutcome.Leaked("a member created an exercise")
+                else -> IsolationOutcome.NotFound
+            }
+        },
+        "updateExercise" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ExerciseException.NotFound::class.java, leak = "edited gym B's exercise") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.custom.update(gyms.exerciseB, CustomExerciseCommand(name = "Leak")) }
+            }
+        },
+        "deleteExercise" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ExerciseException.NotFound::class.java, leak = "deleted gym B's exercise") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.custom.delete(gyms.exerciseB) }
+            }
+        },
+        // The global catalog belongs to the SUPERADMIN: a gym's own admin is refused by role before anything is looked up.
+        "listPlatformExercises" to globalExerciseCase("listed the global catalog for management") { global, _ -> global.list(10, 0) },
+        "createPlatformExercise" to globalExerciseCase("created a global exercise") { global, _ -> global.create(GlobalExerciseCommand(muscleGroup = "chest", equipment = "other")) },
+        "updatePlatformExercise" to globalExerciseCase("edited an exercise through the platform path") { global, target -> global.update(target, GlobalExerciseCommand(muscleGroup = "back")) },
+        "retirePlatformExercise" to globalExerciseCase("retired an exercise through the platform path") { global, target -> global.retire(target) },
         // The dashboard aggregates across every gym, so a gym's own admin must be refused by role before anything is read.
         "getPlatformDashboard" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = GymException.NotAllowed::class.java, leak = "read the platform dashboard") {
@@ -151,6 +192,12 @@ object IsolationRegistry {
     private fun platformCase(leak: String, call: (ManageGymsUseCase, GymId) -> Any?) = IsolationCase.Covered { gyms ->
         outcomeOf(expectedRefusal = GymException.NotAllowed::class.java, leak = leak) {
             TenantContextHolder.with(gyms.adminA) { call(gyms.probes.gyms, gyms.b.gymId!!) }
+        }
+    }
+
+    private fun globalExerciseCase(leak: String, call: (com.stratai.gym.saas.catalog.application.ManageGlobalExercisesUseCase, java.util.UUID) -> Any?) = IsolationCase.Covered { gyms ->
+        outcomeOf(expectedRefusal = ExerciseException.NotAllowed::class.java, leak = leak) {
+            TenantContextHolder.with(gyms.adminA) { call(gyms.probes.catalog.global, gyms.exerciseB) }
         }
     }
 

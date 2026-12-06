@@ -1,5 +1,8 @@
 package com.stratai.gym.saas.isolation
 
+import com.stratai.gym.saas.catalog.application.BrowseExercisesUseCase
+import com.stratai.gym.saas.catalog.application.ManageCustomExercisesUseCase
+import com.stratai.gym.saas.catalog.application.ManageGlobalExercisesUseCase
 import com.stratai.gym.saas.identity.application.ListGymAdminsUseCase
 import com.stratai.gym.saas.identity.application.ManageMembersUseCase
 import com.stratai.gym.saas.identity.application.ManageUsersUseCase
@@ -34,6 +37,7 @@ class SeededGyms(
     val userB: UserId,
     val usernameB: String,
     val mediaB: UUID,
+    val exerciseB: UUID,
     val probes: TwoGymSeeder,
 ) {
     /** Gym A's context as an admin who really exists nowhere: only the role and gym matter to the use cases. */
@@ -53,6 +57,9 @@ class IdentityOperations(
 /** The media use cases the isolation cases drive directly, as the web adapter would. */
 class MediaOperations(val request: RequestMediaUploadUseCase, val complete: CompleteMediaUploadUseCase)
 
+/** The catalog use cases the isolation cases drive directly, as the web adapter would. */
+class CatalogOperations(val browse: BrowseExercisesUseCase, val custom: ManageCustomExercisesUseCase, val global: ManageGlobalExercisesUseCase)
+
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(
     private val jdbc: JdbcTemplate,
@@ -63,6 +70,7 @@ class TwoGymSeeder(
     val dashboard: ViewPlatformDashboardUseCase,
     val ownGym: UpdateOwnGymUseCase,
     val media: MediaOperations,
+    val catalog: CatalogOperations,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 
@@ -130,6 +138,18 @@ class TwoGymSeeder(
         return checkNotNull(id)
     }
 
+    /** A custom exercise of [gym], inserted as SYSTEM: gym A must neither read nor change it. */
+    private fun seedExercise(gym: GymId): UUID {
+        val id = UUID.randomUUID()
+        TenantContextHolder.with(system) {
+            tx.executeWithoutResult {
+                jdbc.update("insert into exercise (id, gym_id, muscle_group, equipment) values (?, ?, 'chest', 'other')", id, gym.value)
+                jdbc.update("insert into exercise_translation (exercise_id, locale, name) values (?, 'en', 'Isolation exercise of B')", id)
+            }
+        }
+        return id
+    }
+
     fun seed(): SeededGyms {
         val a = member(seedGym())
         val gymB = seedGym()
@@ -139,7 +159,7 @@ class TwoGymSeeder(
         TenantContextHolder.with(a) { tx.execute { probes.save(probeA) } }
         TenantContextHolder.with(b) { tx.execute { probes.save(probeB) } }
         val (userB, usernameB) = seedMember(gymB)
-        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), this)
+        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), seedExercise(gymB), this)
     }
 
     /** Reads under the bound context: [IsolationOutcome.NotFound] when invisible, otherwise a leak. */

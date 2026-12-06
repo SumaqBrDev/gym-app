@@ -164,6 +164,279 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /exercises:
+    get:
+      operationId: listExercises
+      summary: The catalog the caller's gym can use, in the gym's language
+      description: >-
+        The global exercises and the caller's own gym's custom ones, never another gym's and never retired ones, ordered
+        by name. The text is in the gym's language (the SUPERADMIN, who has no gym, reads `es`); a global exercise lacking
+        that language falls back to `en`, then to whichever language it has, and a custom exercise is shown unchanged in
+        the language it was written in. `q` matches the name in that language, case-insensitively, as plain text. No
+        match is an empty page, not an error. Every role may call it.
+      tags: [catalog]
+      parameters:
+        - name: muscleGroup
+          in: query
+          schema:
+            $ref: "#/components/schemas/MuscleGroup"
+        - name: equipment
+          in: query
+          schema:
+            $ref: "#/components/schemas/Equipment"
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: One page of exercises
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExercisePage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createExercise
+      summary: Create a custom exercise in the caller's gym (GYM_ADMIN only)
+      description: >-
+        The exercise belongs to the caller's gym and has a single text, kept in the gym's language and shown unchanged
+        to every user of the gym. `mediaId` must be a READY EXERCISE_MEDIA of the same gym (see `createMediaUpload`);
+        anything else is `400`. Any property not listed in the body is `400`. A TRAINER, a MEMBER or the SUPERADMIN is `403`.
+      tags: [catalog]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExerciseRequest"
+      responses:
+        "201":
+          description: The exercise was created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /exercises/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ExerciseId"
+    get:
+      operationId: getExercise
+      summary: Read one exercise, in the gym's language
+      description: Another gym's exercise and a retired one are `404`.
+      tags: [catalog]
+      responses:
+        "200":
+          description: The exercise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateExercise
+      summary: Edit a custom exercise of the caller's gym (GYM_ADMIN only)
+      description: >-
+        A property that is absent or null stays as it is (media can be replaced, not removed). A global exercise is
+        `403`, another gym's exercise is `404`. Any property not listed in the body is `400`.
+      tags: [catalog]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateExerciseRequest"
+      responses:
+        "200":
+          description: The exercise after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteExercise
+      summary: Delete a custom exercise of the caller's gym (GYM_ADMIN only)
+      description: >-
+        A global exercise is `403`, another gym's exercise is `404`. The media of the exercise is left to the cleanup
+        of unused uploads.
+      tags: [catalog]
+      responses:
+        "204":
+          description: The exercise was deleted
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/exercises:
+    get:
+      operationId: listPlatformExercises
+      summary: List the global exercises with all their translations, retired ones included (SUPERADMIN only)
+      tags: [platform]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: One page of global exercises
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformExercisePage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createPlatformExercise
+      summary: Create a global exercise (SUPERADMIN only)
+      description: >-
+        Every global exercise needs a name and a description in all of `es`, `en` and `pt-BR`; a missing language, an
+        unsupported one or a missing description is `400`. `mediaId` must be a READY EXERCISE_MEDIA uploaded by the
+        SUPERADMIN (global). Any property not listed in the body is `400`.
+      tags: [platform]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlatformExerciseRequest"
+      responses:
+        "201":
+          description: The exercise was created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformExercise"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/exercises/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ExerciseId"
+    patch:
+      operationId: updatePlatformExercise
+      summary: Edit a global exercise (SUPERADMIN only)
+      description: >-
+        A property that is absent or null stays as it is; `translations`, when sent, replaces all three languages. A
+        retired or unknown exercise is `404`.
+      tags: [platform]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePlatformExerciseRequest"
+      responses:
+        "200":
+          description: The exercise after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformExercise"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: retirePlatformExercise
+      summary: Retire a global exercise (SUPERADMIN only)
+      description: >-
+        The exercise leaves every gym's catalog but stays readable by whatever already uses it, so it is retired and not
+        deleted.
+      tags: [platform]
+      responses:
+        "204":
+          description: The exercise was retired
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /users:
     post:
       operationId: createUser
@@ -818,6 +1091,13 @@ components:
       schema:
         type: string
         format: uuid
+    ExerciseId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   headers:
     NoStore:
       description: Always `no-store`, because the body carries a password and must not be cached.
@@ -1304,6 +1584,187 @@ components:
         sizeBytes:
           type: integer
           format: int64
+    MuscleGroup:
+      type: string
+      enum: [chest, back, shoulders, biceps, triceps, forearms, abs, glutes, quadriceps, hamstrings, calves, full_body, cardio]
+    Equipment:
+      type: string
+      enum: [barbell, dumbbell, machine, cable, bodyweight, kettlebell, band, other]
+    ExerciseMediaType:
+      type: string
+      enum: [VIDEO, IMAGE, ANIMATION]
+    Exercise:
+      type: object
+      required: [id, scope, name, muscleGroup, equipment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          type: string
+          enum: [GLOBAL, GYM]
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        muscleGroup:
+          $ref: "#/components/schemas/MuscleGroup"
+        equipment:
+          $ref: "#/components/schemas/Equipment"
+        mediaType:
+          oneOf:
+            - $ref: "#/components/schemas/ExerciseMediaType"
+            - type: "null"
+        mediaUrl:
+          type: [string, "null"]
+          format: uri
+          description: Short-lived signed URL of the media; null when the exercise has none. It is a credential, so do not log or share it.
+    ExercisePage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Exercise"
+        total:
+          type: integer
+          format: int64
+          description: How many exercises matched, ignoring the page.
+        limit:
+          type: integer
+        offset:
+          type: integer
+    CreateExerciseRequest:
+      type: object
+      additionalProperties: false
+      required: [name, muscleGroup, equipment]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        muscleGroup:
+          $ref: "#/components/schemas/MuscleGroup"
+        equipment:
+          $ref: "#/components/schemas/Equipment"
+        mediaId:
+          type: string
+          format: uuid
+          description: A READY media with purpose EXERCISE_MEDIA of the caller's gym.
+    UpdateExerciseRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        muscleGroup:
+          $ref: "#/components/schemas/MuscleGroup"
+        equipment:
+          $ref: "#/components/schemas/Equipment"
+        mediaId:
+          type: string
+          format: uuid
+          description: A READY media with purpose EXERCISE_MEDIA of the caller's gym; it replaces the current one.
+    ExerciseTranslation:
+      type: object
+      additionalProperties: false
+      required: [name, description]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    ExerciseTranslations:
+      type: object
+      additionalProperties: false
+      required: [es, en, pt-BR]
+      properties:
+        es:
+          $ref: "#/components/schemas/ExerciseTranslation"
+        en:
+          $ref: "#/components/schemas/ExerciseTranslation"
+        pt-BR:
+          $ref: "#/components/schemas/ExerciseTranslation"
+    CreatePlatformExerciseRequest:
+      type: object
+      additionalProperties: false
+      required: [translations, muscleGroup, equipment]
+      properties:
+        translations:
+          $ref: "#/components/schemas/ExerciseTranslations"
+        muscleGroup:
+          $ref: "#/components/schemas/MuscleGroup"
+        equipment:
+          $ref: "#/components/schemas/Equipment"
+        mediaId:
+          type: string
+          format: uuid
+          description: A READY media with purpose EXERCISE_MEDIA uploaded by the SUPERADMIN (global).
+    UpdatePlatformExerciseRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        translations:
+          $ref: "#/components/schemas/ExerciseTranslations"
+        muscleGroup:
+          $ref: "#/components/schemas/MuscleGroup"
+        equipment:
+          $ref: "#/components/schemas/Equipment"
+        mediaId:
+          type: string
+          format: uuid
+          description: A READY media with purpose EXERCISE_MEDIA uploaded by the SUPERADMIN (global); it replaces the current one.
+    PlatformExercise:
+      type: object
+      required: [id, muscleGroup, equipment, archived, translations]
+      properties:
+        id:
+          type: string
+          format: uuid
+        muscleGroup:
+          $ref: "#/components/schemas/MuscleGroup"
+        equipment:
+          $ref: "#/components/schemas/Equipment"
+        mediaType:
+          oneOf:
+            - $ref: "#/components/schemas/ExerciseMediaType"
+            - type: "null"
+        mediaUrl:
+          type: [string, "null"]
+          format: uri
+        archived:
+          type: boolean
+          description: True once the exercise was retired; it no longer appears in any gym's catalog.
+        translations:
+          $ref: "#/components/schemas/ExerciseTranslations"
+    PlatformExercisePage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformExercise"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
     GymConflictProblem:
       type: object
       description: >-

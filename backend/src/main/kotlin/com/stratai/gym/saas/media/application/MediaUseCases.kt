@@ -186,7 +186,7 @@ class CompleteMediaUploadUseCase(
 @Transactional
 class MediaReaderService(private val media: MediaRepository, private val storage: ObjectStorage, private val clock: Clock) : MediaReader {
 
-    override fun find(id: UUID): MediaRef? = media.findById(id)?.let { MediaRef(it.id, it.gymId, it.purpose, it.status == MediaStatus.READY) }
+    override fun find(id: UUID): MediaRef? = media.findById(id)?.let { MediaRef(it.id, it.gymId, it.purpose, it.status == MediaStatus.READY, it.contentType) }
 
     override fun signedGetUrl(id: UUID): String? =
         media.findById(id)?.takeIf { it.status == MediaStatus.READY && (!it.inUploadWindow(clock.instant()) || intact(it)) }

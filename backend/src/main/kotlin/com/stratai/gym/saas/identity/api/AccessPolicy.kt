@@ -65,3 +65,13 @@ object AccessPolicy {
 
     private val GYM_ADMIN_MANAGED_ROLES = setOf(Role.TRAINER, Role.MEMBER)
 }
+
+/**
+ * The language of a gym (`es`, `en` or `pt-BR`), which is the language of the server content its users read
+ * (localization: Translated server content). It joins the caller's transaction.
+ */
+@NamedInterface("api")
+interface GymLanguageReader {
+    /** The language of [gymId], or null when the gym is not visible to the caller. */
+    fun languageOf(gymId: GymId): String?
+}

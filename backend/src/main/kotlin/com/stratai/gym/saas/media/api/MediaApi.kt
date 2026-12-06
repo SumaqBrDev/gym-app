@@ -8,9 +8,9 @@ import org.springframework.modulith.NamedInterface
 @NamedInterface("api")
 enum class MediaPurpose { GYM_LOGO, EXERCISE_MEDIA, PROGRESS_PHOTO, AVATAR }
 
-/** A media object as other modules see it: whose it is, what it is for, and whether its upload finished. */
+/** A media object as other modules see it: whose it is, what it is for, and whether its upload finished, and the MIME type it was announced with. */
 @NamedInterface("api")
-data class MediaRef(val id: UUID, val gymId: GymId?, val purpose: MediaPurpose, val ready: Boolean)
+data class MediaRef(val id: UUID, val gymId: GymId?, val purpose: MediaPurpose, val ready: Boolean, val contentType: String? = null)
 
 /**
  * Read access to media for the modules that attach it to their own data (a gym's logo, an exercise's video, a
