@@ -3,7 +3,9 @@ package com.stratai.gym.saas.identity.adapter.out.persistence
 import com.stratai.gym.saas.identity.application.AppUserRepository
 import com.stratai.gym.saas.identity.application.DuplicateUsernameException
 import com.stratai.gym.saas.identity.application.SUPERADMIN_BOOTSTRAP_LOCK
+import com.stratai.gym.saas.identity.application.UserFilter
 import com.stratai.gym.saas.identity.domain.AppUser
+import com.stratai.gym.saas.identity.domain.UserDetail
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
@@ -40,6 +42,45 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
             { rs, _ -> rs.toAppUser() },
             id.value,
         ).firstOrNull()
+
+    override fun findDetail(id: UserId): UserDetail? =
+        jdbc.query(
+            "$DETAIL_SELECT where u.id = ?",
+            { rs, _ -> rs.toDetail() },
+            id.value,
+        ).firstOrNull()
+
+    override fun search(gymId: GymId, filter: UserFilter): List<UserDetail> {
+        val (where, args) = filterClause(gymId, filter)
+        return jdbc.query(
+            "$DETAIL_SELECT where $where order by u.username limit ? offset ?",
+            { rs, _ -> rs.toDetail() },
+            *args, filter.limit, filter.offset,
+        )
+    }
+
+    override fun count(gymId: GymId, filter: UserFilter): Long {
+        val (where, args) = filterClause(gymId, filter)
+        return checkNotNull(jdbc.queryForObject("select count(*) from app_user u where $where", Long::class.java, *args))
+    }
+
+    override fun updateDisplayName(id: UserId, displayName: String) {
+        jdbc.update("update app_user set display_name = ? where id = ?", displayName, id.value)
+    }
+
+    /** The WHERE clause and its arguments; the search text is escaped so `%` and `_` match themselves. */
+    private fun filterClause(gymId: GymId, filter: UserFilter): Pair<String, Array<Any>> {
+        val clauses = mutableListOf("u.gym_id = ?", "u.role in ('TRAINER', 'MEMBER')")
+        val args = mutableListOf<Any>(gymId.value)
+        filter.role?.let { clauses += "u.role = ?"; args += it.name }
+        filter.status?.let { clauses += "u.status = ?"; args += it.name }
+        filter.text?.let {
+            val pattern = "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            clauses += "(u.username ilike ? or u.display_name ilike ?)"
+            args += pattern; args += pattern
+        }
+        return clauses.joinToString(" and ") to args.toTypedArray()
+    }
 
     override fun findGymAdmins(gymId: GymId): List<AppUser> =
         jdbc.query(
@@ -166,7 +207,16 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         version = getLong("version"),
     )
 
+    private fun ResultSet.toDetail() = UserDetail(
+        user = toAppUser(),
+        trainerId = getObject("trainer_id", UUID::class.java)?.let(::UserId),
+        membershipValidUntil = getObject("membership_valid_until", LocalDate::class.java),
+    )
+
     private companion object {
         const val COLUMNS = "id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password, version"
+        const val DETAIL_SELECT = "select u.id, u.gym_id, u.clerk_user_id, u.username, u.display_name, u.role, u.status, " +
+            "u.must_change_password, u.version, m.trainer_id, m.membership_valid_until " +
+            "from app_user u left join member_profile m on m.user_id = u.id"
     }
 }

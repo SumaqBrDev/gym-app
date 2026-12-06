@@ -150,6 +150,112 @@ paths:
           $ref: "#/components/responses/ProvisioningConflict"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+    get:
+      operationId: listUsers
+      summary: List the trainers and members of the caller's gym
+      description: >-
+        Only a GYM_ADMIN may call it. Admins are never listed. Results are ordered by username; `q` matches the
+        username or the display name, case-insensitively, as plain text.
+      tags: [identity]
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [TRAINER, MEMBER]
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/UserStatus"
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: One page of users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getUser
+      summary: Read a trainer or member of the caller's gym
+      description: >-
+        Only a GYM_ADMIN may call it; another admin is `FORBIDDEN` and a user of another gym is `NOT_FOUND`.
+      tags: [identity]
+      responses:
+        "200":
+          description: The user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateUser
+      summary: Change the display name of a trainer or member of the caller's gym
+      description: >-
+        Only a GYM_ADMIN may call it; another admin is `FORBIDDEN` and a user of another gym is `NOT_FOUND`.
+        The username and the role never change; any other property is refused with `400`.
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /users/{id}/password-reset:
     post:
       operationId: resetUserPassword
@@ -497,6 +603,13 @@ components:
       schema:
         type: string
         format: uuid
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   headers:
     NoStore:
       description: Always `no-store`, because the body carries a password and must not be cached.
@@ -608,6 +721,45 @@ components:
           $ref: "#/components/schemas/UserStatus"
         mustChangePassword:
           type: boolean
+    ManagedUserDetail:
+      description: A trainer or member with what only members have; both are null for a trainer.
+      allOf:
+        - $ref: "#/components/schemas/ManagedUser"
+        - type: object
+          properties:
+            trainerId:
+              type: [string, "null"]
+              format: uuid
+              description: The member's assigned trainer, if any.
+            membershipValidUntil:
+              type: [string, "null"]
+              format: date
+              description: The last day the member may write, on the gym's calendar.
+    ManagedUserPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManagedUserDetail"
+        total:
+          type: integer
+          format: int64
+          description: How many users matched, ignoring the page.
+        limit:
+          type: integer
+        offset:
+          type: integer
+    UpdateUserRequest:
+      type: object
+      additionalProperties: false
+      required: [displayName]
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
     GymAdmin:
       type: object
       description: An admin of a gym as the platform lists it. `username` is the local one, without the gym prefix.

@@ -43,6 +43,16 @@ object AccessPolicy {
         principal.role == Role.GYM_ADMIN && principal.gymId != null && principal.gymId == targetGymId &&
             targetRole in GYM_ADMIN_MANAGED_ROLES
 
+    /** Only a GYM_ADMIN administers the accounts of a gym (identity-access: Roles, "Manage gym users": own gym). */
+    fun canManageUsers(principal: AccessPrincipal): Boolean = principal.role == Role.GYM_ADMIN && principal.gymId != null
+
+    /** A GYM_ADMIN administers the TRAINERs and MEMBERs of their own gym, never another admin or another gym's users. */
+    fun canManageUser(principal: AccessPrincipal, targetGymId: GymId?, targetRole: Role): Boolean =
+        canManageUsers(principal) && principal.gymId == targetGymId && targetRole in GYM_ADMIN_MANAGED_ROLES
+
+    /** Only a MEMBER is deleted (account-provisioning: Deactivate and delete users); a trainer is deactivated instead. */
+    fun canDeleteUser(targetRole: Role): Boolean = targetRole == Role.MEMBER
+
     /** Only the SUPERADMIN creates the GYM_ADMIN of a gym (account-provisioning: Who creates whom). */
     fun canCreateGymAdmin(principal: AccessPrincipal): Boolean = principal.role == Role.SUPERADMIN
 

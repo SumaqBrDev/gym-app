@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.isolation
 
+import com.stratai.gym.saas.identity.application.ManageUserException
 import com.stratai.gym.saas.identity.application.PasswordException
 import com.stratai.gym.saas.identity.application.ProvisionResult
 import com.stratai.gym.saas.identity.application.ProvisionUserCommand
@@ -34,6 +35,23 @@ object IsolationRegistry {
             outcomeOf(expectedRefusal = PasswordException.UserNotFound::class.java, leak = "reset the password of gym B's user") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.resetPassword.resetPassword(gyms.userB) }
             }
+        },
+        // Gym A's admin addresses gym B's user by id: it must be as if the id did not exist (404, never 403) and nothing changes.
+        "getUser" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ManageUserException.NotFound::class.java, leak = "read gym B's user") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.manageUsers.get(gyms.userB) }
+            }
+        },
+        "updateUser" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ManageUserException.NotFound::class.java, leak = "renamed gym B's user") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.manageUsers.rename(gyms.userB, "Leak") }
+            }
+        },
+        // A list has no id to aim at: gym A's admin must see exactly gym A's users, and gym B's member must not be among them.
+        "listUsers" to IsolationCase.Covered { gyms ->
+            val page = TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.manageUsers.list(null, null, null, 100, 0) }
+            if (page.items.any { it.user.id == gyms.userB || it.user.gymId != gyms.a.gymId }) IsolationOutcome.Leaked("listed gym B's users")
+            else IsolationOutcome.NotFound
         },
         // Platform operations span tenants by design and belong to the SUPERADMIN alone: a gym's own admin, whatever
         // gym id it supplies, is refused before anything is looked up.

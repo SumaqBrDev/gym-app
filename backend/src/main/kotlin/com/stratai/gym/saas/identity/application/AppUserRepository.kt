@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.identity.application
 
 import com.stratai.gym.saas.identity.domain.AppUser
+import com.stratai.gym.saas.identity.domain.UserDetail
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
@@ -14,8 +15,26 @@ internal const val SUPERADMIN_BOOTSTRAP_LOCK = 7_243_918_501L
 /** A username is already used by another user of the same gym (compared case-insensitively). */
 class DuplicateUsernameException : RuntimeException("Username already exists in this gym")
 
+/** What a gym admin's user list asks for: only TRAINER and MEMBER rows are ever listed; [text] matches username or display name. */
+data class UserFilter(val role: Role?, val status: UserStatus?, val text: String?, val limit: Int, val offset: Int)
+
 /** Outbound port for local users. Implementations run inside the caller's transaction. */
 interface AppUserRepository {
+    /** The user [id] of any role with their member data (null for a non-member); row level security scopes it to the caller's gym. */
+    fun findDetail(id: UserId): UserDetail?
+
+    /** The TRAINERs and MEMBERs of [gymId] matching [filter], ordered by username, one page. */
+    fun search(gymId: GymId, filter: UserFilter): List<UserDetail>
+
+    /** How many TRAINERs and MEMBERs of [gymId] match [filter], ignoring its page. */
+    fun count(gymId: GymId, filter: UserFilter): Long
+
+    /**
+     * Replaces the display name. The version is NOT advanced: a rename is not a state change, so it must not fence out
+     * a user's own password change that is in flight.
+     */
+    fun updateDisplayName(id: UserId, displayName: String)
+
     /**
      * Resolves the user mapped to a verified Clerk `sub`. Row level security applies, so callers
      * resolving an identity before the tenant is known must run as the `SYSTEM` role.
