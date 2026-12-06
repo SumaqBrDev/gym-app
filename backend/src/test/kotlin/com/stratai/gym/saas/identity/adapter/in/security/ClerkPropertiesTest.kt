@@ -65,6 +65,32 @@ class ClerkPropertiesTest {
     }
 
     @Test
+    fun `the jwks settings default to 2s timeouts, a 5 minute cache and a 30s refetch throttle`() {
+        runner.withPropertyValues("clerk.frontend-api=https://clerk.example.com", "clerk.allowed-parties=http://localhost:5173")
+            .run { context ->
+                val jwks = context.getBean(ClerkProperties::class.java).jwks
+
+                assertEquals(java.time.Duration.ofSeconds(2), jwks.connectTimeout)
+                assertEquals(java.time.Duration.ofSeconds(2), jwks.readTimeout)
+                assertEquals(java.time.Duration.ofMinutes(5), jwks.cacheTtl)
+                assertEquals(java.time.Duration.ofSeconds(30), jwks.minRefetchInterval)
+            }
+    }
+
+    @Test
+    fun `the jwks settings can be overridden and must be positive`() {
+        val base = arrayOf("clerk.frontend-api=https://clerk.example.com", "clerk.allowed-parties=http://localhost:5173")
+        runner.withPropertyValues(*base, "clerk.jwks.connect-timeout=500ms", "clerk.jwks.cache-ttl=1m").run { context ->
+            val jwks = context.getBean(ClerkProperties::class.java).jwks
+
+            assertEquals(java.time.Duration.ofMillis(500), jwks.connectTimeout)
+            assertEquals(java.time.Duration.ofMinutes(1), jwks.cacheTtl)
+        }
+        runner.withPropertyValues(*base, "clerk.jwks.read-timeout=0s").run { assertNotNull(it.startupFailure) }
+        runner.withPropertyValues(*base, "clerk.jwks.min-refetch-interval=-1s").run { assertNotNull(it.startupFailure) }
+    }
+
+    @Test
     fun `an https issuer is accepted without the insecure issuer flag`() {
         runner.withPropertyValues("clerk.frontend-api=https://clerk.example.com", "clerk.allowed-parties=http://localhost:5173")
             .run { assertTrue(it.startupFailure == null) }

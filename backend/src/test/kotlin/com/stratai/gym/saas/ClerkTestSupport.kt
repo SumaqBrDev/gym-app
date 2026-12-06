@@ -10,6 +10,7 @@ import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
 import com.nimbusds.jose.crypto.MACSigner
 import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jose.jwk.JWK
 import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.KeyUse
 import com.nimbusds.jose.jwk.RSAKey
@@ -39,7 +40,8 @@ object TestJwts {
         RSAKeyGenerator(2048).keyID(keyId).keyUse(KeyUse.SIGNATURE).algorithm(JWSAlgorithm.RS256).generate()
 
     /** The JWKS document published by the fake Clerk frontend API. */
-    fun jwks(): String = JWKSet(trusted.toPublicJWK()).toString()
+    fun jwks(vararg extra: RSAKey): String =
+        JWKSet(listOf<JWK>(trusted.toPublicJWK()) + extra.map { it.toPublicJWK() }).toString()
 
     /** Signs a token; a null [subject], [azp], [expiresAt], [issuedAt] or [status] omits the claim. */
     fun token(

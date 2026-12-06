@@ -1,17 +1,11 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
-import com.nimbusds.jose.proc.SecurityContext
-import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
-import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
 import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.security.oauth2.jwt.JwtValidators
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.web.SecurityFilterChain
 
 /**
@@ -23,28 +17,8 @@ import org.springframework.security.web.SecurityFilterChain
 @EnableConfigurationProperties(ClerkProperties::class)
 class SecurityConfig {
 
-    /**
-     * Verifies the RS256 signature against the Clerk JWKS, then `exp`/`nbf`, `iss`, the `azp`
-     * allowlist, the presence of `sub`, `exp` and `iat`, and that the session is not pending. The algorithm is pinned so a symmetric token cannot be
-     * validated against a public key.
-     */
     @Bean
-    fun jwtDecoder(clerk: ClerkProperties): JwtDecoder =
-        NimbusJwtDecoder.withJwkSetUri(clerk.jwksUri)
-            .jwsAlgorithm(SignatureAlgorithm.RS256)
-            // Required at the Nimbus layer: Spring's Jwt invents `iat` from `exp` when it is absent,
-            // so a validator on the decoded Jwt could never tell that the claim was missing.
-            .jwtProcessorCustomizer { it.jwtClaimsSetVerifier = DefaultJWTClaimsVerifier<SecurityContext>(null, REQUIRED_CLAIMS) }
-            .build().apply {
-            setJwtValidator(
-                DelegatingOAuth2TokenValidator(
-                    JwtValidators.createDefaultWithIssuer(clerk.issuer),
-                    AuthorizedPartyValidator(clerk.parties),
-                    SubjectValidator(),
-                    SessionStatusValidator(),
-                ),
-            )
-        }
+    fun jwtDecoder(clerk: ClerkProperties): JwtDecoder = ClerkJwtDecoder.create(clerk)
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain =
@@ -64,5 +38,3 @@ class SecurityConfig {
             }
             .build()
 }
-
-private val REQUIRED_CLAIMS = setOf("exp", "iat")

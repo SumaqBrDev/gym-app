@@ -1,0 +1,88 @@
+package com.stratai.gym.saas.identity.adapter.`in`.security
+
+import com.nimbusds.jose.jwk.source.JWKSource
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder
+import com.nimbusds.jose.proc.SecurityContext
+import com.nimbusds.jose.util.DefaultResourceRetriever
+import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier
+import java.net.URI
+import org.slf4j.LoggerFactory
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
+import org.springframework.security.oauth2.jwt.BadJwtException
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtException
+import org.springframework.security.oauth2.jwt.JwtValidators
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
+
+/** Builds the decoder that verifies Clerk session tokens (called by [SecurityConfig]). */
+object ClerkJwtDecoder {
+
+    private val requiredClaims = setOf("exp", "iat")
+    private const val JWKS_SIZE_LIMIT_BYTES = 50 * 1024
+
+    /**
+     * Verifies the RS256 signature against the Clerk JWKS, then `exp`/`nbf`, `iss`, the `azp`
+     * allowlist, the presence of `sub`, `exp` and `iat`, and that the session is not pending. The
+     * algorithm is pinned so a symmetric token cannot be validated against a public key.
+     */
+    fun create(clerk: ClerkProperties): JwtDecoder {
+        val nimbus = NimbusJwtDecoder.withJwkSource(jwkSource(clerk))
+            .jwsAlgorithm(SignatureAlgorithm.RS256)
+            // Required at the Nimbus layer: Spring's Jwt invents `iat` from `exp` when it is absent,
+            // so a validator on the decoded Jwt could never tell that the claim was missing.
+            .jwtProcessorCustomizer { it.jwtClaimsSetVerifier = DefaultJWTClaimsVerifier<SecurityContext>(null, requiredClaims) }
+            .build()
+            .apply {
+                setJwtValidator(
+                    DelegatingOAuth2TokenValidator(
+                        JwtValidators.createDefaultWithIssuer(clerk.issuer),
+                        AuthorizedPartyValidator(clerk.parties),
+                        SubjectValidator(),
+                        SessionStatusValidator(),
+                    ),
+                )
+            }
+        return UnavailableKeysAsInvalidToken(nimbus)
+    }
+
+    /**
+     * The key set is fetched with bounded connect/read timeouts and cached for the configured TTL.
+     * A token naming an unknown `kid` forces a refetch, but at most once per minimum interval, so
+     * forged key ids cannot turn every request into a call to Clerk.
+     */
+    private fun jwkSource(clerk: ClerkProperties): JWKSource<SecurityContext> {
+        val jwks = clerk.jwks
+        val retriever = DefaultResourceRetriever(
+            jwks.connectTimeout.toMillis().toInt(),
+            jwks.readTimeout.toMillis().toInt(),
+            JWKS_SIZE_LIMIT_BYTES,
+        )
+        val refreshTimeout = jwks.connectTimeout.plus(jwks.readTimeout).toMillis()
+        return JWKSourceBuilder.create<SecurityContext>(URI(clerk.jwksUri).toURL(), retriever)
+            .cache(jwks.cacheTtl.toMillis(), refreshTimeout)
+            .rateLimited(jwks.minRefetchInterval.toMillis())
+            .build()
+    }
+}
+
+/**
+ * A key set that cannot be fetched or a refetch that is throttled means the token cannot be verified,
+ * so the caller is unauthenticated (401) rather than the request failing with a 500.
+ */
+private class UnavailableKeysAsInvalidToken(private val delegate: JwtDecoder) : JwtDecoder {
+    override fun decode(token: String): Jwt =
+        try {
+            delegate.decode(token)
+        } catch (invalid: BadJwtException) {
+            throw invalid
+        } catch (unverifiable: JwtException) {
+            logger.warn("A token could not be verified: {}", unverifiable.javaClass.simpleName)
+            throw BadJwtException("The token could not be verified", unverifiable)
+        }
+
+    private companion object {
+        val logger = LoggerFactory.getLogger(UnavailableKeysAsInvalidToken::class.java)
+    }
+}

@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
+import java.time.Duration
 import org.springframework.boot.context.properties.ConfigurationProperties
 
 /**
@@ -12,8 +13,28 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 data class ClerkProperties(
     val frontendApi: String,
     val allowedParties: List<String>,
+    val jwks: Jwks = Jwks(),
     val allowInsecureIssuer: Boolean = false,
 ) {
+    /**
+     * How the Clerk key set is fetched. Timeouts keep a slow Clerk from holding request threads,
+     * the TTL bounds how long a key stays cached and the refetch interval caps how often tokens
+     * with an unknown `kid` may make the application call Clerk again (`clerk.jwks.*`).
+     */
+    data class Jwks(
+        val connectTimeout: Duration = Duration.ofSeconds(2),
+        val readTimeout: Duration = Duration.ofSeconds(2),
+        val cacheTtl: Duration = Duration.ofMinutes(5),
+        val minRefetchInterval: Duration = Duration.ofSeconds(30),
+    ) {
+        init {
+            require(connectTimeout.isPositive() && readTimeout.isPositive()) { "clerk.jwks timeouts must be positive" }
+            require(cacheTtl.isPositive()) { "clerk.jwks.cache-ttl must be positive" }
+            // Zero disables the throttle; it exists for tests of key rotation, not for production.
+            require(!minRefetchInterval.isNegative) { "clerk.jwks.min-refetch-interval must not be negative" }
+        }
+    }
+
     /** Expected `iss` claim: the frontend API without a trailing slash, exactly as Clerk issues it. */
     val issuer: String = frontendApi.trim().trimEnd('/')
 
