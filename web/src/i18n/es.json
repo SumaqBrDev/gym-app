@@ -226,7 +226,8 @@
         "intro": "¿Retirar {{name}}? Deja de aparecer al explorar el catálogo de cualquier gimnasio, pero los gimnasios lo conservan en su historial: los programas y registros que ya lo usan quedan como están.",
         "confirm": "Retirar ejercicio",
         "confirming": "Retirando..."
-      }
+      },
+      "retiredNotice": "Este ejercicio fue retirado en otro lugar, por eso se cerró la edición y se descartaron sus cambios sin guardar."
     }
   },
   "admin": {

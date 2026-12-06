@@ -226,7 +226,8 @@
         "intro": "Aposentar {{name}}? Ele deixa de aparecer ao explorar o catálogo de qualquer academia, mas as academias o mantêm no histórico: os programas e registros que já o usam ficam como estão.",
         "confirm": "Aposentar exercício",
         "confirming": "Aposentando..."
-      }
+      },
+      "retiredNotice": "Este exercício foi retirado em outro lugar, por isso a edição foi fechada e suas alterações não salvas foram descartadas."
     }
   },
   "admin": {

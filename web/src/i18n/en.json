@@ -226,7 +226,8 @@
         "intro": "Retire {{name}}? It disappears from browsing in every gym, but gyms keep it in their history: programs and records that already use it stay as they are.",
         "confirm": "Retire exercise",
         "confirming": "Retiring..."
-      }
+      },
+      "retiredNotice": "This exercise was retired elsewhere, so editing was closed and your unsaved changes were discarded."
     }
   },
   "admin": {
