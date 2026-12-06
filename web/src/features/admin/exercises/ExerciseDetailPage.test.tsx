@@ -41,6 +41,7 @@ describe("ExerciseDetailPage", () => {
     expect(video).toHaveAttribute("src", "https://cdn.test/v.mp4?sig=1");
     expect(video).toHaveAttribute("controls");
     expect(video).toHaveAttribute("preload", "metadata");
+    expect(video).toHaveAccessibleDescription("This video has no captions.");
   });
 
   it.each(["IMAGE", "ANIMATION"])("previews %s media as an image", async (mediaType) => {

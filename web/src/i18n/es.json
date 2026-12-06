@@ -421,7 +421,8 @@
       "other": "Otro"
     },
     "media": {
-      "none": "Sin multimedia."
+      "none": "Sin multimedia.",
+      "noCaptions": "Este video no tiene subtítulos."
     }
   }
 }

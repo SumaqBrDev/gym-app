@@ -421,7 +421,8 @@
       "other": "Outro"
     },
     "media": {
-      "none": "Sem mídia."
+      "none": "Sem mídia.",
+      "noCaptions": "Este vídeo não tem legendas."
     }
   }
 }

@@ -421,7 +421,8 @@
       "other": "Other"
     },
     "media": {
-      "none": "No media."
+      "none": "No media.",
+      "noCaptions": "This video has no captions."
     }
   }
 }
