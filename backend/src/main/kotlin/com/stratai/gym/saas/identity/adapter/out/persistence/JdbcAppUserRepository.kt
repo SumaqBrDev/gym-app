@@ -53,7 +53,7 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
     override fun search(gymId: GymId, filter: UserFilter): List<UserDetail> {
         val (where, args) = filterClause(gymId, filter)
         return jdbc.query(
-            "$DETAIL_SELECT where $where order by u.username limit ? offset ?",
+            "$DETAIL_SELECT where $where order by u.username, u.id limit ? offset ?",
             { rs, _ -> rs.toDetail() },
             *args, filter.limit, filter.offset,
         )
@@ -64,8 +64,9 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         return checkNotNull(jdbc.queryForObject("select count(*) from app_user u where $where", Long::class.java, *args))
     }
 
-    override fun updateDisplayName(id: UserId, displayName: String) {
-        jdbc.update("update app_user set display_name = ? where id = ?", displayName, id.value)
+    override fun updateDisplayName(id: UserId, gymId: GymId, displayName: String): UserDetail? {
+        val changed = jdbc.update("update app_user set display_name = ? where id = ? and gym_id = ?", displayName, id.value, gymId.value)
+        return if (changed == 1) findDetail(id) else null
     }
 
     /** The WHERE clause and its arguments; the search text is escaped so `%` and `_` match themselves. */

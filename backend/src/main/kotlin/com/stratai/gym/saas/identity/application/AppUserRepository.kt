@@ -30,10 +30,11 @@ interface AppUserRepository {
     fun count(gymId: GymId, filter: UserFilter): Long
 
     /**
-     * Replaces the display name. The version is NOT advanced: a rename is not a state change, so it must not fence out
-     * a user's own password change that is in flight.
+     * Replaces the display name of the user [id] of [gymId] and returns the stored row, or null when there is no such
+     * user in that gym (nothing changes then). The version is NOT advanced: a rename is not a state change, so it must
+     * not fence out a user's own password change that is in flight.
      */
-    fun updateDisplayName(id: UserId, displayName: String)
+    fun updateDisplayName(id: UserId, gymId: GymId, displayName: String): UserDetail?
 
     /**
      * Resolves the user mapped to a verified Clerk `sub`. Row level security applies, so callers
