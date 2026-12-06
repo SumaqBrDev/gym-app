@@ -1,7 +1,11 @@
 package com.stratai.gym.saas.architecture.fixtures.violating.application
 
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+
+/** Stand-in for a project use case marker; the rule recognises it by simple name. */
+annotation class UseCase
 
 @Service
 class UnsafeUseCase {
@@ -24,4 +28,39 @@ interface FarewellPort {
 @Service
 class FarewellService : FarewellPort {
     override fun farewell(name: String): String = "bye $name"
+}
+
+/** A port with two implementations: one transactional, one not. The adapter cannot know which runs. */
+interface SplitPort {
+    fun split(name: String): String
+}
+
+@Service
+class TransactionalSplitService : SplitPort {
+    @Transactional
+    override fun split(name: String): String = "tx $name"
+}
+
+@Service
+class PlainSplitService : SplitPort {
+    override fun split(name: String): String = "plain $name"
+}
+
+/** MANDATORY never opens a transaction, so it does not give the caller one. */
+@Service
+class MandatoryUseCase {
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun mandatory(): String = "mandatory"
+
+    @Transactional(propagation = Propagation.NEVER)
+    fun never(): String = "never"
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun notSupported(): String = "notSupported"
+}
+
+/** Marked as a use case port but no implementation exists in the analysed classes. */
+@UseCase
+interface OrphanPort {
+    fun orphan(): String
 }
