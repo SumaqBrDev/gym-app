@@ -27,7 +27,132 @@ paths:
           $ref: "#/components/responses/ForbiddenOrBlocked"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /me/password:
+    post:
+      operationId: changeMyPassword
+      summary: Set the caller's own password
+      description: >-
+        Clerk validates the new password (minimum 8 characters, not breached). On success `flags.mustChangePassword`
+        is cleared. Allowed while a password change is pending, which is its purpose.
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204":
+          description: The password was changed
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "422":
+          $ref: "#/components/responses/PasswordRejected"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /users:
+    post:
+      operationId: createUser
+      summary: Create a TRAINER or MEMBER account in the caller's gym
+      description: >-
+        Only a GYM_ADMIN may call it, and only for TRAINER and MEMBER (any other role is `FORBIDDEN`).
+        The generated initial password is returned ONCE, in the `201` response; a retry with the same
+        `Idempotency-Key` and the same request answers `200` without the password. The account starts with
+        `mustChangePassword = true`. Responses are `Cache-Control: no-store`.
+      tags: [identity]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-chosen key that makes retries of the same request safe; unique per gym.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "200":
+          description: The key was already used by an equal request; the existing user, without a password
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionedUser"
+        "201":
+          description: The account was created; `initialPassword` is shown this once
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionedUser"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "409":
+          $ref: "#/components/responses/ProvisioningConflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /users/{id}/password-reset:
+    post:
+      operationId: resetUserPassword
+      summary: Regenerate the password of a TRAINER or MEMBER of the caller's gym
+      description: >-
+        Only a GYM_ADMIN may call it; another admin is `FORBIDDEN` and a user of another gym is `NOT_FOUND`.
+        The user must change the new password at their next login and every session is revoked. The new
+        password is returned ONCE. Responses are `Cache-Control: no-store`.
+      tags: [identity]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The password was regenerated; `newPassword` is shown this once
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
+  headers:
+    NoStore:
+      description: Always `no-store`, because the body carries a password and must not be cached.
+      schema:
+        type: string
+        enum: [no-store]
   securitySchemes:
     bearerAuth:
       type: http
@@ -77,6 +202,69 @@ components:
       properties:
         mustChangePassword:
           type: boolean
+    UserStatus:
+      type: string
+      enum: [PENDING, ACTIVE, DISABLED, FAILED]
+    CreateUserRequest:
+      type: object
+      required: [username, displayName, role]
+      properties:
+        username:
+          type: string
+          pattern: "^[a-z0-9.]{3,30}$"
+          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+        displayName:
+          type: string
+          minLength: 1
+        role:
+          $ref: "#/components/schemas/Role"
+        membershipValidUntil:
+          type: [string, "null"]
+          format: date
+          description: Required for a MEMBER, ignored for a TRAINER.
+    ManagedUser:
+      type: object
+      required: [id, username, displayName, role, status, mustChangePassword]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        status:
+          $ref: "#/components/schemas/UserStatus"
+        mustChangePassword:
+          type: boolean
+    ProvisionedUser:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/ManagedUser"
+        initialPassword:
+          type: string
+          description: The generated password. Present only in the `201` response and never returned again.
+    PasswordResetResult:
+      type: object
+      required: [userId, newPassword]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        newPassword:
+          type: string
+          description: The regenerated password, shown once; the user must change it at their next login.
+    ChangePasswordRequest:
+      type: object
+      required: [newPassword]
+      properties:
+        newPassword:
+          type: string
+          minLength: 8
     ErrorCode:
       type: string
       description: Stable machine-readable error code; clients switch on this, never on `detail`.
@@ -127,6 +315,48 @@ components:
         code:
           type: string
           enum: [SERVICE_UNAVAILABLE]
+    ProvisioningConflictProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 409 by `createUser`. It has its own `code` enum so
+        that `ErrorCode` stays closed for the other statuses. Same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [USERNAME_TAKEN, IDEMPOTENCY_KEY_REUSED]
+    PasswordRejectedProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 422 when the identity provider refuses a new password
+        (too short, too weak or found in a data breach); `detail` states the reason. Own `code` enum, same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [PASSWORD_REJECTED]
     BlockedProblem:
       type: object
       description: >-
@@ -173,6 +403,18 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    ProvisioningConflict:
+      description: The username is taken in the gym, or the idempotency key was used for a different request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProvisioningConflictProblem"
+    PasswordRejected:
+      description: The identity provider refused the new password; the problem `detail` states why
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/PasswordRejectedProblem"
     ServiceUnavailable:
       description: A dependency is temporarily unavailable; retry after the indicated delay
       headers:

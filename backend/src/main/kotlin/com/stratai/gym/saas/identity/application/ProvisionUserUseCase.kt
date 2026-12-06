@@ -48,6 +48,9 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     /** The username is taken in the gym (locally or in Clerk). Nothing is left behind. */
     class UsernameTaken : ProvisioningException("Username is already taken")
 
+    /** The command is malformed; nothing was written. The message is safe to show the caller. */
+    class Invalid(message: String) : ProvisioningException(message)
+
     /** The idempotency key was already used for a different request. */
     class IdempotencyKeyReused : ProvisioningException("Idempotency key was used for a different request")
 
@@ -114,10 +117,14 @@ class ProvisionUserUseCase(
 ) {
     fun provision(command: ProvisionUserCommand): ProvisionResult {
         val username = command.username.trim().lowercase()
-        require(command.role in PROVISIONABLE_ROLES) { "Role ${command.role} cannot be provisioned" }
-        require(USERNAME_FORMAT.matches(username)) { "Username must be 3-30 lowercase letters, digits or dots" }
-        require(command.role != Role.MEMBER || command.membershipValidUntil != null) {
-            "A member needs a membership end date"
+        if (command.role !in PROVISIONABLE_ROLES) throw ProvisioningException.Invalid("Role ${command.role} cannot be provisioned")
+        if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or dots")
+        if (command.displayName.isBlank()) throw ProvisioningException.Invalid("A display name is required")
+        if (command.role == Role.MEMBER && command.membershipValidUntil == null) {
+            throw ProvisioningException.Invalid("A member needs a membership end date")
+        }
+        if (command.idempotencyKey.length !in 1..MAX_KEY_LENGTH) {
+            throw ProvisioningException.Invalid("The idempotency key must have 1 to $MAX_KEY_LENGTH characters")
         }
         // Row level security would turn a foreign gym into an opaque database error; refuse it explicitly.
         if (TenantContextHolder.get()?.gymId != command.gymId) throw ProvisioningException.GymMismatch()
@@ -298,6 +305,9 @@ class ProvisionUserUseCase(
 
     private companion object {
         const val MAX_ATTEMPTS = 3
+
+        /** Mirrors the `idempotency_key_length` check of the table. */
+        const val MAX_KEY_LENGTH = 255
         val PROVISIONABLE_ROLES = setOf(Role.MEMBER, Role.TRAINER, Role.GYM_ADMIN)
         val logger = LoggerFactory.getLogger(ProvisionUserUseCase::class.java)
     }

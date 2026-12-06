@@ -1,6 +1,9 @@
 package com.stratai.gym.saas.isolation
 
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
+import com.stratai.gym.saas.identity.application.ProvisionUserUseCaseTest
+import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.probe.TenantProbeRepository
 import java.nio.file.Path
@@ -21,14 +24,16 @@ import org.springframework.transaction.support.TransactionTemplate
  * case in which gym A's principal targets gym B's resources and must get 404 `NOT_FOUND`.
  * Adding an operation to the contract without registering a case fails the coverage test.
  */
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, ProvisionUserUseCaseTest.Fakes::class)
 @SpringBootTest
 class IsolationSuiteTest @Autowired constructor(
     jdbc: JdbcTemplate,
     tx: TransactionTemplate,
     probes: TenantProbeRepository,
+    provision: ProvisionUserUseCase,
+    resetPassword: ResetPasswordUseCase,
 ) {
-    private val seeder = TwoGymSeeder(jdbc, tx, probes)
+    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword))
 
     @Test
     fun `every OpenAPI operation has an isolation case`() {

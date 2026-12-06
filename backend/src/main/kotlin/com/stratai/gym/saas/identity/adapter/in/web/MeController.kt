@@ -1,14 +1,19 @@
 package com.stratai.gym.saas.identity.adapter.`in`.web
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.stratai.gym.saas.identity.application.ChangeOwnPasswordUseCase
 import com.stratai.gym.saas.identity.application.GetMeUseCase
 import com.stratai.gym.saas.identity.application.MeProfile
 import com.stratai.gym.saas.shared.Role
 import java.util.UUID
+import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 /** Response of `GET /me`; mirrors the `Me` schema of the OpenAPI contract. */
@@ -26,11 +31,23 @@ data class GymResponse(val code: String, val name: String, val logoMediaId: UUID
 
 data class FlagsResponse(val mustChangePassword: Boolean)
 
+/** Body of `POST /me/password`; mirrors the `ChangePasswordRequest` schema. */
+data class ChangePasswordRequest(val newPassword: String) {
+    /** Never print the password: a data class would, and a request may end up in a log line. */
+    override fun toString() = "ChangePasswordRequest()"
+}
+
 /**
  * `GET /me`: who the caller is, as the local database knows them (identity-access: Local user mapping).
  */
 @RestController
-class MeController(private val getMe: GetMeUseCase) {
+class MeController(private val getMe: GetMeUseCase, private val changeOwnPassword: ChangeOwnPasswordUseCase) {
+
+    /** 204 once the new password is accepted and the forced change, if any, is cleared. Reachable while a change is pending. */
+    @PostMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun changePassword(@RequestBody request: ChangePasswordRequest) = changeOwnPassword.changePassword(request.newPassword)
+
 
     /**
      * Reads the caller's profile from the JWT `sub`. By now the principal resolution filter has

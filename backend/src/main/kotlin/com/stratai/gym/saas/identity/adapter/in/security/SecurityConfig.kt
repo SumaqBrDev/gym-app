@@ -39,7 +39,7 @@ class SecurityConfig {
         val configuration = CorsConfiguration().apply {
             allowedOrigins = clerk.parties.toList()
             allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-            allowedHeaders = listOf(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT_LANGUAGE)
+            allowedHeaders = listOf(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT_LANGUAGE, "Idempotency-Key")
             allowCredentials = false
             maxAge = CORS_PREFLIGHT_MAX_AGE_SECONDS
         }

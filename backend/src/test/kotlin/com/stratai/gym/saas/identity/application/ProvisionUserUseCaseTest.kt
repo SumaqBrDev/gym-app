@@ -587,8 +587,10 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         val (gym, _) = seedGym()
         val member = ProvisionUserCommand(gym, Role.MEMBER, "ana", "Ana", null, "k")
 
-        assertFailsWith<IllegalArgumentException> { useCase.provision(member) }
-        assertFailsWith<IllegalArgumentException> { useCase.provision(member.copy(role = Role.SUPERADMIN)) }
-        assertFailsWith<IllegalArgumentException> { useCase.provision(member.copy(role = Role.SYSTEM)) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(role = Role.SUPERADMIN)) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(role = Role.SYSTEM)) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "a b", membershipValidUntil = LocalDate.now())) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(displayName = "  ", membershipValidUntil = LocalDate.now())) }
     }
 }

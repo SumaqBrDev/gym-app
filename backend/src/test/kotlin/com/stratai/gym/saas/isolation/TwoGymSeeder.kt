@@ -1,5 +1,7 @@
 package com.stratai.gym.saas.isolation
 
+import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
+import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContext
@@ -11,20 +13,32 @@ import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
-/** Two gyms, a member of each as a [TenantContext], and one probe row owned by each gym. */
+/**
+ * Two gyms, a member of each as a [TenantContext], one probe row owned by each gym, and an active member of
+ * gym B ([userB], named [usernameB]) that gym A's principal must not be able to reach.
+ */
 class SeededGyms(
     val a: TenantContext,
     val b: TenantContext,
     val probeA: UUID,
     val probeB: UUID,
+    val userB: UserId,
+    val usernameB: String,
     val probes: TwoGymSeeder,
-)
+) {
+    /** Gym A's context as an admin who really exists nowhere: only the role and gym matter to the use cases. */
+    val adminA = TenantContext(a.gymId, UserId(UUID.randomUUID()), Role.GYM_ADMIN)
+}
+
+/** The identity use cases the isolation cases drive directly, as the web adapter would. */
+class IdentityOperations(val provision: ProvisionUserUseCase, val resetPassword: ResetPasswordUseCase)
 
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(
     private val jdbc: JdbcTemplate,
     private val tx: TransactionTemplate,
     private val probes: TenantProbeRepository,
+    val identity: IdentityOperations,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 
@@ -47,14 +61,34 @@ class TwoGymSeeder(
 
     fun member(gym: GymId) = TenantContext(gym, UserId(UUID.randomUUID()), Role.MEMBER)
 
+    /** Inserts an active member with a Clerk id of its own, returning its id and username. */
+    private fun seedMember(gym: GymId): Pair<UserId, String> {
+        val username = "u" + UUID.randomUUID().toString().replace("-", "").take(8)
+        val id = TenantContextHolder.with(system) {
+            tx.execute {
+                jdbc.queryForObject(
+                    "insert into app_user (gym_id, clerk_user_id, username, display_name, role, status) " +
+                        "values (?, ?, ?, 'Bea', 'MEMBER', 'ACTIVE') returning id",
+                    UUID::class.java,
+                    gym.value,
+                    "user_$username",
+                    username,
+                )
+            }
+        }
+        return UserId(checkNotNull(id)) to username
+    }
+
     fun seed(): SeededGyms {
         val a = member(seedGym())
-        val b = member(seedGym())
+        val gymB = seedGym()
+        val b = member(gymB)
         val probeA = TenantProbe(label = "gym-a")
         val probeB = TenantProbe(label = "gym-b")
         TenantContextHolder.with(a) { tx.execute { probes.save(probeA) } }
         TenantContextHolder.with(b) { tx.execute { probes.save(probeB) } }
-        return SeededGyms(a, b, probeA.id, probeB.id, this)
+        val (userB, usernameB) = seedMember(gymB)
+        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, this)
     }
 
     /** Reads under the bound context: [IsolationOutcome.NotFound] when invisible, otherwise a leak. */
