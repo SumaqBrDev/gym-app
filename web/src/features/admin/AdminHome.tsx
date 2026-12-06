@@ -4,6 +4,7 @@ import { useGetMe } from "../../shared/api/generated/identity/identity";
 import { Button } from "../../shared/ui/Button";
 import { useSignOut } from "../auth/useSignOut";
 import { SettingsPage } from "./SettingsPage";
+import { UserDetailPage } from "./users/UserDetailPage";
 import { UsersPage } from "./users/UsersPage";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -44,7 +45,9 @@ export default function AdminHome() {
       <main className="mx-auto max-w-5xl px-page-margin py-gutter-xl">
         <Routes>
           <Route path="members" element={<UsersPage role="MEMBER" />} />
+          <Route path="members/:id" element={<UserDetailPage role="MEMBER" />} />
           <Route path="trainers" element={<UsersPage role="TRAINER" />} />
+          <Route path="trainers/:id" element={<UserDetailPage role="TRAINER" />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/admin/members" replace />} />
         </Routes>

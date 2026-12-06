@@ -1,0 +1,136 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { Route, Routes } from "react-router";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { configureApi } from "../../../shared/api/mutator";
+import { renderWithProviders } from "../../../test/renderWithProviders";
+import { UserDetailPage } from "./UserDetailPage";
+
+const BASE = "http://api.test";
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+afterAll(() => server.close());
+beforeEach(() => configureApi({ baseUrl: BASE, getToken: async () => "tok" }));
+afterEach(() => server.resetHandlers());
+
+const problem = (status: number, code: string) =>
+  HttpResponse.json({ type: "about:blank", title: "x", status, code }, { status, headers: { "Content-Type": "application/problem+json" } });
+const base = { username: "bea", displayName: "Bea Diaz", status: "ACTIVE", mustChangePassword: true };
+let users: Record<string, Record<string, unknown>>;
+let getCalls: Record<string, number>;
+
+beforeEach(() => {
+  users = {
+    m1: { id: "m1", role: "MEMBER", ...base, trainerId: "t1", membershipValidUntil: "2027-01-31" },
+    t1: { id: "t1", role: "TRAINER", ...base, username: "tom", displayName: "Tom Ruiz", mustChangePassword: false },
+    m2: { id: "m2", role: "MEMBER", ...base, trainerId: null, membershipValidUntil: null },
+  };
+  getCalls = {};
+  server.use(http.get(`${BASE}/users/:id`, ({ params }) => {
+    const id = String(params.id);
+    getCalls[id] = (getCalls[id] ?? 0) + 1;
+    return users[id] ? HttpResponse.json(users[id]) : problem(404, "NOT_FOUND");
+  }));
+});
+
+const renderAt = (route: string) =>
+  renderWithProviders(
+    <Routes>
+      <Route path="/admin/members/:id" element={<UserDetailPage role="MEMBER" />} />
+      <Route path="/admin/trainers/:id" element={<UserDetailPage role="TRAINER" />} />
+    </Routes>,
+    { route },
+  );
+
+describe("UserDetailPage", () => {
+  it("shows a member's status, password flag, trainer name and membership end", async () => {
+    await renderAt("/admin/members/m1");
+
+    expect(await screen.findByRole("heading", { name: "Bea Diaz" })).toBeInTheDocument();
+    expect(screen.getByText("bea")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Must change password").nextElementSibling).toHaveTextContent("Yes");
+    expect(await screen.findByText("Tom Ruiz")).toBeInTheDocument();
+    expect(screen.getByText("Jan 31, 2027")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to members" })).toHaveAttribute("href", "/admin/members");
+  });
+
+  it("shows unassigned trainer and unset membership for a member without them", async () => {
+    await renderAt("/admin/members/m2");
+
+    expect(await screen.findByText("Not assigned")).toBeInTheDocument();
+    expect(screen.getByText("Membership valid until").nextElementSibling).toHaveTextContent("Not set");
+  });
+
+  it("omits trainer and membership for a trainer", async () => {
+    await renderAt("/admin/trainers/t1");
+
+    expect(await screen.findByRole("heading", { name: "Tom Ruiz" })).toBeInTheDocument();
+    expect(screen.queryByText("Membership valid until")).not.toBeInTheDocument();
+    expect(screen.queryByText("Trainer")).not.toBeInTheDocument();
+    expect(screen.getByText("Must change password").nextElementSibling).toHaveTextContent("No");
+  });
+
+  it("sends a user opened under the wrong role to the right section", async () => {
+    await renderAt("/admin/members/t1");
+
+    expect(await screen.findByRole("link", { name: "Back to trainers" })).toBeInTheDocument();
+  });
+
+  it("shows a translated error and a retry for an unknown user", async () => {
+    await renderAt("/admin/members/nope");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not find what you were looking for.");
+    expect(screen.getByRole("link", { name: "Back to members" })).toBeInTheDocument();
+  });
+
+  it("regenerates the password through the shared dialog and shows it once", async () => {
+    server.use(http.post(`${BASE}/users/m1/password-reset`, () => HttpResponse.json({ userId: "m1", newPassword: "N3w-secret" })));
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    await actor.click(await screen.findByRole("button", { name: "Generate new password" }));
+    await actor.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Generate new password" }));
+
+    expect(await screen.findByText("N3w-secret")).toBeInTheDocument();
+    const before = getCalls.m1;
+    await actor.click(screen.getByRole("button", { name: "I've saved it" }));
+
+    await waitFor(() => expect(getCalls.m1).toBeGreaterThan(before!));
+    expect(screen.queryByText("N3w-secret")).not.toBeInTheDocument();
+  });
+
+  it("renames the user, sending only the display name, and refreshes the detail", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.patch(`${BASE}/users/m1`, async ({ request }) => {
+      bodies.push(await request.json());
+      users.m1 = { ...users.m1!, displayName: "Beatriz Diaz" };
+      return HttpResponse.json(users.m1);
+    }));
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    const input = await screen.findByLabelText("Display name");
+    expect(screen.getByRole("button", { name: "Save name" })).toBeDisabled();
+    await actor.clear(input);
+    await actor.type(input, "  Beatriz Diaz ");
+    await actor.click(screen.getByRole("button", { name: "Save name" }));
+
+    expect(await screen.findByRole("heading", { name: "Beatriz Diaz" })).toBeInTheDocument();
+    expect(bodies).toEqual([{ displayName: "Beatriz Diaz" }]);
+    expect(screen.getByLabelText("Display name")).toHaveValue("Beatriz Diaz");
+    expect(screen.getByText("Name saved.")).toBeInTheDocument();
+  });
+
+  it("rejects an empty display name without calling the API", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.patch(`${BASE}/users/m1`, async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json(users.m1); }));
+    await renderAt("/admin/members/m1");
+    const actor = userEvent.setup();
+    await actor.clear(await screen.findByLabelText("Display name"));
+    await actor.click(screen.getByRole("button", { name: "Save name" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a display name.");
+    expect(bodies).toHaveLength(0);
+  });
+});
