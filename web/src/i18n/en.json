@@ -435,6 +435,39 @@
         "readOnly": "The member made this program, so it cannot be changed here.",
         "removed": "Removed from the catalog",
         "unnamed": "Unnamed exercise"
+      },
+      "new": "New program",
+      "builder": {
+        "createTitle": "New program",
+        "create": "Create program",
+        "saving": "Saving...",
+        "name": "Program name",
+        "weekdayToAdd": "Weekday to add",
+        "addDay": "Add day",
+        "dayLabel": "{{day}} label",
+        "remove": "Remove",
+        "removeDay": "Remove {{day}}",
+        "addExercise": "Add exercise to {{day}}",
+        "search": "Search exercises",
+        "pick": "Add {{name}}",
+        "noExercises": "No exercises match your search.",
+        "closeSearch": "Close search",
+        "sets": "Sets for {{name}}",
+        "reps": "Reps for {{name}}",
+        "moveUp": "Move {{name}} up",
+        "moveDown": "Move {{name}} down",
+        "removeExercise": "Remove {{name}}",
+        "errors": {
+          "nameRequired": "Enter a program name.",
+          "nameTooLong": "The name can have at most 100 characters.",
+          "daysRequired": "Add at least one day.",
+          "labelRequired": "Enter a label for this day.",
+          "labelTooLong": "The label can have at most 50 characters.",
+          "exercisesRequired": "Add at least one exercise to this day.",
+          "exercisesTooMany": "A day can have at most 30 exercises.",
+          "setsInvalid": "Sets must be a whole number from 1 to 20.",
+          "repsInvalid": "Reps must be a whole number from 1 to 100."
+        }
       }
     }
   },
@@ -449,7 +482,9 @@
     "UNKNOWN": "Something went wrong. Please try again later.",
     "USERNAME_TAKEN": "This username is already taken in this gym.",
     "IDEMPOTENCY_KEY_REUSED": "This request key was already used with different data. Close this dialog and try again.",
-    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment."
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment.",
+    "TOO_MANY_PROGRAMS": "This member already has the maximum number of programs from trainers. Delete one first.",
+    "MEMBERSHIP_EXPIRED": "This member's membership has expired, so their programs cannot be changed."
   },
   "media": {
     "errors": {

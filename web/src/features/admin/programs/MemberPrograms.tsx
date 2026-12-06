@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
 import { useListMemberPrograms } from "../../../shared/api/generated/programs/programs";
 import { Button } from "../../../shared/ui/Button";
+import { LinkButton } from "../../../shared/ui/LinkButton";
 import { weekdayKey } from "./weekdays";
 
 /** Source and active badges shared by the list and the program view. */
@@ -53,7 +54,10 @@ export function MemberPrograms({ memberId }: Readonly<{ memberId: string }>) {
 
   return (
     <section aria-labelledby="member-programs-title" className="flex flex-col gap-gutter-md">
-      <h2 id="member-programs-title" className="font-headline text-headline-md text-light-primary">{t("admin.programs.title")}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <h2 id="member-programs-title" className="font-headline text-headline-md text-light-primary">{t("admin.programs.title")}</h2>
+        <LinkButton to={`/admin/members/${memberId}/programs/new`}>{t("admin.programs.new")}</LinkButton>
+      </div>
       {body}
     </section>
   );

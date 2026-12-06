@@ -1,0 +1,115 @@
+import { useState, type SubmitEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../../shared/ui/Button";
+import { SelectField } from "../../../shared/ui/SelectField";
+import { TextField } from "../../../shared/ui/TextField";
+import { useNavigationGuard } from "../../../shared/ui/useNavigationGuard";
+import { ExercisePicker } from "./ExercisePicker";
+import { LIMITS, moveExercise, newExercise, validateDraft, type DraftDay, type DraftExercise, type DraftProgram } from "./programDraft";
+import { WEEKDAYS, weekdayKey } from "./weekdays";
+
+interface ProgramBuilderProps {
+  readonly initial: DraftProgram;
+  readonly submitLabel: string;
+  readonly pending: boolean;
+  /** Translated failure of the last attempt, shown as an alert. */
+  readonly error?: string | null;
+  /** When set, Save is disabled and this explains why (the program changed on the server). */
+  readonly blockedReason?: string;
+  readonly onSubmit: (draft: DraftProgram) => void;
+  readonly onCancel: () => void;
+  readonly onDirtyChange?: (dirty: boolean) => void;
+}
+
+/** Create and edit form of a member's program: days by weekday, exercises picked from the catalog with sets and reps, reorder by buttons. */
+export function ProgramBuilder({ initial, submitLabel, pending, error, blockedReason, onSubmit, onCancel, onDirtyChange }: Readonly<ProgramBuilderProps>) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState(initial);
+  const [attempted, setAttempted] = useState(false);
+  const [pickerWeekday, setPickerWeekday] = useState<number | null>(null);
+  const [weekdayToAdd, setWeekdayToAdd] = useState("");
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  useNavigationGuard(dirty);
+  const [reported, setReported] = useState(false);
+  if (reported !== dirty) {
+    setReported(dirty);
+    onDirtyChange?.(dirty);
+  }
+  const errors = attempted ? validateDraft(draft) : {};
+  const message = (path: string) => (errors[path] ? t(`admin.programs.builder.errors.${errors[path]}`) : undefined);
+  const available = WEEKDAYS.filter((weekday) => !draft.days.some((day) => day.weekday === weekday));
+  const selected = available.includes(Number(weekdayToAdd)) ? weekdayToAdd : String(available[0] ?? "");
+
+  const changeDay = (weekday: number, change: (day: DraftDay) => DraftDay) =>
+    setDraft((current) => ({ ...current, days: current.days.map((day) => (day.weekday === weekday ? change(day) : day)) }));
+  const setExercise = (weekday: number, key: string, patch: Partial<DraftExercise>) =>
+    changeDay(weekday, (day) => ({ ...day, exercises: day.exercises.map((exercise) => (exercise.key === key ? { ...exercise, ...patch } : exercise)) }));
+
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAttempted(true);
+    if (pending || blockedReason || Object.keys(validateDraft(draft)).length > 0) return;
+    onSubmit(draft);
+  }
+
+  return (
+    <form noValidate onSubmit={handleSubmit} className="flex max-w-3xl flex-col gap-gutter-lg">
+      <TextField label={t("admin.programs.builder.name")} value={draft.name} maxLength={LIMITS.name} error={message("name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+      {[...draft.days].sort((a, b) => a.weekday - b.weekday).map((day) => {
+        const dayName = t(weekdayKey(day.weekday));
+        return (
+          <section key={day.weekday} aria-labelledby={`day-${day.weekday}`} className="flex flex-col gap-gutter-sm rounded-md border border-light-outline-variant p-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <h2 id={`day-${day.weekday}`} className="text-title-lg font-title text-light-on-surface">{dayName}</h2>
+              <Button type="button" variant="secondary" aria-label={t("admin.programs.builder.removeDay", { day: dayName })} onClick={() => setDraft({ ...draft, days: draft.days.filter((item) => item.weekday !== day.weekday) })}>{t("admin.programs.builder.remove")}</Button>
+            </div>
+            <TextField label={t("admin.programs.builder.dayLabel", { day: dayName })} value={day.label} maxLength={LIMITS.label} error={message(`label:${day.weekday}`)} onChange={(event) => changeDay(day.weekday, (item) => ({ ...item, label: event.target.value }))} />
+            <ul className="flex flex-col gap-gutter-sm">
+              {day.exercises.map((exercise, index) => (
+                <li key={exercise.key} aria-label={exercise.name} className="flex flex-wrap items-start gap-gutter-sm">
+                  <span className="min-w-40 flex-1 self-center text-body-md text-light-on-surface">{exercise.name}</span>
+                  <TextField label={t("admin.programs.builder.sets", { name: exercise.name })} type="number" inputMode="numeric" min={1} max={LIMITS.sets} value={exercise.sets} error={message(`sets:${exercise.key}`)} onChange={(event) => setExercise(day.weekday, exercise.key, { sets: event.target.value })} />
+                  <TextField label={t("admin.programs.builder.reps", { name: exercise.name })} type="number" inputMode="numeric" min={1} max={LIMITS.reps} value={exercise.reps} error={message(`reps:${exercise.key}`)} onChange={(event) => setExercise(day.weekday, exercise.key, { reps: event.target.value })} />
+                  <div className="flex gap-gutter-xs self-end">
+                    <Button type="button" variant="secondary" disabled={index === 0} aria-label={t("admin.programs.builder.moveUp", { name: exercise.name })} onClick={() => changeDay(day.weekday, (item) => moveExercise(item, index, -1))}>↑</Button>
+                    <Button type="button" variant="secondary" disabled={index === day.exercises.length - 1} aria-label={t("admin.programs.builder.moveDown", { name: exercise.name })} onClick={() => changeDay(day.weekday, (item) => moveExercise(item, index, 1))}>↓</Button>
+                    <Button type="button" variant="secondary" aria-label={t("admin.programs.builder.removeExercise", { name: exercise.name })} onClick={() => changeDay(day.weekday, (item) => ({ ...item, exercises: item.exercises.filter((other) => other.key !== exercise.key) }))}>{t("admin.programs.builder.remove")}</Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {message(`exercises:${day.weekday}`) ? <p role="alert" className="text-body-sm text-light-error">{message(`exercises:${day.weekday}`)}</p> : null}
+            {pickerWeekday === day.weekday ? (
+              <ExercisePicker
+                onClose={() => setPickerWeekday(null)}
+                onPick={(exercise) => {
+                  changeDay(day.weekday, (item) => ({ ...item, exercises: [...item.exercises, newExercise(exercise.id, exercise.name)] }));
+                  setPickerWeekday(null);
+                }}
+              />
+            ) : (
+              <div>
+                <Button type="button" variant="secondary" onClick={() => setPickerWeekday(day.weekday)}>{t("admin.programs.builder.addExercise", { day: dayName })}</Button>
+              </div>
+            )}
+          </section>
+        );
+      })}
+      {message("days") ? <p role="alert" className="text-body-sm text-light-error">{message("days")}</p> : null}
+      {available.length > 0 ? (
+        <div className="flex flex-wrap items-end gap-gutter-sm">
+          <SelectField label={t("admin.programs.builder.weekdayToAdd")} value={selected} onChange={(event) => setWeekdayToAdd(event.target.value)}>
+            {available.map((weekday) => <option key={weekday} value={weekday}>{t(weekdayKey(weekday))}</option>)}
+          </SelectField>
+          <Button type="button" variant="secondary" onClick={() => { setDraft({ ...draft, days: [...draft.days, { weekday: Number(selected), label: "", exercises: [] }] }); setWeekdayToAdd(""); }}>{t("admin.programs.builder.addDay")}</Button>
+        </div>
+      ) : null}
+      {blockedReason ? <p role="status" className="text-body-md text-light-on-secondary-container">{blockedReason}</p> : null}
+      {error ? <p role="alert" className="text-body-md text-light-error">{error}</p> : null}
+      <div className="flex flex-wrap gap-gutter-sm">
+        <Button type="submit" disabled={pending || Boolean(blockedReason)}>{submitLabel}</Button>
+        <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>{t("common.cancel")}</Button>
+      </div>
+    </form>
+  );
+}

@@ -26,6 +26,7 @@ describe("MemberPrograms", () => {
 
     const items = await screen.findAllByRole("listitem");
     expect(items).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "New program" })).toHaveAttribute("href", "/admin/members/m1/programs/new");
     expect(within(items[0]!).getByRole("link", { name: /^Strength/ })).toHaveAttribute("href", "/admin/members/m1/programs/p1");
     expect(within(items[0]!).getByText("Trainer")).toBeInTheDocument();
     expect(within(items[0]!).getByText("Active")).toBeInTheDocument();

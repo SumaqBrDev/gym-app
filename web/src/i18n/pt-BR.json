@@ -435,6 +435,39 @@
         "readOnly": "O aluno criou este programa, então ele não pode ser alterado aqui.",
         "removed": "Removido do catálogo",
         "unnamed": "Exercício sem nome"
+      },
+      "new": "Novo programa",
+      "builder": {
+        "createTitle": "Novo programa",
+        "create": "Criar programa",
+        "saving": "Salvando...",
+        "name": "Nome do programa",
+        "weekdayToAdd": "Dia da semana a adicionar",
+        "addDay": "Adicionar dia",
+        "dayLabel": "Rótulo de {{day}}",
+        "remove": "Remover",
+        "removeDay": "Remover {{day}}",
+        "addExercise": "Adicionar exercício a {{day}}",
+        "search": "Buscar exercícios",
+        "pick": "Adicionar {{name}}",
+        "noExercises": "Nenhum exercício corresponde à busca.",
+        "closeSearch": "Fechar busca",
+        "sets": "Séries de {{name}}",
+        "reps": "Repetições de {{name}}",
+        "moveUp": "Subir {{name}}",
+        "moveDown": "Descer {{name}}",
+        "removeExercise": "Remover {{name}}",
+        "errors": {
+          "nameRequired": "Informe um nome para o programa.",
+          "nameTooLong": "O nome pode ter no máximo 100 caracteres.",
+          "daysRequired": "Adicione pelo menos um dia.",
+          "labelRequired": "Informe um rótulo para este dia.",
+          "labelTooLong": "O rótulo pode ter no máximo 50 caracteres.",
+          "exercisesRequired": "Adicione pelo menos um exercício a este dia.",
+          "exercisesTooMany": "Um dia pode ter no máximo 30 exercícios.",
+          "setsInvalid": "As séries devem ser um número inteiro de 1 a 20.",
+          "repsInvalid": "As repetições devem ser um número inteiro de 1 a 100."
+        }
       }
     }
   },
@@ -449,7 +482,9 @@
     "UNKNOWN": "Algo deu errado. Tente novamente mais tarde.",
     "USERNAME_TAKEN": "Este usuário já existe nesta academia.",
     "IDEMPOTENCY_KEY_REUSED": "Esta chave de solicitação já foi usada com outros dados. Feche este diálogo e tente novamente.",
-    "SERVICE_UNAVAILABLE": "O serviço está temporariamente indisponível. Tente novamente em instantes."
+    "SERVICE_UNAVAILABLE": "O serviço está temporariamente indisponível. Tente novamente em instantes.",
+    "TOO_MANY_PROGRAMS": "Este aluno já tem o máximo de programas de treinadores. Exclua um primeiro.",
+    "MEMBERSHIP_EXPIRED": "A matrícula deste aluno venceu, então os programas dele não podem ser alterados."
   },
   "media": {
     "errors": {
