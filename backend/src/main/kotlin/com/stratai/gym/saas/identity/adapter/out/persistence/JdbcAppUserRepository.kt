@@ -2,6 +2,7 @@ package com.stratai.gym.saas.identity.adapter.out.persistence
 
 import com.stratai.gym.saas.identity.application.AppUserRepository
 import com.stratai.gym.saas.identity.application.DuplicateUsernameException
+import com.stratai.gym.saas.identity.application.SUPERADMIN_BOOTSTRAP_LOCK
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
@@ -77,8 +78,20 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         }
     }
 
-    override fun superadminExists(): Boolean =
-        checkNotNull(jdbc.queryForObject("select exists (select 1 from app_user where role = 'SUPERADMIN')", Boolean::class.java))
+    override fun superadminStatuses(): List<UserStatus> =
+        jdbc.query("select status from app_user where role = 'SUPERADMIN'", { rs, _ -> UserStatus.valueOf(rs.getString("status")) })
+
+    override fun findStaleSuperadmins(staleAfter: Duration): List<AppUser> =
+        jdbc.query(
+            "select $COLUMNS from app_user where role = 'SUPERADMIN' and status in ('PENDING', 'FAILED') " +
+                "and updated_at < now() - make_interval(secs => ?) order by updated_at, id",
+            { rs, _ -> rs.toAppUser() },
+            staleAfter.toMillis() / 1000.0,
+        )
+
+    override fun lockSuperadminBootstrap() {
+        jdbc.queryForList("select pg_advisory_xact_lock(?)", SUPERADMIN_BOOTSTRAP_LOCK)
+    }
 
     override fun findByIdForUpdate(id: UserId): AppUser? =
         jdbc.query(

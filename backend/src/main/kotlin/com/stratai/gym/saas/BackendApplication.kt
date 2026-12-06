@@ -1,5 +1,6 @@
 package com.stratai.gym.saas
 
+import com.stratai.gym.saas.identity.application.BootstrapCleanupException
 import kotlin.system.exitProcess
 import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
@@ -35,7 +36,20 @@ private fun bootstrapSuperadmin(args: Array<String>): Int {
     return try {
         SpringApplication.exit(application.run(*args.filter { it != BOOTSTRAP_SUPERADMIN_FLAG }.toTypedArray()))
     } catch (e: RuntimeException) {
-        System.err.println("Superadmin bootstrap failed: ${e.javaClass.simpleName}")
+        System.err.println(bootstrapFailureMessage(e))
         1
+    }
+}
+
+/**
+ * What the command prints when it fails: the exception class only, because a startup failure can carry connection
+ * details. The one failure whose message is written to be shown, a Clerk user left behind, adds its guidance.
+ */
+internal fun bootstrapFailureMessage(e: Throwable): String {
+    val cleanup = generateSequence(e) { it.cause }.filterIsInstance<BootstrapCleanupException>().firstOrNull()
+    return if (cleanup != null) {
+        "Superadmin bootstrap failed: ${cleanup.javaClass.simpleName}: ${cleanup.message}"
+    } else {
+        "Superadmin bootstrap failed: ${e.javaClass.simpleName}"
     }
 }

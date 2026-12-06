@@ -8,6 +8,9 @@ import com.stratai.gym.saas.shared.UserId
 import java.time.Duration
 import java.time.LocalDate
 
+/** Key of the transaction-scoped advisory lock that serialises the superadmin bootstrap across processes. */
+internal const val SUPERADMIN_BOOTSTRAP_LOCK = 7_243_918_501L
+
 /** A username is already used by another user of the same gym (compared case-insensitively). */
 class DuplicateUsernameException : RuntimeException("Username already exists in this gym")
 
@@ -41,8 +44,17 @@ interface AppUserRepository {
      */
     fun insertPendingSuperadmin(id: UserId, username: String, displayName: String)
 
-    /** Whether any SUPERADMIN row exists, whatever its status. Only the SYSTEM role is guaranteed to see them. */
-    fun superadminExists(): Boolean
+    /** The status of every SUPERADMIN row. Only the SYSTEM role is guaranteed to see them. */
+    fun superadminStatuses(): List<UserStatus>
+
+    /** PENDING or FAILED SUPERADMIN rows untouched for [staleAfter], oldest first. Only the SYSTEM role is guaranteed to see them. */
+    fun findStaleSuperadmins(staleAfter: Duration): List<AppUser>
+
+    /**
+     * Takes [SUPERADMIN_BOOTSTRAP_LOCK] until the transaction ends, so concurrent bootstraps queue up and the one that
+     * runs second sees the row the first inserted.
+     */
+    fun lockSuperadminBootstrap()
 
     /** Like [findById] but locks the row until the transaction ends, so concurrent resumes of one user queue up. */
     fun findByIdForUpdate(id: UserId): AppUser?
