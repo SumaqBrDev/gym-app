@@ -48,6 +48,25 @@ describe("useSignOut", () => {
     expect(assign).toHaveBeenCalledTimes(1);
   });
 
+  it("marks the first failure and clears the marker once a sign-out works", async () => {
+    clerk.signOut.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce(undefined);
+    const { result } = renderHook(() => useSignOut());
+
+    await result.current();
+    expect(window.sessionStorage.getItem("gym.signOut.reloaded")).toBe("1");
+
+    await result.current();
+    expect(window.sessionStorage.getItem("gym.signOut.reloaded")).toBeNull();
+  });
+
+  it("clearSignOutReloadFlag removes a stale marker", () => {
+    window.sessionStorage.setItem("gym.signOut.reloaded", "1");
+
+    clearSignOutReloadFlag();
+
+    expect(window.sessionStorage.getItem("gym.signOut.reloaded")).toBeNull();
+  });
+
   it("allows a new reload after a sign-out that worked", async () => {
     clerk.signOut.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("down"));
     const { result } = renderHook(() => useSignOut());
