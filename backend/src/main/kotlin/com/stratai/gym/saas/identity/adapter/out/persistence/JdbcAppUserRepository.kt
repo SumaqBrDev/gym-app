@@ -114,7 +114,7 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
 
     override fun findStaleIds(staleAfter: Duration, limit: Int): List<UserId> =
         jdbc.query(
-            "select id from app_user where status in ('PENDING', 'FAILED') " +
+            "select id from app_user where status in ('PENDING', 'FAILED') and role <> 'SUPERADMIN' " +
                 "and updated_at < now() - make_interval(secs => ?) order by updated_at, id limit ?",
             { rs, _ -> UserId(rs.getObject("id", UUID::class.java)) },
             staleAfter.toMillis() / 1000.0, limit,

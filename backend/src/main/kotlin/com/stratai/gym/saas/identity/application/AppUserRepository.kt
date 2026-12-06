@@ -75,7 +75,7 @@ interface AppUserRepository {
 
     /**
      * Ids of PENDING or FAILED users untouched for [staleAfter], oldest first, at most [limit]. Row level security
-     * applies: only the SYSTEM role sees users of every gym.
+     * applies: only the SYSTEM role sees users of every gym. SUPERADMIN rows are never listed: the bootstrap command owns them.
      */
     fun findStaleIds(staleAfter: Duration, limit: Int): List<UserId>
 

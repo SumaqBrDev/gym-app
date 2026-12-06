@@ -125,6 +125,24 @@ class ReconcileProvisioningUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `a stale superadmin is never touched because the bootstrap command owns it`() {
+        val id = UUID.randomUUID()
+        asSystem {
+            jdbc.update(
+                "insert into app_user (id, gym_id, username, display_name, role, status, must_change_password, updated_at) " +
+                    "values (?, null, 'root', 'Root', 'SUPERADMIN', 'PENDING', true, now() - interval '1 hour')",
+                id,
+            )
+        }
+
+        val report = reconciler().reconcile()
+
+        assertEquals(ReconcileReport(), report)
+        assertEquals("PENDING", row(UserId(id))?.get("status"))
+        assertTrue(clerk.lookups.isEmpty())
+    }
+
+    @Test
     fun `a Clerk outage stops the run and leaves the user FAILED for a later run`() {
         val first = seedUser("PENDING", minutesAgo = 20)
         seedUser("PENDING", minutesAgo = 10)
