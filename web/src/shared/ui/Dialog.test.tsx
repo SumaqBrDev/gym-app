@@ -1,0 +1,65 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { Dialog } from "./Dialog";
+
+function Harness({ onEscape }: Readonly<{ onEscape?: () => void }>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>open</button>
+      {open ? (
+        <Dialog title="Sample dialog" onEscape={onEscape ?? (() => setOpen(false))}>
+          <button type="button">first</button>
+          <button type="button">last</button>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+describe("Dialog", () => {
+  it("is a labelled modal dialog and focuses its first control", async () => {
+    render(<Harness />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "open" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Sample dialog" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
+  });
+
+  it("traps Tab and Shift+Tab inside the dialog", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "last" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "last" })).toHaveFocus();
+  });
+
+  it("reports Escape and returns focus to the trigger once it unmounts", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "open" })).toHaveFocus();
+  });
+
+  it("does not close by itself: Escape only calls the handler", async () => {
+    const onEscape = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onEscape={onEscape} />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+    await user.keyboard("{Escape}");
+
+    expect(onEscape).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
