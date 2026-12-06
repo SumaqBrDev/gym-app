@@ -21,6 +21,7 @@ import com.stratai.gym.saas.programs.application.ChooseActiveProgramUseCase
 import com.stratai.gym.saas.programs.application.ManageProgramsUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
 import com.stratai.gym.saas.training.application.LogWorkoutUseCase
+import com.stratai.gym.saas.training.application.ViewProgressUseCase
 import com.stratai.gym.saas.training.application.ViewTodayWorkoutUseCase
 import java.nio.file.Path
 import kotlin.test.assertEquals
@@ -64,8 +65,9 @@ class IsolationSuiteTest @Autowired constructor(
     activeProgram: ChooseActiveProgramUseCase,
     logWorkout: LogWorkoutUseCase,
     todayWorkout: ViewTodayWorkoutUseCase,
+    viewProgress: ViewProgressUseCase,
 ) {
-    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins, manageUsers, lifecycle, members), gyms, dashboard, ownGym, MediaOperations(requestUpload, completeUpload), CatalogOperations(browseExercises, customExercises, globalExercises), ProgramOperations(programs, activeProgram), TrainingOperations(logWorkout, todayWorkout))
+    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins, manageUsers, lifecycle, members), gyms, dashboard, ownGym, MediaOperations(requestUpload, completeUpload), CatalogOperations(browseExercises, customExercises, globalExercises), ProgramOperations(programs, activeProgram), TrainingOperations(logWorkout, todayWorkout, viewProgress))
 
     @Test
     fun `every OpenAPI operation has an isolation case`() {

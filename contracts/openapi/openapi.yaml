@@ -946,6 +946,53 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/progress:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getMemberProgress
+      summary: Executed against planned exercises of the member's active program over a week or a month
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read it; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. The period is the week (Monday to
+        Sunday) or the calendar month that contains `date`, on the calendar of the gym, never the server's or the client's;
+        `date` defaults to today there. Only the active program counts, for the whole period: `planned` is every exercise
+        it schedules on each date of the period (future dates included), `executed` is the distinct exercises of it
+        logged for a scheduled date in the period (a make-up counts toward the date it fulfills, not the day it was
+        done), and what edits retired from the program counts in neither. `percent` is `executed` over `planned` rounded
+        half up and capped at 100. `NO_PROGRAM` (the member follows none) and `NO_PLAN` (the program schedules no
+        exercise in the period) are states of a successful answer with no `percent`, never errors. `plannedDays` is the
+        dates of the period on which the program has a day and `attendedDays` the distinct ones the member attended.
+        It is a read, so an expired member may call it.
+      tags: [training]
+      parameters:
+        - name: period
+          in: query
+          schema:
+            $ref: "#/components/schemas/ProgressPeriodKind"
+        - name: date
+          in: query
+          description: Any date of the wanted period, on the calendar of the gym; today there when omitted.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The progress of the member over the period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberProgress"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/workouts/{scheduledDate}/exercises/{programExerciseId}:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -2269,6 +2316,57 @@ components:
           oneOf:
             - $ref: "#/components/schemas/WorkoutDay"
             - type: "null"
+    ProgressPeriodKind:
+      type: string
+      enum: [WEEK, MONTH]
+      default: WEEK
+    ProgressState:
+      type: string
+      enum: [OK, NO_PROGRAM, NO_PLAN]
+    ProgressPeriod:
+      type: object
+      required: [kind, from, to]
+      properties:
+        kind:
+          $ref: "#/components/schemas/ProgressPeriodKind"
+        from:
+          type: string
+          format: date
+          description: First day of the period (a Monday, or the first of the month).
+        to:
+          type: string
+          format: date
+          description: Last day of the period, included (a Sunday, or the last of the month).
+    MemberProgress:
+      type: object
+      required: [period, programId, state, planned, executed, percent, plannedDays, attendedDays]
+      properties:
+        period:
+          $ref: "#/components/schemas/ProgressPeriod"
+        programId:
+          type: [string, "null"]
+          format: uuid
+          description: The active program; null when the member follows none.
+        state:
+          $ref: "#/components/schemas/ProgressState"
+        planned:
+          type: integer
+          minimum: 0
+        executed:
+          type: integer
+          minimum: 0
+          description: Reported as counted, so it may be more than `planned` when `percent` is capped.
+        percent:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+          description: Null unless `state` is `OK`.
+        plannedDays:
+          type: integer
+          minimum: 0
+        attendedDays:
+          type: integer
+          minimum: 0
     ExerciseTranslation:
       type: object
       additionalProperties: false

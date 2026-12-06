@@ -24,6 +24,7 @@ import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
 import com.stratai.gym.saas.training.application.LogWorkoutUseCase
+import com.stratai.gym.saas.training.application.ViewProgressUseCase
 import com.stratai.gym.saas.training.application.ViewTodayWorkoutUseCase
 import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
@@ -69,7 +70,7 @@ class CatalogOperations(val browse: BrowseExercisesUseCase, val custom: ManageCu
 class ProgramOperations(val manage: ManageProgramsUseCase, val active: ChooseActiveProgramUseCase)
 
 /** The workout use cases the isolation cases drive directly, as the web adapter would. */
-class TrainingOperations(val log: LogWorkoutUseCase, val today: ViewTodayWorkoutUseCase)
+class TrainingOperations(val log: LogWorkoutUseCase, val today: ViewTodayWorkoutUseCase, val progress: ViewProgressUseCase)
 
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(

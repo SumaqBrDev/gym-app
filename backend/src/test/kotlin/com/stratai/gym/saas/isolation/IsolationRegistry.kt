@@ -22,6 +22,7 @@ import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateGymCommand
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymCommand
 import com.stratai.gym.saas.training.application.TrainingException
+import com.stratai.gym.saas.training.domain.PeriodKind
 import java.time.LocalDate
 import java.util.UUID
 
@@ -188,6 +189,11 @@ object IsolationRegistry {
         "getMemberToday" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "read gym B's member's workout") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.training.today.view(gyms.userB) }
+            }
+        },
+        "getMemberProgress" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "read gym B's member's progress") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.training.progress.view(gyms.userB, PeriodKind.WEEK, null) }
             }
         },
         "logMemberExercise" to IsolationCase.Covered { gyms ->
