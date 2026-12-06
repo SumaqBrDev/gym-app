@@ -3,9 +3,14 @@ package com.stratai.gym.saas.identity.adapter.`in`.security
 import com.stratai.gym.saas.identity.application.PrincipalDirectory
 import com.stratai.gym.saas.identity.application.PrincipalLoader
 import com.stratai.gym.saas.identity.domain.AccessGuard
+import com.stratai.gym.saas.identity.domain.PrincipalSnapshot
+import com.stratai.gym.saas.identity.domain.UserStatus
+import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContextHolder
+import com.stratai.gym.saas.shared.UserId
 import java.time.Clock
 import java.time.Instant
+import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,5 +67,28 @@ class PrincipalResolutionFilterTest {
 
         assertEquals(503, response.status)
         assertFalse(response.contentAsString.contains("timezone"), "the cause is never echoed")
+    }
+
+    private val passwordChangePending = PrincipalSnapshot(
+        UserId(UUID.randomUUID()), null, Role.SUPERADMIN, UserStatus.ACTIVE, true, null, null,
+    )
+
+    private fun passwordChangeStatus(method: String, uri: String, contextPath: String, servletPath: String): Int {
+        authenticate()
+        val request = MockHttpServletRequest(method, uri).apply {
+            this.contextPath = contextPath
+            this.servletPath = servletPath
+        }
+        val response = MockHttpServletResponse()
+        filter { passwordChangePending }.doFilter(request, response, MockFilterChain())
+        return response.status
+    }
+
+    @Test
+    fun `the password change allowlist matches the servlet path, not the raw request URI`() {
+        assertEquals(200, passwordChangeStatus("GET", "/api/me", contextPath = "/api", servletPath = "/me"))
+        assertEquals(200, passwordChangeStatus("GET", "/me;jsessionid=1", contextPath = "", servletPath = "/me"))
+        assertEquals(200, passwordChangeStatus("POST", "/api/me/password", contextPath = "/api", servletPath = "/me/password"))
+        assertEquals(403, passwordChangeStatus("GET", "/api/members", contextPath = "/api", servletPath = "/members"))
     }
 }

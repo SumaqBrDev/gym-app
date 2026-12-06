@@ -19,6 +19,11 @@ import org.springframework.web.filter.OncePerRequestFilter
  * from the local database, never from the client) for everything downstream. The binding is
  * restored in `finally`; the transaction manager turns it into the database setting.
  * Requests without a verified JWT pass through untouched for the authorization filter to refuse.
+ *
+ * Only the initial dispatch is filtered (the [OncePerRequestFilter] default): the tenant context is a
+ * thread-local that does not follow an async handler onto another thread, so re-running this filter for
+ * the async or error dispatch would bind a context nothing downstream could rely on. Async controllers
+ * (Callable, DeferredResult, coroutines) are unsupported until the context is propagated explicitly.
  */
 class PrincipalResolutionFilter(
     private val directory: PrincipalDirectory,
@@ -51,11 +56,14 @@ class PrincipalResolutionFilter(
 
     private fun HttpServletRequest.kind() = RequestKind(
         readOnly = method == "GET" || method == "HEAD",
-        allowedWhilePasswordChangePending = (method to requestURI) in PASSWORD_CHANGE_ALLOWLIST,
+        allowedWhilePasswordChangePending = (method to (servletPath + (pathInfo ?: ""))) in PASSWORD_CHANGE_ALLOWLIST,
     )
 
     private companion object {
-        /** Read-own-profile and the password change itself; everything else waits for the change. */
+        /**
+         * Read-own-profile and the password change itself; everything else waits for the change. Matched on
+         * servlet path plus path info, so a context path or path parameters cannot hide or fake a match.
+         */
         val PASSWORD_CHANGE_ALLOWLIST = setOf("GET" to "/me", "POST" to "/me/password")
     }
 }
