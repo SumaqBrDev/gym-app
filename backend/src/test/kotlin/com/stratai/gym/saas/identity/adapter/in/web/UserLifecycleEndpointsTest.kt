@@ -6,6 +6,8 @@ import com.stratai.gym.saas.TestcontainersConfiguration
 import com.stratai.gym.saas.identity.application.BanResult
 import com.stratai.gym.saas.identity.application.FakeIdentityProvider
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCaseTest
+import com.stratai.gym.saas.shared.GymId
+import com.stratai.gym.saas.shared.MemberDeleted
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
@@ -26,8 +28,10 @@ import org.springframework.test.context.event.ApplicationEvents
 import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.support.TransactionTemplate
@@ -98,6 +102,9 @@ class UserLifecycleEndpointsTest @Autowired constructor(
 
     private fun deactivate(caller: Account, id: String): ResultActions =
         mvc.perform(post("/users/$id:deactivate").header(HttpHeaders.AUTHORIZATION, bearer(caller)))
+
+    private fun deleteUser(caller: Account, id: String): ResultActions =
+        mvc.perform(delete("/users/$id").header(HttpHeaders.AUTHORIZATION, bearer(caller)))
 
     private fun statusOf(id: UUID) = asSystem { jdbc.queryForObject("select status from app_user where id = ?", String::class.java, id) }
 
@@ -192,6 +199,108 @@ class UserLifecycleEndpointsTest @Autowired constructor(
         clerk.banDown = false
         deactivate(admin, outage.id.toString()).andExpect(status().isOk)
         assertEquals(outage.clerkId, clerk.banned.last())
+    }
+
+    // ---- DELETE /users/{id}
+
+    private fun rowsOf(id: UUID) = asSystem {
+        jdbc.queryForObject("select count(*) from app_user where id = ?", Int::class.java, id)!! +
+            jdbc.queryForObject("select count(*) from member_profile where user_id = ?", Int::class.java, id)!!
+    }
+
+    private fun deletions(id: UUID) = events.stream(MemberDeleted::class.java).filter { it.userId == UserId(id) }.toList()
+
+    @Test
+    fun `an admin deletes a member, removing the Clerk user and every local row and announcing it`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val member = seedUser(gym, "MEMBER")
+        asSystem {
+            jdbc.update("insert into idempotency_key (gym_id, key, fingerprint, user_id) values (?, 'k1', 'f', ?)", gym.id, member.id)
+        }
+
+        deleteUser(admin, member.id.toString()).andExpect(status().isNoContent)
+
+        assertEquals(0, rowsOf(member.id))
+        assertEquals(0, asSystem { jdbc.queryForObject("select count(*) from idempotency_key where user_id = ?", Int::class.java, member.id) })
+        assertEquals(listOf(member.clerkId), clerk.deleted.toList())
+        assertEquals(listOf(MemberDeleted(UserId(member.id), GymId(gym.id))), deletions(member.id))
+        // Once when the member is blocked and once when the row is gone.
+        assertEquals(2, changesOf(member.id))
+    }
+
+    @Test
+    fun `a deactivated member can still be deleted`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val member = seedUser(gym, "MEMBER", status = "DISABLED")
+
+        deleteUser(admin, member.id.toString()).andExpect(status().isNoContent)
+
+        assertEquals(0, rowsOf(member.id))
+        assertEquals(1, changesOf(member.id))
+    }
+
+    @Test
+    fun `a trainer is not deleted but deactivated instead, and admins, other gyms and bad ids are refused`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val trainer = seedUser(gym, "TRAINER")
+        val coAdmin = seedUser(gym, "GYM_ADMIN")
+        val member = seedUser(gym, "MEMBER")
+        val foreign = seedUser(seedGym(), "MEMBER")
+
+        deleteUser(admin, trainer.id.toString()).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        deleteUser(admin, coAdmin.id.toString()).andExpect(status().isForbidden)
+        deleteUser(admin, foreign.id.toString()).andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("NOT_FOUND"))
+        deleteUser(admin, UUID.randomUUID().toString()).andExpect(status().isNotFound)
+        deleteUser(admin, "not-a-uuid").andExpect(status().isBadRequest)
+        deleteUser(seedUser(gym, "TRAINER"), member.id.toString()).andExpect(status().isForbidden)
+        deleteUser(member, member.id.toString()).andExpect(status().isForbidden)
+
+        listOf(trainer, coAdmin, member, foreign).forEach { assertEquals("ACTIVE", statusOf(it.id)) }
+        assertEquals(listOf(1, 1, 2, 2), listOf(trainer, coAdmin, member, foreign).map { rowsOf(it.id) })
+        assertEquals(emptyList(), clerk.deleted.toList())
+        assertEquals(0, deletions(member.id).size)
+        assertEquals(0, changesOf(member.id))
+    }
+
+    @Test
+    fun `when Clerk cannot delete, the member stays deactivated locally and the admin may retry`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val member = seedUser(gym, "MEMBER")
+
+        clerk.deleteDown = true
+        deleteUser(admin, member.id.toString())
+            .andExpect(status().isServiceUnavailable).andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+            .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+
+        assertEquals("DISABLED", statusOf(member.id))
+        assertEquals(2, rowsOf(member.id))
+        assertEquals(0, deletions(member.id).size)
+
+        clerk.deleteDown = false
+        deleteUser(admin, member.id.toString()).andExpect(status().isNoContent)
+
+        assertEquals(0, rowsOf(member.id))
+        assertEquals(1, deletions(member.id).size)
+        // Blocked once on the first attempt; the retry found it already blocked and announced only the removal.
+        assertEquals(2, changesOf(member.id))
+    }
+
+    @Test
+    fun `a member whose provisioning is not finished cannot be deleted`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+
+        listOf("PENDING", "FAILED").forEach { state ->
+            val member = seedUser(gym, "MEMBER", status = state)
+
+            deleteUser(admin, member.id.toString()).andExpect(status().isConflict).andExpect(jsonPath("$.code").value("CONFLICT"))
+            assertEquals(state, statusOf(member.id))
+        }
+        assertEquals(emptyList(), clerk.deleted.toList())
     }
 
     @Test
