@@ -108,7 +108,8 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 ## Phase 7: Superadmin web (PR 7)
 
 - [x] 7.1 Gym list/create/edit/activate forms in `src/features/platform` with tests
-- [ ] 7.2 Dashboard page with expiring-soon list; gym admin creation and password reset dialog (shows password once)
+- [x] 7.2 Dashboard page with expiring-soon list; gym admin creation and password reset dialog (shows password once)
+  - Follow-up (API gap): no endpoint lists a gym's admins with ids (the dashboard exposes usernames only), so the platform password reset is offered only where the id is known: the admin-already-created replay view of the create dialog. A listing endpoint (or ids in `adminUsernames`) would allow reset from the gym page.
 
 ## Phase 8: Gym admin API (PR 8)
 
