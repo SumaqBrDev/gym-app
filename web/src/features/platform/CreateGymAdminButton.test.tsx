@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { getGetGymQueryKey, getGetPlatformDashboardQueryKey, getListGymsQueryKey } from "../../shared/api/generated/platform/platform";
 import { configureApi } from "../../shared/api/mutator";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { CreateGymAdminButton } from "./CreateGymAdminButton";
@@ -19,7 +20,7 @@ const problem = (status: number, code: string) =>
   HttpResponse.json({ type: "about:blank", title: "x", status, code }, { status, headers: { "Content-Type": "application/problem+json" } });
 
 interface Captured { key: string | null; body: unknown }
-function createReplies(...replies: Array<() => Response>) {
+function createReplies(...replies: Array<() => Response | Promise<Response>>) {
   const calls: Captured[] = [];
   server.use(
     http.post(`${BASE}/platform/gyms/g1/admins`, async ({ request }) => {
@@ -76,9 +77,11 @@ describe("CreateGymAdminButton", () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     await submit(actor);
 
+    expect(screen.queryByText(/Clear it after you use it/)).not.toBeInTheDocument();
     await actor.click(await screen.findByRole("button", { name: "Copy password" }));
     expect(write).toHaveBeenCalledWith("S3cret-pass");
     expect(await screen.findByText("Copied to the clipboard.")).toBeInTheDocument();
+    expect(screen.getByText("The password is now on your clipboard. Clear it after you use it.")).toBeInTheDocument();
 
     write.mockRejectedValue(new Error("denied"));
     await actor.click(screen.getByRole("button", { name: "Copy password" }));
@@ -91,6 +94,8 @@ describe("CreateGymAdminButton", () => {
     await submit(actor);
     await screen.findByText("S3cret-pass");
 
+    expect(queryClient.getMutationCache().getAll().some((m) => (m.state.data as { initialPassword?: string } | undefined)?.initialPassword === "S3cret-pass")).toBe(true);
+
     await actor.keyboard("{Escape}");
     expect(screen.getByText("S3cret-pass")).toBeInTheDocument();
     expect(screen.getByText(/Copy the password before closing/)).toBeInTheDocument();
@@ -102,17 +107,78 @@ describe("CreateGymAdminButton", () => {
     await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
   });
 
-  it("closes on Escape before anything was created", async () => {
-    const { actor } = await openDialog();
+  it("closes on Escape before anything was created, without refreshing any data", async () => {
+    const { actor, queryClient } = await openDialog();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     await actor.keyboard("{Escape}");
 
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it("cannot be dismissed while the request is in flight, so the one-time password is never lost", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    createReplies(async () => { await gate; return created(); });
+    const { actor } = await openDialog();
+    await submit(actor);
+
+    expect(await screen.findByRole("button", { name: "Creating..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await actor.keyboard("{Escape}");
+    await actor.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    release();
+    expect(await screen.findByText("S3cret-pass")).toBeInTheDocument();
+  });
+
+  it("cannot be dismissed while a password reset is in flight", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    createReplies(() => HttpResponse.json({ user }, { status: 200 }));
+    server.use(http.post(`${BASE}/platform/users/u1/password-reset`, async () => { await gate; return HttpResponse.json({ userId: "u1", newPassword: "N3w-secret" }); }));
+    const { actor } = await openDialog();
+    await submit(actor);
+    await actor.click(await screen.findByRole("button", { name: "Generate new password" }));
+
+    expect(await screen.findByRole("button", { name: "Generating..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
+    await actor.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    release();
+    expect(await screen.findByText("N3w-secret")).toBeInTheDocument();
+  });
+
+  it("refreshes the dashboard and gym queries only once the password view is closed", async () => {
+    createReplies(created);
+    const { actor, queryClient } = await openDialog();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    await submit(actor);
+    await screen.findByText("S3cret-pass");
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await actor.click(screen.getByRole("button", { name: "I've saved it" }));
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(keys).toEqual(expect.arrayContaining([getGetPlatformDashboardQueryKey(), getGetGymQueryKey("g1"), getListGymsQueryKey()]));
+  });
+
+  it("refreshes the same queries when the replay view is closed", async () => {
+    createReplies(() => HttpResponse.json({ user }, { status: 200 }));
+    const { actor, queryClient } = await openDialog();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    await submit(actor);
+    await actor.click(await screen.findByRole("button", { name: "Close" }));
+
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(expect.arrayContaining([getGetPlatformDashboardQueryKey()]));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("explains a 200 replay without a password and offers a new one through the reset endpoint", async () => {
     createReplies(() => HttpResponse.json({ user }, { status: 200 }));
     server.use(http.post(`${BASE}/platform/users/u1/password-reset`, () => HttpResponse.json({ userId: "u1", newPassword: "N3w-secret" })));
-    const { actor } = await openDialog();
+    const { actor, queryClient } = await openDialog();
     await submit(actor);
 
     expect(await screen.findByText(/already created by this request/)).toBeInTheDocument();
@@ -121,6 +187,11 @@ describe("CreateGymAdminButton", () => {
     await actor.click(screen.getByRole("button", { name: "Generate new password" }));
     expect(await screen.findByText("N3w-secret")).toBeInTheDocument();
     expect(screen.getByText(/will not be shown again/)).toBeInTheDocument();
+    expect(queryClient.getMutationCache().getAll().some((m) => (m.state.data as { newPassword?: string } | undefined)?.newPassword === "N3w-secret")).toBe(true);
+
+    await actor.click(screen.getByRole("button", { name: "I've saved it" }));
+    expect(screen.queryByText("N3w-secret")).not.toBeInTheDocument();
+    await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
   });
 
   it("reuses the key when retrying the same request and changes it when the request changes", async () => {
@@ -137,6 +208,20 @@ describe("CreateGymAdminButton", () => {
     await submit(actor, "ana2");
     await screen.findByText("S3cret-pass");
     expect(calls[2]!.key).not.toBe(calls[0]!.key);
+  });
+
+  it("reuses the original key when the request returns to an earlier value after a failure", async () => {
+    const calls = createReplies(() => problem(503, "SERVICE_UNAVAILABLE"), () => problem(503, "SERVICE_UNAVAILABLE"), () => problem(503, "SERVICE_UNAVAILABLE"));
+    const { actor } = await openDialog();
+    await submit(actor, "ana");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await submit(actor, "ana2");
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await submit(actor, "ana");
+    await waitFor(() => expect(calls).toHaveLength(3));
+
+    expect(calls[1]!.key).not.toBe(calls[0]!.key);
+    expect(calls[2]!.key).toBe(calls[0]!.key);
   });
 
   it.each([

@@ -1,7 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { createGymAdmin, useResetGymAdminPassword } from "../../shared/api/generated/platform/platform";
+import { createGymAdmin, getGetGymQueryKey, getGetPlatformDashboardQueryKey, getListGymsQueryKey, useResetGymAdminPassword } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
 import { TextField } from "../../shared/ui/TextField";
@@ -30,8 +30,10 @@ function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
   const [displayName, setDisplayName] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ username?: string; displayName?: string }>({});
   const [closeAttempted, setCloseAttempted] = useState(false);
-  // One key per distinct submission: retries of the same request reuse it, an edited request gets a new one.
-  const submission = useRef<{ key: string; fingerprint: string } | null>(null);
+  // One key per distinct request body for the dialog lifetime: any retry of a body (even after editing away and
+  // back) reuses its original key, so the server can replay it; a different body never reuses a key.
+  const keys = useRef(new Map<string, string>());
+  const queryClient = useQueryClient();
 
   const create = useMutation({
     mutationFn: ({ key, data }: { key: string; data: { username: string; displayName: string } }) =>
@@ -56,21 +58,37 @@ function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
     if (errors.username || errors.displayName) return;
 
     const fingerprint = JSON.stringify(data);
-    if (submission.current?.fingerprint !== fingerprint) submission.current = { key: crypto.randomUUID(), fingerprint };
-    create.mutate({ key: submission.current.key, data });
+    let key = keys.current.get(fingerprint);
+    if (!key) {
+      key = crypto.randomUUID();
+      keys.current.set(fingerprint, key);
+    }
+    create.mutate({ key, data });
   }
+
+  /** Closes after something was created and refreshes the data it affects. Not done in onSuccess: a re-render there could unmount the password view. */
+  function finish() {
+    void queryClient.invalidateQueries({ queryKey: getGetPlatformDashboardQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetGymQueryKey(gym.id) });
+    void queryClient.invalidateQueries({ queryKey: getListGymsQueryKey() });
+    onClose();
+  }
+
+  // While a request is in flight the dialog must not unmount: the one-time password would be lost.
+  const busy = create.isPending || reset.isPending;
+  const dismiss = busy ? () => undefined : onClose;
 
   if (password && createdUser) {
     return (
       <Dialog title={t(create.data?.initialPassword ? "platform.admins.createdTitle" : "platform.admins.resetTitle")} onEscape={() => setCloseAttempted(true)}>
-        <OneTimePassword username={createdUser.username} password={password} closeAttempted={closeAttempted} onSaved={onClose} />
+        <OneTimePassword username={createdUser.username} password={password} closeAttempted={closeAttempted} onSaved={finish} />
       </Dialog>
     );
   }
 
   if (createdUser) {
     return (
-      <Dialog title={t("platform.admins.replayTitle")} onEscape={onClose}>
+      <Dialog title={t("platform.admins.replayTitle")} onEscape={busy ? dismiss : finish}>
         <p className="text-body-md text-light-on-surface">{t("platform.admins.replay", { username: createdUser.username })}</p>
         <p className="text-body-sm text-light-on-surface-variant">{t("platform.admins.resetWarning")}</p>
         {errorText ? <p role="alert" className="text-body-md text-light-error">{errorText}</p> : null}
@@ -78,14 +96,14 @@ function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
           <Button type="button" autoFocus disabled={reset.isPending} onClick={() => reset.mutate({ id: createdUser.id })}>
             {t(reset.isPending ? "platform.admins.resetting" : "platform.admins.reset")}
           </Button>
-          <Button type="button" variant="secondary" onClick={onClose}>{t("platform.admins.close")}</Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={finish}>{t("platform.admins.close")}</Button>
         </div>
       </Dialog>
     );
   }
 
   return (
-    <Dialog title={t("platform.admins.title")} onEscape={onClose}>
+    <Dialog title={t("platform.admins.title")} onEscape={dismiss}>
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
         <p className="text-body-md text-light-on-surface-variant">{t("platform.admins.intro", { name: gym.name })}</p>
         <TextField label={t("platform.admins.username")} hint={t("platform.admins.usernameHint")} error={fieldErrors.username} value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
@@ -93,7 +111,7 @@ function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
         {errorText ? <p role="alert" className="text-body-md text-light-error">{errorText}</p> : null}
         <div className="flex flex-wrap gap-gutter-sm">
           <Button type="submit" disabled={create.isPending}>{t(create.isPending ? "platform.admins.submitting" : "platform.admins.submit")}</Button>
-          <Button type="button" variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>{t("common.cancel")}</Button>
         </div>
       </form>
     </Dialog>

@@ -41,10 +41,11 @@ export function OneTimePassword({ username, password, closeAttempted, onSaved }:
           {t("platform.admins.saved")}
         </Button>
       </div>
-      <p role="status" className="text-body-sm text-light-on-surface-variant">
-        {copy === "copied" ? t("platform.admins.copied") : null}
-        {copy === "failed" ? t("platform.admins.copyFailed") : null}
-      </p>
+      <div role="status" className="flex flex-col gap-gutter-xs text-body-sm text-light-on-surface-variant">
+        {copy === "copied" ? <p>{t("platform.admins.copied")}</p> : null}
+        {copy === "copied" ? <p>{t("platform.admins.clipboardHint")}</p> : null}
+        {copy === "failed" ? <p>{t("platform.admins.copyFailed")}</p> : null}
+      </div>
       {closeAttempted ? <p role="alert" className="text-body-md text-light-error">{t("platform.admins.closeBlocked")}</p> : null}
     </div>
   );
