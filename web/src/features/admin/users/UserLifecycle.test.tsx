@@ -128,6 +128,22 @@ describe("delete member", () => {
     expect(calls).toBe(1);
   });
 
+  it("never requests the deleted member again after a successful delete", async () => {
+    const detailGets: string[] = [];
+    server.use(
+      http.get(`${BASE}/users/m1`, () => { detailGets.push("m1"); return HttpResponse.json(users.m1); }),
+      http.delete(`${BASE}/users/m1`, () => new HttpResponse(null, { status: 204 })),
+    );
+    const { actor, dialog } = await open();
+    await actor.type(within(dialog).getByLabelText("Type bea to confirm"), "bea");
+    const before = detailGets.length;
+    await actor.click(within(dialog).getByRole("button", { name: "Delete permanently" }));
+    await screen.findByText("members list");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(detailGets.length).toBe(before);
+  });
+
   it("explains that a 503 left the member blocked and a retry finishes the deletion", async () => {
     server.use(http.delete(`${BASE}/users/m1`, () => problem(503, "SERVICE_UNAVAILABLE")));
     const { actor, dialog } = await open();

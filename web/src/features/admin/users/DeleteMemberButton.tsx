@@ -9,10 +9,8 @@ import { ApiError } from "../../../shared/api/mutator";
 import { Button } from "../../../shared/ui/Button";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { TextField } from "../../../shared/ui/TextField";
+import { ALREADY_DELETED_IN_PROVIDER } from "./deleteConflict";
 import { invalidateUsers } from "./invalidateUsers";
-
-/** The API gives every conflict the code CONFLICT; only its detail tells that the identity provider already deleted the account. */
-const ALREADY_DELETED_IN_PROVIDER = "already deleted in the identity provider";
 
 function messageKeyOf(error: unknown): string | null {
   if (error instanceof ApiError && error.status === 409 && error.detail?.includes(ALREADY_DELETED_IN_PROVIDER)) return "admin.users.delete.partial";
@@ -31,9 +29,10 @@ export function DeleteMemberButton({ user }: Readonly<{ user: ManagedUserDetail 
   const mutation = useDeleteUser({
     mutation: {
       onSuccess: async () => {
+        // Leave the detail page first so nothing observing the deleted id can refetch it, then drop it and refresh the lists.
+        void navigate("/admin/members");
         queryClient.removeQueries({ queryKey: getGetUserQueryKey(user.id) });
         await invalidateUsers(queryClient);
-        void navigate("/admin/members");
       },
     },
   });
