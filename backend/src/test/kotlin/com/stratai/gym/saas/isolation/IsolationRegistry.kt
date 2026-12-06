@@ -15,6 +15,7 @@ import com.stratai.gym.saas.programs.application.ProgramException
 import com.stratai.gym.saas.programs.domain.ProgramDraft
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.tenancy.application.CreateGymCommand
 import com.stratai.gym.saas.tenancy.application.GymException
@@ -195,6 +196,13 @@ object IsolationRegistry {
             outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "read gym B's member's progress") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.training.progress.view(gyms.userB, PeriodKind.WEEK, null) }
             }
+        },
+        // A list has no id to aim at: gym B's trainer, in gym A's tenant, must see none of the members assigned to them there.
+        "listTrainerMembers" to IsolationCase.Covered { gyms ->
+            val asTrainerOfB = TenantContext(gyms.a.gymId, gyms.trainerB, Role.TRAINER)
+            val listed = TenantContextHolder.with(asTrainerOfB) { gyms.probes.training.trainerMembers.list(true) }
+            if (listed.any { it.memberId == gyms.userB }) IsolationOutcome.Leaked("listed gym B's member to a trainer of gym A")
+            else IsolationOutcome.NotFound
         },
         "logMemberExercise" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "logged an exercise for gym B's member") {

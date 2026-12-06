@@ -23,6 +23,7 @@ import com.stratai.gym.saas.shared.probe.TenantProbeRepository
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
+import com.stratai.gym.saas.training.application.ListTrainerMembersUseCase
 import com.stratai.gym.saas.training.application.LogWorkoutUseCase
 import com.stratai.gym.saas.training.application.ViewProgressUseCase
 import com.stratai.gym.saas.training.application.ViewTodayWorkoutUseCase
@@ -44,6 +45,7 @@ class SeededGyms(
     val mediaB: UUID,
     val exerciseB: UUID,
     val programB: UUID,
+    val trainerB: UserId,
     val probes: TwoGymSeeder,
 ) {
     /** Gym A's context as an admin who really exists nowhere: only the role and gym matter to the use cases. */
@@ -70,7 +72,7 @@ class CatalogOperations(val browse: BrowseExercisesUseCase, val custom: ManageCu
 class ProgramOperations(val manage: ManageProgramsUseCase, val active: ChooseActiveProgramUseCase)
 
 /** The workout use cases the isolation cases drive directly, as the web adapter would. */
-class TrainingOperations(val log: LogWorkoutUseCase, val today: ViewTodayWorkoutUseCase, val progress: ViewProgressUseCase)
+class TrainingOperations(val log: LogWorkoutUseCase, val today: ViewTodayWorkoutUseCase, val progress: ViewProgressUseCase, val trainerMembers: ListTrainerMembersUseCase)
 
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(
@@ -185,7 +187,24 @@ class TwoGymSeeder(
         TenantContextHolder.with(a) { tx.execute { probes.save(probeA) } }
         TenantContextHolder.with(b) { tx.execute { probes.save(probeB) } }
         val (userB, usernameB) = seedMember(gymB)
-        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), seedExercise(gymB), seedProgram(gymB, userB), this)
+        val programB = seedProgram(gymB, userB)
+        return SeededGyms(a, b, probeA.id, probeB.id, userB, usernameB, seedMedia(gymB, userB), seedExercise(gymB), programB, seedTrainer(gymB, userB), this)
+    }
+
+    /** An active trainer of [gym] that [member] is assigned to, inserted as SYSTEM: gym A must not list its members. */
+    private fun seedTrainer(gym: GymId, member: UserId): UserId {
+        val username = "t" + UUID.randomUUID().toString().replace("-", "").take(8)
+        val id = TenantContextHolder.with(system) {
+            tx.execute {
+                val trainer = jdbc.queryForObject(
+                    "insert into app_user (gym_id, clerk_user_id, username, display_name, role, status) values (?, ?, ?, 'Tess', 'TRAINER', 'ACTIVE') returning id",
+                    UUID::class.java, gym.value, "user_$username", username,
+                )
+                jdbc.update("update member_profile set trainer_id = ? where user_id = ?", trainer, member.value)
+                trainer
+            }
+        }
+        return UserId(checkNotNull(id))
     }
 
     /** Reads under the bound context: [IsolationOutcome.NotFound] when invisible, otherwise a leak. */

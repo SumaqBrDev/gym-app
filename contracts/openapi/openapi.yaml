@@ -995,6 +995,38 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /trainer/members:
+    get:
+      operationId: listTrainerMembers
+      summary: The ACTIVE members assigned to the calling trainer, with their progress this month
+      description: >-
+        Only a TRAINER may call it; any other role is `403`. It lists the members of the trainer's gym who are assigned
+        to them and ACTIVE (a disabled member is not listed), ordered by display name, then username. It does not page:
+        at most 200 members are returned. `include=monthlyProgress` is the only accepted value of `include` (anything
+        else is `400`) and adds to each member the progress of the calendar month that contains today on the calendar of
+        the gym, computed as `getMemberProgress` does for `period=MONTH`; without it `monthlyProgress` is null.
+      tags: [training]
+      parameters:
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum: [monthlyProgress]
+      responses:
+        "200":
+          description: The members assigned to the trainer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainerMemberList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/workouts/{scheduledDate}/exercises/{programExerciseId}:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -2369,6 +2401,31 @@ components:
         attendedDays:
           type: integer
           minimum: 0
+    TrainerMember:
+      type: object
+      required: [memberId, username, displayName, monthlyProgress]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        monthlyProgress:
+          oneOf:
+            - $ref: "#/components/schemas/MemberProgress"
+            - type: "null"
+          description: Null unless `include=monthlyProgress` was requested.
+    TrainerMemberList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/TrainerMember"
     ExerciseTranslation:
       type: object
       additionalProperties: false

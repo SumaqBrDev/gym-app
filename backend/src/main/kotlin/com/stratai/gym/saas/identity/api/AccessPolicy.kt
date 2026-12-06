@@ -110,6 +110,20 @@ interface MemberAccessReader {
     fun find(memberId: UserId): MemberAccess?
 }
 
+/** A member as a trainer sees them in their list: who they are and the program they follow, if any. */
+@NamedInterface("api")
+data class AssignedMember(val memberId: UserId, val username: String, val displayName: String, val activeProgramId: UUID?)
+
+/** The members a trainer is assigned to, read in one query whatever their number; joins the caller's transaction. */
+@NamedInterface("api")
+interface TrainerRoster {
+    /**
+     * The ACTIVE members of the caller's gym assigned to [trainerId], ordered by display name, then username, at most [limit].
+     * Members that cannot sign in (disabled or not yet provisioned) are not part of it.
+     */
+    fun activeMembersOf(trainerId: UserId, limit: Int): List<AssignedMember>
+}
+
 /** The calendar of a gym: what day it is there now, which is what "today" means to everything its members do. */
 @NamedInterface("api")
 interface GymCalendar {

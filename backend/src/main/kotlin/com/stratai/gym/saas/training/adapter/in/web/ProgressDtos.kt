@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.training.adapter.`in`.web
 
 import com.stratai.gym.saas.training.application.MemberProgress
+import com.stratai.gym.saas.training.application.TrainerMember
 import java.time.LocalDate
 import java.util.UUID
 
@@ -17,6 +18,16 @@ data class MemberProgressResponse(
     val percent: Int?,
     val plannedDays: Int,
     val attendedDays: Int,
+)
+
+/** Mirrors `TrainerMember`; [monthlyProgress] is null unless `include=monthlyProgress` was asked. */
+data class TrainerMemberResponse(val memberId: UUID, val username: String, val displayName: String, val monthlyProgress: MemberProgressResponse?)
+
+/** Mirrors `TrainerMemberList`. */
+data class TrainerMemberListResponse(val items: List<TrainerMemberResponse>)
+
+fun List<TrainerMember>.toResponse() = TrainerMemberListResponse(
+    map { TrainerMemberResponse(it.memberId.value, it.username, it.displayName, it.monthlyProgress?.toResponse()) },
 )
 
 fun MemberProgress.toResponse() = MemberProgressResponse(
