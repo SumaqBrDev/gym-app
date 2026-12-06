@@ -354,7 +354,8 @@
         "mediaReady": "Mídia pronta.",
         "clearMedia": "Remover a mídia atual",
         "create": "Criar exercício",
-        "save": "Salvar alterações"
+        "save": "Salvar alterações",
+        "uploadInProgress": "Aguarde o término do envio antes de salvar."
       },
       "delete": {
         "button": "Excluir",

@@ -354,7 +354,8 @@
         "mediaReady": "Media ready.",
         "clearMedia": "Remove the current media",
         "create": "Create exercise",
-        "save": "Save changes"
+        "save": "Save changes",
+        "uploadInProgress": "Wait for the upload to finish before saving."
       },
       "delete": {
         "button": "Delete",

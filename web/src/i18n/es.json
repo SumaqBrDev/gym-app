@@ -354,7 +354,8 @@
         "mediaReady": "Multimedia lista.",
         "clearMedia": "Quitar la multimedia actual",
         "create": "Crear ejercicio",
-        "save": "Guardar cambios"
+        "save": "Guardar cambios",
+        "uploadInProgress": "Espere a que termine la subida antes de guardar."
       },
       "delete": {
         "button": "Eliminar",

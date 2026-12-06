@@ -33,9 +33,12 @@ export function ExerciseForm({ initial, submitLabel, pending, error, onSubmit, o
   const [mediaId, setMediaId] = useState<string | null>(null);
   const [clearMedia, setClearMedia] = useState(false);
   const [nameError, setNameError] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Saving mid-upload would silently drop the media, whichever way the submit was triggered (button or Enter).
+    if (uploading) return;
     if (name.trim() === "") {
       setNameError(true);
       return;
@@ -62,12 +65,15 @@ export function ExerciseForm({ initial, submitLabel, pending, error, onSubmit, o
         purpose="EXERCISE_MEDIA"
         disabled={pending}
         onStart={() => setMediaId(null)}
+        onUploadingChange={setUploading}
         onUploaded={(id) => {
           setMediaId(id);
           setClearMedia(false);
         }}
       />
-      <div role="status" className="text-body-sm text-light-on-surface">{mediaId ? t("admin.exercises.form.mediaReady") : null}</div>
+      <div role="status" className="text-body-sm text-light-on-surface">
+        {uploading ? t("admin.exercises.form.uploadInProgress") : mediaId ? t("admin.exercises.form.mediaReady") : null}
+      </div>
       {initial?.mediaUrl ? (
         <label className="flex min-h-12 items-center gap-gutter-sm text-body-md text-light-on-surface">
           <input type="checkbox" checked={clearMedia && !mediaId} disabled={mediaId !== null || pending} onChange={(event) => setClearMedia(event.target.checked)} />
@@ -76,7 +82,7 @@ export function ExerciseForm({ initial, submitLabel, pending, error, onSubmit, o
       ) : null}
       {error ? <p role="alert" className="text-body-md text-light-error">{error}</p> : null}
       <div className="flex flex-wrap gap-gutter-sm">
-        <Button type="submit" disabled={pending}>{submitLabel}</Button>
+        <Button type="submit" disabled={pending || uploading}>{submitLabel}</Button>
         {onCancel ? <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>{t("common.cancel")}</Button> : null}
       </div>
     </form>

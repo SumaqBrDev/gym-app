@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -58,6 +58,35 @@ describe("CreateExercisePage", () => {
 
     expect(await screen.findByText("Detail of the new one")).toBeInTheDocument();
     expect(posts).toEqual([{ name: "Row", description: "Pull.", muscleGroup: "back", equipment: "cable", mediaId: "m1" }]);
+  });
+
+  it("blocks saving while the media upload is still running, then sends the new media id once it is ready", async () => {
+    created();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.put(STORAGE, async () => {
+      await gate;
+      return new HttpResponse(null, { status: 200, headers: CORS });
+    }));
+    const { container } = await render();
+    const actor = userEvent.setup();
+    await actor.type(screen.getByLabelText("Name"), "Row");
+    await actor.upload(screen.getByLabelText("Image or video"), new File([new Uint8Array([1, 2, 3])], "row.png", { type: "image/png" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Create exercise" })).toBeDisabled());
+    expect(screen.getByText("Wait for the upload to finish before saving.")).toBeInTheDocument();
+    await actor.type(screen.getByLabelText("Name"), "{Enter}");
+    fireEvent.submit(container.querySelector("form")!);
+    await actor.click(screen.getByRole("button", { name: "Create exercise" }));
+    expect(posts).toHaveLength(0);
+
+    release();
+    await waitFor(() => expect(screen.getByText("Media ready.")).toBeInTheDocument());
+    expect(screen.queryByText("Wait for the upload to finish before saving.")).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Create exercise" }));
+
+    expect(await screen.findByText("Detail of the new one")).toBeInTheDocument();
+    expect(posts).toEqual([{ name: "Row", muscleGroup: "chest", equipment: "barbell", mediaId: "m1" }]);
   });
 
   it("shows the mapped error and stays on the form", async () => {
