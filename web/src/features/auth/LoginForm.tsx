@@ -1,11 +1,11 @@
 import { useSignIn } from "@clerk/react";
-import { useState, type ChangeEvent, type SubmitEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Button } from "../../shared/ui/Button";
 import { TextField } from "../../shared/ui/TextField";
 import { composeIdentifier } from "./composeIdentifier";
-import { useSignOut } from "./useSignOut";
+import { clearSignOutReloadFlag, useSignOut } from "./useSignOut";
 
 type Failure = "invalid" | "tooManyAttempts" | "unsupported";
 
@@ -34,6 +34,11 @@ export function LoginForm({ notice }: LoginFormProps) {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [edited, setEdited] = useState(false);
   const submitting = fetchStatus === "fetching";
+
+  // Reaching the login screen means the previous failure redirect worked, so re-arm the one-shot fallback.
+  useEffect(() => {
+    clearSignOutReloadFlag();
+  }, []);
 
   const fieldFailed = Boolean(errors.fields.identifier || errors.fields.password);
   const shownFailure: Failure | null = edited ? null : (failure ?? (fieldFailed ? "invalid" : null));
@@ -64,6 +69,7 @@ export function LoginForm({ notice }: LoginFormProps) {
       return;
     }
 
+    clearSignOutReloadFlag();
     await signIn.finalize({
       navigate: ({ session, decorateUrl }) => {
         if (session?.currentTask) {

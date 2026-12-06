@@ -14,7 +14,8 @@ const clerk = vi.hoisted(() => ({
 }));
 
 const signOut = vi.hoisted(() => vi.fn());
-vi.mock("./useSignOut", () => ({ useSignOut: () => signOut }));
+const clearFlag = vi.hoisted(() => vi.fn());
+vi.mock("./useSignOut", () => ({ useSignOut: () => signOut, clearSignOutReloadFlag: clearFlag }));
 
 vi.mock("@clerk/react", () => ({
   useSignIn: () => ({ signIn: clerk.signIn, errors: clerk.errors, fetchStatus: "idle" }),
@@ -30,6 +31,7 @@ async function fillAndSubmit(gymCode: string, username: string, password: string
 
 beforeEach(() => {
   signOut.mockReset().mockResolvedValue(true);
+  clearFlag.mockReset();
   clerk.signIn.status = "needs_first_factor";
   clerk.signIn.password.mockReset().mockImplementation(async () => {
     clerk.signIn.status = "complete";
@@ -40,6 +42,21 @@ beforeEach(() => {
 });
 
 describe("LoginForm", () => {
+  it("clears the stale sign-out reload marker when the login screen mounts", async () => {
+    await renderWithProviders(<LoginForm />);
+
+    expect(clearFlag).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the marker again after a successful sign-in", async () => {
+    await renderWithProviders(<LoginForm />);
+    clearFlag.mockClear();
+
+    await fillAndSubmit("acme", "ana", "pw-123456");
+
+    await waitFor(() => expect(clearFlag).toHaveBeenCalledTimes(1));
+  });
+
   it("exposes labelled fields with the right autocomplete hints", async () => {
     await renderWithProviders(<LoginForm />);
 

@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useSignOut } from "./useSignOut";
+import { clearSignOutReloadFlag, useSignOut } from "./useSignOut";
 
 const clerk = vi.hoisted(() => ({ signOut: vi.fn() }));
 
