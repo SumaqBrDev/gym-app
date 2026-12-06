@@ -206,6 +206,70 @@
       "saved": "Changes saved.",
       "nameRequired": "Enter a name.",
       "nameTooLong": "The name must have at most 100 characters."
+    },
+    "users": {
+      "roles": {
+        "MEMBER": {
+          "title": "Members",
+          "create": "New member",
+          "empty": "No members yet.",
+          "noResults": "No members match your search.",
+          "back": "Back to members",
+          "createTitle": "Create member",
+          "createIntro": "Creates the member's account. A one-time password is generated."
+        },
+        "TRAINER": {
+          "title": "Trainers",
+          "create": "New trainer",
+          "empty": "No trainers yet.",
+          "noResults": "No trainers match your search.",
+          "back": "Back to trainers",
+          "createTitle": "Create trainer",
+          "createIntro": "Creates the trainer's account. A one-time password is generated."
+        }
+      },
+      "list": {
+        "search": "Search",
+        "status": "Status",
+        "statusAll": "All statuses",
+        "range": "Showing {{from}}-{{to}} of {{total}}",
+        "previous": "Previous page",
+        "next": "Next page"
+      },
+      "detail": {
+        "username": "Username",
+        "status": "Status",
+        "mustChange": "Must change password",
+        "yes": "Yes",
+        "no": "No",
+        "trainer": "Trainer",
+        "trainerNone": "Not assigned",
+        "trainerAssigned": "Assigned",
+        "membershipUntil": "Membership valid until",
+        "notSet": "Not set",
+        "displayName": "Display name",
+        "save": "Save name",
+        "saving": "Saving...",
+        "saved": "Name saved.",
+        "displayNameRequired": "Enter a display name.",
+        "displayNameTooLong": "The display name must have at most 100 characters."
+      },
+      "create": {
+        "username": "Username",
+        "usernameHint": "3 to 30 lowercase letters, digits or dots.",
+        "usernameInvalid": "Use 3 to 30 lowercase letters, digits or dots.",
+        "displayName": "Display name",
+        "displayNameRequired": "Enter a display name.",
+        "membershipValidUntil": "Membership valid until",
+        "membershipRequired": "Enter the last day of the membership.",
+        "submit": "Create",
+        "submitting": "Creating...",
+        "createdTitle": "User created",
+        "warning": "This password will not be shown again. Copy it and hand it over now; it must be changed at the first sign-in.",
+        "replayTitle": "User already created",
+        "replay": "{{username}} was already created by this request, so the password is not shown again. Open the user and generate a new password if it was lost.",
+        "close": "Close"
+      }
     }
   },
   "errors": {

@@ -4,6 +4,7 @@ import { useGetMe } from "../../shared/api/generated/identity/identity";
 import { Button } from "../../shared/ui/Button";
 import { useSignOut } from "../auth/useSignOut";
 import { SettingsPage } from "./SettingsPage";
+import { UsersPage } from "./users/UsersPage";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-12 items-center border-b-2 px-gutter-xs text-body-md font-label ${
@@ -25,6 +26,12 @@ export default function AdminHome() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-gutter-lg px-page-margin">
           <span className="font-headline text-headline-md text-light-primary">{me?.gym?.name ?? t("app.name")}</span>
           <nav aria-label={t("admin.nav.label")} className="order-last flex w-full gap-gutter-md md:order-none md:w-auto">
+            <NavLink to="/admin/members" className={navLinkClass}>
+              {t("admin.nav.members")}
+            </NavLink>
+            <NavLink to="/admin/trainers" className={navLinkClass}>
+              {t("admin.nav.trainers")}
+            </NavLink>
             <NavLink to="/admin/settings" className={navLinkClass}>
               {t("admin.nav.settings")}
             </NavLink>
@@ -36,8 +43,10 @@ export default function AdminHome() {
       </header>
       <main className="mx-auto max-w-5xl px-page-margin py-gutter-xl">
         <Routes>
+          <Route path="members" element={<UsersPage role="MEMBER" />} />
+          <Route path="trainers" element={<UsersPage role="TRAINER" />} />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/admin/settings" replace />} />
+          <Route path="*" element={<Navigate to="/admin/members" replace />} />
         </Routes>
       </main>
     </div>

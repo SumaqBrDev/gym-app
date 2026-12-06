@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -16,6 +16,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
+  server.use(http.get(`${BASE}/users`, () => HttpResponse.json({ items: [], total: 0, limit: 20, offset: 0 })));
   configureApi({ baseUrl: BASE, getToken: async () => "tok" });
   server.use(http.get(`${BASE}/me`, () => HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: "en", gym: { code: "fitcentral", name: "Fit Central", logoMediaId: null, timezone: "America/Lima" } })));
 });
@@ -36,9 +37,23 @@ describe("AdminHome", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
-  it("sends an unknown admin path to the settings page", async () => {
-    await renderShell("/admin/nowhere");
+  it("sends /admin and unknown admin paths to the members list", async () => {
+    await renderShell("/admin");
+    expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();
+  });
 
+  it("links to members, trainers and settings and marks the current section", async () => {
+    await renderShell("/admin/members");
+    const nav = await screen.findByRole("navigation", { name: "Gym administration" });
+
+    expect(within(nav).getByRole("link", { name: "Members" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Trainers" })).toHaveAttribute("href", "/admin/trainers");
+    await userEvent.setup().click(within(nav).getByRole("link", { name: "Settings" }));
     expect(await screen.findByRole("heading", { name: "Gym settings" })).toBeInTheDocument();
+  });
+
+  it("shows the trainers list under /admin/trainers", async () => {
+    await renderShell("/admin/trainers");
+    expect(await screen.findByRole("heading", { name: "Trainers" })).toBeInTheDocument();
   });
 });

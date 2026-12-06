@@ -206,6 +206,70 @@
       "saved": "Alterações salvas.",
       "nameRequired": "Informe um nome.",
       "nameTooLong": "O nome deve ter no máximo 100 caracteres."
+    },
+    "users": {
+      "roles": {
+        "MEMBER": {
+          "title": "Alunos",
+          "create": "Novo aluno",
+          "empty": "Ainda não há alunos.",
+          "noResults": "Nenhum aluno corresponde à busca.",
+          "back": "Voltar para alunos",
+          "createTitle": "Criar aluno",
+          "createIntro": "Cria a conta do aluno. Uma senha de uso único é gerada."
+        },
+        "TRAINER": {
+          "title": "Treinadores",
+          "create": "Novo treinador",
+          "empty": "Ainda não há treinadores.",
+          "noResults": "Nenhum treinador corresponde à busca.",
+          "back": "Voltar para treinadores",
+          "createTitle": "Criar treinador",
+          "createIntro": "Cria a conta do treinador. Uma senha de uso único é gerada."
+        }
+      },
+      "list": {
+        "search": "Buscar",
+        "status": "Status",
+        "statusAll": "Todos os status",
+        "range": "Mostrando {{from}}-{{to}} de {{total}}",
+        "previous": "Página anterior",
+        "next": "Próxima página"
+      },
+      "detail": {
+        "username": "Usuário",
+        "status": "Status",
+        "mustChange": "Deve trocar a senha",
+        "yes": "Sim",
+        "no": "Não",
+        "trainer": "Treinador",
+        "trainerNone": "Não atribuído",
+        "trainerAssigned": "Atribuído",
+        "membershipUntil": "Mensalidade válida até",
+        "notSet": "Não definido",
+        "displayName": "Nome de exibição",
+        "save": "Salvar nome",
+        "saving": "Salvando...",
+        "saved": "Nome salvo.",
+        "displayNameRequired": "Informe um nome de exibição.",
+        "displayNameTooLong": "O nome de exibição deve ter no máximo 100 caracteres."
+      },
+      "create": {
+        "username": "Usuário",
+        "usernameHint": "De 3 a 30 letras minúsculas, dígitos ou pontos.",
+        "usernameInvalid": "Use de 3 a 30 letras minúsculas, dígitos ou pontos.",
+        "displayName": "Nome de exibição",
+        "displayNameRequired": "Informe um nome de exibição.",
+        "membershipValidUntil": "Mensalidade válida até",
+        "membershipRequired": "Informe o último dia da mensalidade.",
+        "submit": "Criar",
+        "submitting": "Criando...",
+        "createdTitle": "Usuário criado",
+        "warning": "Esta senha não será mostrada novamente. Copie e entregue agora; ela deve ser trocada no primeiro acesso.",
+        "replayTitle": "Usuário já criado",
+        "replay": "{{username}} já foi criado por esta solicitação, por isso a senha não é mostrada de novo. Abra o usuário e gere uma nova senha se ela foi perdida.",
+        "close": "Fechar"
+      }
     }
   },
   "errors": {

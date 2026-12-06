@@ -18,6 +18,8 @@ afterAll(() => server.close());
 beforeEach(() => {
   configureApi({ baseUrl: BASE, getToken: async () => "tok" });
   signOut.mockResolvedValue(true);
+  // The gym admin landing page lists members.
+  server.use(http.get(`${BASE}/users`, () => HttpResponse.json({ items: [], total: 0, limit: 20, offset: 0 })));
   // The real platform shell mounts the dashboard, which loads its metrics.
   server.use(
     http.get(`${BASE}/platform/dashboard`, () =>
@@ -75,14 +77,14 @@ describe("SessionGate routing by role", () => {
     me({ role: "GYM_ADMIN" });
     await renderGate("/");
 
-    expect(await screen.findByRole("heading", { name: "Gym settings" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();
   });
 
   it("keeps a gym admin out of /platform", async () => {
     me({ role: "GYM_ADMIN" });
     await renderGate("/platform");
 
-    expect(await screen.findByRole("heading", { name: "Gym settings" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();
   });
 
   it("keeps a superadmin out of /admin", async () => {
