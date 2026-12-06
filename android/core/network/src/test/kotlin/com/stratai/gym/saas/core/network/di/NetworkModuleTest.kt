@@ -41,7 +41,7 @@ class NetworkModuleTest {
                 .body("""{"id":"3f2b8c1e-0000-4000-8000-000000000001","role":"MEMBER","locale":"pt-BR","displayName":"Ana"}""")
                 .build(),
         )
-        val me: Me = identityApi().getMe().body()!!
+        val me: Me = requireNotNull(identityApi().getMe().body())
         assertEquals("Ana", me.displayName)
         assertEquals(Me.Locale.PT_MINUS_BR, me.locale)
         assertEquals("Bearer tok-123", server.takeRequest().headers["Authorization"])

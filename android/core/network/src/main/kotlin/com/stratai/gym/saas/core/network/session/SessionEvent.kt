@@ -17,3 +17,18 @@ sealed interface SessionEvent {
     /** The member's membership expired; reads still work but writes are refused (403): show a renewal banner. */
     data object MembershipExpired : SessionEvent
 }
+
+/**
+ * The last blocking state seen on the session, kept so a screen that subscribes after the response arrived does
+ * not miss it. [MembershipExpired][SessionEvent.MembershipExpired] is a banner, not a block, so it has no state.
+ */
+sealed interface SessionState {
+    /** No blocking response has been seen since the last [SessionEvents.reset]. */
+    data object Active : SessionState
+
+    data object Unauthenticated : SessionState
+
+    data class Blocked(val reason: BlockReason) : SessionState
+
+    data object PasswordChangeRequired : SessionState
+}

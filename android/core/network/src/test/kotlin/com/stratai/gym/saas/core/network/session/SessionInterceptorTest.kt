@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.core.network.session
 
 import java.io.IOException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -64,6 +65,22 @@ class SessionInterceptorTest {
     fun `wraps a failing token provider in an IOException so the call fails cleanly`() {
         tokenFailure = IllegalStateException("clerk not ready")
         assertThrows(IOException::class.java) { call() }
+    }
+
+    @Test
+    fun `fails the call with an IOException when the token provider is too slow`() {
+        val slow = TokenProvider {
+            delay(60_000)
+            "late"
+        }
+        val slowClient = OkHttpClient.Builder()
+            .addInterceptor(SessionInterceptor(slow, events, tokenTimeoutMillis = 50))
+            .build()
+        val failure = assertThrows(IOException::class.java) {
+            slowClient.newCall(Request.Builder().url(server.url("/me")).build()).execute()
+        }
+        assertEquals(0, server.requestCount)
+        assertEquals(true, failure.message!!.contains("timed out"))
     }
 
     @Test

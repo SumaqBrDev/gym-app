@@ -32,4 +32,36 @@ class SessionEventsTest {
         val events = SessionEvents()
         repeat(100) { events.publish(SessionEvent.Unauthenticated) }
     }
+
+    @Test
+    fun `a blocking state published before anyone subscribes is still readable`() {
+        val events = SessionEvents()
+        assertEquals(SessionState.Active, events.state.value)
+        events.publish(SessionEvent.Blocked(BlockReason.GYM_EXPIRED))
+        assertEquals(SessionState.Blocked(BlockReason.GYM_EXPIRED), events.state.value)
+    }
+
+    @Test
+    fun `each blocking event maps to its state and the latest one wins`() {
+        val events = SessionEvents()
+        events.publish(SessionEvent.Unauthenticated)
+        assertEquals(SessionState.Unauthenticated, events.state.value)
+        events.publish(SessionEvent.PasswordChangeRequired)
+        assertEquals(SessionState.PasswordChangeRequired, events.state.value)
+    }
+
+    @Test
+    fun `a membership expiry is an event only and does not change the blocking state`() {
+        val events = SessionEvents()
+        events.publish(SessionEvent.MembershipExpired)
+        assertEquals(SessionState.Active, events.state.value)
+    }
+
+    @Test
+    fun `reset returns to active after the user signs in again`() {
+        val events = SessionEvents()
+        events.publish(SessionEvent.Unauthenticated)
+        events.reset()
+        assertEquals(SessionState.Active, events.state.value)
+    }
 }

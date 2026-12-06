@@ -1,7 +1,10 @@
 package com.stratai.gym.saas.core.network.session
 
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.Interceptor
 import okhttp3.Response
 
@@ -10,10 +13,16 @@ import okhttp3.Response
  *
  * It never logs, and it only peeks a bounded prefix of a 403 problem body, so the caller still receives the
  * complete, untouched response.
+ *
+ * The token is read with [runBlocking] because OkHttp interceptors are synchronous. OkHttp calls this on its own
+ * dispatcher threads, never on the main thread, but [TokenProvider] implementations must still not block and must
+ * run their work on `Dispatchers.IO` or `Dispatchers.Default`. A provider that takes longer than [tokenTimeoutMillis]
+ * fails the call with an [IOException] instead of hanging it.
  */
 class SessionInterceptor(
     private val tokenProvider: TokenProvider,
     private val sessionEvents: SessionEvents,
+    private val tokenTimeoutMillis: Long = DEFAULT_TOKEN_TIMEOUT_MILLIS,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -32,7 +41,11 @@ class SessionInterceptor(
     }
 
     private fun currentToken(): String? = try {
-        runBlocking { tokenProvider.token() }
+        runBlocking { withTimeout(tokenTimeoutMillis) { tokenProvider.token() } }
+    } catch (e: TimeoutCancellationException) {
+        throw IOException("The session token timed out after ${tokenTimeoutMillis}ms", e)
+    } catch (e: CancellationException) {
+        throw IOException("The session token request was cancelled", e)
     } catch (e: IOException) {
         throw e
     } catch (e: RuntimeException) {
@@ -56,5 +69,6 @@ class SessionInterceptor(
 
     private companion object {
         const val MAX_PROBLEM_BYTES = 64L * 1024
+        const val DEFAULT_TOKEN_TIMEOUT_MILLIS = 10_000L
     }
 }
