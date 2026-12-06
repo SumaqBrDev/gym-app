@@ -3,6 +3,7 @@ package com.stratai.gym.saas.body.adapter.out.persistence
 import com.stratai.gym.saas.body.application.BodyChange
 import com.stratai.gym.saas.body.application.MemberBody
 import com.stratai.gym.saas.body.application.MemberBodyRepository
+import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserId
 import java.math.BigDecimal
 import java.sql.ResultSet
@@ -22,9 +23,9 @@ class JdbcMemberBodyRepository(private val jdbc: JdbcTemplate) : MemberBodyRepos
     override fun update(memberId: UserId, change: BodyChange): MemberBody? = jdbc.query(
         "update member_profile set height_cm = coalesce(?, height_cm), start_weight_kg = coalesce(?, start_weight_kg), " +
             "current_weight_kg = coalesce(?, current_weight_kg), target_weight_kg = coalesce(?, target_weight_kg) " +
-            "where user_id = ? returning $COLUMNS",
+            "where user_id = ? and gym_id = ? returning $COLUMNS",
         { rs, _ -> rs.toBody() },
-        change.heightCm, change.startWeightKg, change.currentWeightKg, change.targetWeightKg, memberId.value,
+        change.heightCm, change.startWeightKg, change.currentWeightKg, change.targetWeightKg, memberId.value, TenantContextHolder.require().gymId?.value,
     ).firstOrNull()
 
     private fun ResultSet.toBody() = MemberBody(decimal("height_cm"), decimal("start_weight_kg"), decimal("current_weight_kg"), decimal("target_weight_kg"))

@@ -56,12 +56,30 @@ class BodyEndpointsTest @Autowired constructor(mvc: MockMvc, jwks: WireMockServe
             """{"currentWeightKg":5}""", """{"currentWeightKg":900}""", """{"currentWeightKg":19.99}""", """{"currentWeightKg":400.01}""",
             """{"targetWeightKg":0}""", """{"startWeightKg":-3}""", """{"heightCm":79.9}""", """{"heightCm":251}""",
             """{"currentWeightKg":70.123}""", """{"currentWeightKg":"heavy"}""", """{"currentWeightKg":[70]}""",
+            """{"currentWeightKg":"70"}""", """{"heightCm":"180"}""", """{"targetWeightKg":""}""",
             """{"heightCm":180,"shoeSize":43}""", """{"weight":70}""",
         ).forEach { body ->
             patch(gym.member, gym.member, body).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         }
         assertEquals(before, stored(gym.member))
         patch(gym.member, gym.member, """{"heightCm":80,"currentWeightKg":400,"targetWeightKg":20}""").andExpect(status().isOk)
+    }
+
+    @Test
+    fun `a body patch leaves the trainer, the membership and the active program of the profile alone`() {
+        val gym = support.gym()
+        fun others() = support.asSystem {
+            jdbc.query(
+                "select trainer_id, membership_valid_until, active_program_id, active_program_since from member_profile where user_id = ?",
+                { rs, _ -> List(4) { rs.getString(it + 1) } }, gym.member.id,
+            ).single()
+        }
+        val before = others()
+
+        patch(gym.member, gym.member, """{"heightCm":175,"currentWeightKg":71}""").andExpect(status().isOk)
+
+        assertEquals(before, others())
+        assertEquals(gym.trainer.id.toString(), before?.first())
     }
 
     @Test

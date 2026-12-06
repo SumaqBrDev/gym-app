@@ -5,16 +5,17 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.stratai.gym.saas.body.application.BodyChange
 import com.stratai.gym.saas.body.application.MemberBody
 import java.math.BigDecimal
+import tools.jackson.databind.annotation.JsonDeserialize
 
 /**
  * Body of `PATCH /members/{id}/body`; mirrors `UpdateBodyRequest`. A property that is absent or null is left as it is, and
  * any property that is not declared makes the request invalid.
  */
 class UpdateBodyRequest(
-    val heightCm: BigDecimal? = null,
-    val startWeightKg: BigDecimal? = null,
-    val currentWeightKg: BigDecimal? = null,
-    val targetWeightKg: BigDecimal? = null,
+    @param:JsonDeserialize(using = StrictNumber::class) val heightCm: BigDecimal? = null,
+    @param:JsonDeserialize(using = StrictNumber::class) val startWeightKg: BigDecimal? = null,
+    @param:JsonDeserialize(using = StrictNumber::class) val currentWeightKg: BigDecimal? = null,
+    @param:JsonDeserialize(using = StrictNumber::class) val targetWeightKg: BigDecimal? = null,
 ) {
     @JsonIgnore
     private var unknownProperties = 0
