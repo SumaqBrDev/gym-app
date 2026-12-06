@@ -1,5 +1,8 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
+import com.stratai.gym.saas.identity.application.PrincipalDirectory
+import com.stratai.gym.saas.identity.domain.AccessGuard
+import java.time.Clock
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -7,6 +10,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
@@ -43,7 +47,7 @@ class SecurityConfig {
     }
 
     @Bean
-    fun securityFilterChain(http: HttpSecurity): SecurityFilterChain =
+    fun securityFilterChain(http: HttpSecurity, directory: PrincipalDirectory, clock: Clock): SecurityFilterChain =
         http
             // Runs before authentication, so a preflight (which carries no token) is answered by the CORS filter.
             .cors { }
@@ -56,6 +60,8 @@ class SecurityConfig {
                     .authenticationEntryPoint(ProblemResponses.unauthenticated)
                     .accessDeniedHandler(ProblemResponses.forbidden)
             }
+            // Not a bean: a Filter bean would also be registered with the servlet container, outside the chain.
+            .addFilterAfter(PrincipalResolutionFilter(directory, AccessGuard(clock)), BearerTokenAuthenticationFilter::class.java)
             .exceptionHandling {
                 it.authenticationEntryPoint(ProblemResponses.unauthenticated)
                 it.accessDeniedHandler(ProblemResponses.forbidden)

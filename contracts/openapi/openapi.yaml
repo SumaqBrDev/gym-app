@@ -24,7 +24,7 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "403":
-          $ref: "#/components/responses/Problem"
+          $ref: "#/components/responses/ForbiddenOrBlocked"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 components:
@@ -127,7 +127,43 @@ components:
         code:
           type: string
           enum: [SERVICE_UNAVAILABLE]
+    BlockedProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 403 when an authenticated caller is
+        blocked by the state of their gym, account or membership. It has its own `code` enum so
+        that `ErrorCode` stays closed for the other statuses. Same shape as `Problem`.
+        `MEMBERSHIP_EXPIRED` refuses writes only; reads stay allowed.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum:
+            - GYM_INACTIVE
+            - GYM_EXPIRED
+            - USER_DISABLED
+            - PASSWORD_CHANGE_REQUIRED
+            - MEMBERSHIP_EXPIRED
   responses:
+    ForbiddenOrBlocked:
+      description: The caller may not do this (`FORBIDDEN`), or is blocked by their gym, account or membership state
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/Problem"
+              - $ref: "#/components/schemas/BlockedProblem"
     Problem:
       description: Error response
       content:

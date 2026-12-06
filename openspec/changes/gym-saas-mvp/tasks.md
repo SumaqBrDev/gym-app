@@ -74,9 +74,9 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
   - Note: `member_profile.trainer_id` is only guaranteed to be a same-gym user by the composite FK; the use case that assigns a trainer (provisioning/profile update) must verify `role = 'TRAINER'`. No DB trigger (decided in PR 3a review).
 - [x] 3.2 RED/GREEN: JWT validation (JWKS via WireMock, `iss`, `exp`, `azp`) with locally signed RSA tokens (identity-access: Token verification)
 - [x] 3.3 RED/GREEN: `GET /me` returning user, role, gym branding, language, flags (Local user mapping) [PR 3a ends]
-- [ ] 3.4 RED/GREEN: `PrincipalResolutionFilter` + Caffeine cache (TTL 60 s) with eviction on `GymStatusChanged`/`UserChanged` events
-- [ ] 3.5 RED/GREEN: `403 GYM_INACTIVE|GYM_EXPIRED|USER_DISABLED` using gym timezone (Gym status and expiry enforcement, Deactivated users)
-- [ ] 3.6 RED/GREEN: `PASSWORD_CHANGE_REQUIRED` allowlist and member read-only `MEMBERSHIP_EXPIRED` for non-GET (Member membership expiry)
+- [x] 3.4 RED/GREEN: `PrincipalResolutionFilter` + Caffeine cache (TTL 60 s) with eviction on `GymStatusChanged`/`UserChanged` events
+- [x] 3.5 RED/GREEN: `403 GYM_INACTIVE|GYM_EXPIRED|USER_DISABLED` using gym timezone (Gym status and expiry enforcement, Deactivated users)
+- [x] 3.6 RED/GREEN: `PASSWORD_CHANGE_REQUIRED` allowlist and member read-only `MEMBERSHIP_EXPIRED` for non-GET (Member membership expiry)
 - [x] 3.7 RED/GREEN: `identity.api.AccessPolicy.canReadMember` unit tests (Roles)
 
 ## Phase 4: Account provisioning (PR 4)

@@ -21,10 +21,8 @@ data class MeProfile(
 /**
  * Resolves the caller of `GET /me` from the verified Clerk `sub` (identity-access: Local user mapping).
  *
- * The lookup spans tenants, so it needs the `SYSTEM` database role, and the tenant context is read
- * when the transaction BEGINS. That makes it the caller's job to bind it before invoking this use
- * case; binding it inside would be too late. The web adapter does so today, and the principal
- * resolution filter (task 3.4) will take that over.
+ * It runs under the tenant context the principal resolution filter bound for the request: the
+ * caller's own gym (or the platform context for the superadmin), so row level security applies.
  */
 @Service
 @Transactional

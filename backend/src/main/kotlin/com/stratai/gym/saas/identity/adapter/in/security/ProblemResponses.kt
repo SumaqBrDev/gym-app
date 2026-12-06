@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.identity.adapter.`in`.security
 
+import com.stratai.gym.saas.identity.domain.AccessDenial
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -47,6 +48,12 @@ object ProblemResponses {
         generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is T }
 
     private const val MAX_CAUSE_DEPTH = 10
+
+    /** 403 with the stable code of [denial]: a blocked gym, user, password change or membership, or plain FORBIDDEN. */
+    fun denied(response: HttpServletResponse, denial: AccessDenial) {
+        val title = if (denial == AccessDenial.FORBIDDEN) "Forbidden" else "Access blocked"
+        write(response, HttpStatus.FORBIDDEN, title, denial.name)
+    }
 
     /** 403 FORBIDDEN for an authenticated caller that may not do this. */
     val forbidden = AccessDeniedHandler { _, response, _ ->

@@ -138,11 +138,11 @@ class MeEndpointTest @Autowired constructor(
     @Test
     fun `a user that is not active is refused with 403`() {
         val gym = seedGym()
-        listOf("PENDING", "DISABLED", "FAILED").forEach { status ->
+        mapOf("PENDING" to "FORBIDDEN", "DISABLED" to "USER_DISABLED", "FAILED" to "FORBIDDEN").forEach { (status, code) ->
             val clerkUser = unique("user_")
             seedUser(gym, "MEMBER", clerkUser, status = status)
 
-            me(clerkUser).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+            me(clerkUser).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value(code))
         }
     }
 
