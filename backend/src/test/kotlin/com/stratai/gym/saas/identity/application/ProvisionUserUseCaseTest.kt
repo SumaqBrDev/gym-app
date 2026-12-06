@@ -515,6 +515,18 @@ class ProvisionUserUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `an idempotency key must be 1 to 255 printable ASCII characters without whitespace or control characters`() {
+        val (gym, _) = seedGym()
+        listOf("", "x".repeat(256), "has space", "tab\there", "line\nbreak", "nul\u0000", "cl\u00e9", "\u007f").forEach { key ->
+            assertFailsWith<ProvisioningException.Invalid>("key <$key>") { provision(gym, key = key) }
+        }
+        assertTrue(clerk.created.isEmpty())
+
+        assertIs<ProvisionResult.Created>(provision(gym, "ana", "x".repeat(255)))
+        assertIs<ProvisionResult.Created>(provision(gym, "bia", "!~09az-AZ_.:/+="))
+    }
+
+    @Test
     fun `claiming a key purges keys older than the retention of settled users but keeps those of unfinished ones`() {
         val (gym, _) = seedGym()
         val settledKey = UUID.randomUUID().toString()

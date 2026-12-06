@@ -123,8 +123,8 @@ class ProvisionUserUseCase(
         if (command.role == Role.MEMBER && command.membershipValidUntil == null) {
             throw ProvisioningException.Invalid("A member needs a membership end date")
         }
-        if (command.idempotencyKey.length !in 1..MAX_KEY_LENGTH) {
-            throw ProvisioningException.Invalid("The idempotency key must have 1 to $MAX_KEY_LENGTH characters")
+        if (command.idempotencyKey.length !in 1..MAX_KEY_LENGTH || !command.idempotencyKey.all { it in PRINTABLE_ASCII }) {
+            throw ProvisioningException.Invalid("The idempotency key must have 1 to $MAX_KEY_LENGTH printable ASCII characters without spaces")
         }
         // Row level security would turn a foreign gym into an opaque database error; refuse it explicitly.
         if (TenantContextHolder.get()?.gymId != command.gymId) throw ProvisioningException.GymMismatch()
@@ -308,6 +308,9 @@ class ProvisionUserUseCase(
 
         /** Mirrors the `idempotency_key_length` check of the table. */
         const val MAX_KEY_LENGTH = 255
+
+        /** Visible ASCII only: no whitespace, control or non-ASCII characters, so a key is safe in headers, logs and storage. */
+        val PRINTABLE_ASCII = '!'..'~'
         val PROVISIONABLE_ROLES = setOf(Role.MEMBER, Role.TRAINER, Role.GYM_ADMIN)
         val logger = LoggerFactory.getLogger(ProvisionUserUseCase::class.java)
     }

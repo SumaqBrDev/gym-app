@@ -74,11 +74,14 @@ paths:
         - name: Idempotency-Key
           in: header
           required: true
-          description: Client-chosen key that makes retries of the same request safe; unique per gym.
+          description: >-
+            Client-chosen key that makes retries of the same request safe; unique per gym. 1 to 255 printable
+            ASCII characters, no whitespace.
           schema:
             type: string
             minLength: 1
             maxLength: 255
+            pattern: "^[!-~]+$"
       requestBody:
         required: true
         content:

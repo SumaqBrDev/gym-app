@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.adapter.`in`.web
 import com.stratai.gym.saas.identity.adapter.`in`.security.ProblemResponses
 import com.stratai.gym.saas.identity.application.PasswordException
 import com.stratai.gym.saas.identity.application.ProvisioningException
+import org.springframework.http.CacheControl
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -69,6 +70,8 @@ class AccountProblems {
             detail?.let { this.detail = it }
             setProperty("code", code)
         }
-        return ResponseEntity.status(status).contentType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON).body(body)
+        // Problems can describe a password operation; none of them may be stored by a cache or proxy.
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
+            .contentType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON).body(body)
     }
 }

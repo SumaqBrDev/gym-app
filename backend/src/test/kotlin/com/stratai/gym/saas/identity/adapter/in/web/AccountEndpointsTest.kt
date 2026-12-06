@@ -186,6 +186,33 @@ class AccountEndpointsTest @Autowired constructor(
     }
 
     @Test
+    fun `an Idempotency-Key with whitespace or non printable characters is a 400`() {
+        val admin = seedUser(seedGym(), "GYM_ADMIN")
+
+        listOf("has space", "clé", "x".repeat(256)).forEach { key ->
+            createUser(admin, memberBody(), key = key).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `account problems are never cached`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+
+        createUser(admin, memberBody(), key = "")
+            .andExpect(status().isBadRequest)
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        reset(admin, UUID.randomUUID().toString())
+            .andExpect(status().isNotFound)
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        clerk.down = true
+        reset(admin, seedUser(gym, "MEMBER").id.toString())
+            .andExpect(status().isServiceUnavailable)
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+    }
+
+    @Test
     fun `a taken username and a reused key are conflicts with their own codes`() {
         val admin = seedUser(seedGym(), "GYM_ADMIN")
         val username = unique("m")
