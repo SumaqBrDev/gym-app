@@ -1,0 +1,23 @@
+package com.stratai.gym.saas.identity.domain
+
+import com.stratai.gym.saas.shared.GymId
+import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.UserId
+
+/** Lifecycle of a local account; only ACTIVE users may use the API. */
+enum class UserStatus { PENDING, ACTIVE, DISABLED, FAILED }
+
+/**
+ * A local user. The local database, never a token claim, decides [role] and [gymId];
+ * [gymId] is null only for the SUPERADMIN.
+ */
+data class AppUser(
+    val id: UserId,
+    val gymId: GymId?,
+    val clerkUserId: String?,
+    val username: String,
+    val displayName: String,
+    val role: Role,
+    val status: UserStatus,
+    val mustChangePassword: Boolean,
+)

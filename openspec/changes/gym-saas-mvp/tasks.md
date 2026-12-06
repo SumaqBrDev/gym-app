@@ -70,7 +70,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 3: Identity and enforcement (PR 3a, PR 3b)
 
-- [ ] 3.1 RED/GREEN: `V3__app_user_member_profile.sql` (V1 and V2 are taken) + role/gym null check; `identity` module persistence adapter
+- [x] 3.1 RED/GREEN: `V3__app_user_member_profile.sql` (V1 and V2 are taken) + role/gym null check; `identity` module persistence adapter
 - [ ] 3.2 RED/GREEN: JWT validation (JWKS via WireMock, `iss`, `exp`, `azp`) with locally signed RSA tokens (identity-access: Token verification)
 - [ ] 3.3 RED/GREEN: `GET /me` returning user, role, gym branding, language, flags (Local user mapping) [PR 3a ends]
 - [ ] 3.4 RED/GREEN: `PrincipalResolutionFilter` + Caffeine cache (TTL 60 s) with eviction on `GymStatusChanged`/`UserChanged` events
