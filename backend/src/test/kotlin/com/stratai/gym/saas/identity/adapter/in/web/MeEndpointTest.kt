@@ -96,7 +96,22 @@ class MeEndpointTest @Autowired constructor(
             .andExpect(jsonPath("$.gym.name").value(org.hamcrest.Matchers.startsWith("Gym g")))
             .andExpect(jsonPath("$.gym.code").isString)
             .andExpect(jsonPath("$.gym.logoMediaId").value(logo.toString()))
+            .andExpect(jsonPath("$.gym.timezone").value("America/Sao_Paulo"))
             .andExpect(jsonPath("$.flags.mustChangePassword").value(true))
+    }
+
+    @Test
+    fun `the gym branding carries only the brand and the timezone, never status, validity or another gym`() {
+        val clerkUser = unique("user_")
+        seedGym().also { seedUser(it, "TRAINER", clerkUser) }
+        seedGym()
+
+        me(clerkUser)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.gym.length()").value(4))
+            .andExpect(jsonPath("$.gym.status").doesNotExist())
+            .andExpect(jsonPath("$.gym.validUntil").doesNotExist())
+            .andExpect(jsonPath("$.gym.id").doesNotExist())
     }
 
     @Test

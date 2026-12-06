@@ -27,7 +27,7 @@ data class MeResponse(
     val flags: FlagsResponse,
 )
 
-data class GymResponse(val code: String, val name: String, val logoMediaId: UUID?)
+data class GymResponse(val code: String, val name: String, val logoMediaId: UUID?, val timezone: String)
 
 data class FlagsResponse(val mustChangePassword: Boolean)
 
@@ -67,7 +67,7 @@ class MeController(private val getMe: GetMeUseCase, private val changeOwnPasswor
         gymId = gymId?.value,
         displayName = displayName,
         locale = locale,
-        gym = gym?.let { GymResponse(it.code, it.name, it.logoMediaId) },
+        gym = gym?.let { GymResponse(it.code, it.name, it.logoMediaId, it.timezone) },
         flags = FlagsResponse(mustChangePassword),
     )
 }

@@ -536,8 +536,10 @@ components:
           $ref: "#/components/schemas/MeFlags"
     MeGym:
       type: object
-      description: Branding of the caller's gym. Absent for the superadmin.
-      required: [code, name, logoMediaId]
+      description: >-
+        Branding of the caller's gym and the timezone its times are shown in. The gym's language is `Me.locale`.
+        Absent for the superadmin. Nothing about any other gym is ever returned.
+      required: [code, name, logoMediaId, timezone]
       properties:
         code:
           type: string
@@ -546,6 +548,10 @@ components:
         logoMediaId:
           type: [string, "null"]
           format: uuid
+          description: The logo's media id; a signed URL for it is issued by the media endpoints.
+        timezone:
+          type: string
+          description: An IANA region identifier such as `America/Lima`.
     MeFlags:
       type: object
       required: [mustChangePassword]
