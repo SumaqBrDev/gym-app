@@ -467,7 +467,9 @@
           "exercisesTooMany": "Un día puede tener como máximo 30 ejercicios.",
           "setsInvalid": "Las series deben ser un número entero de 1 a 20.",
           "repsInvalid": "Las repeticiones deben ser un número entero de 1 a 100."
-        }
+        },
+        "maybeCreated": "Se perdió la conexión antes de confirmar, por lo que el programa pudo haberse creado. Revise los programas del socio antes de intentarlo de nuevo.",
+        "checkPrograms": "Revisar los programas del socio"
       }
     }
   },

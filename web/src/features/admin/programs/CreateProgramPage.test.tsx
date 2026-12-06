@@ -1,9 +1,13 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render as renderDom, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { Route, Routes } from "react-router";
+import { I18nextProvider } from "react-i18next";
+import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createI18n } from "../../../i18n";
+import { getListMemberProgramsQueryKey } from "../../../shared/api/generated/programs/programs";
 import { configureApi } from "../../../shared/api/mutator";
 import { renderWithProviders } from "../../../test/renderWithProviders";
 import { CreateProgramPage } from "./CreateProgramPage";
@@ -164,5 +168,100 @@ describe("CreateProgramPage", () => {
     await userEvent.setup().type(screen.getByLabelText("Program name"), "S");
     await waitFor(() => expect(attempt()).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  });
+});
+
+async function fillValidProgram(actor: ReturnType<typeof userEvent.setup>) {
+  await actor.type(screen.getByLabelText("Program name"), "Strength");
+  await addDay(actor, "1");
+  await actor.type(screen.getByLabelText("Monday label"), "Push");
+  await addExercise(actor, "Monday", "bench", "Bench press");
+}
+
+describe("CreateProgramPage uncertain failures", () => {
+  it.each([
+    ["a server error", () => saved(503)],
+    ["a network failure", () => server.use(http.post(`${BASE}/members/m1/programs`, () => HttpResponse.error()))],
+  ])("after %s warns the program may exist, marks the member's list stale and links back", async (_name, arrange) => {
+    arrange();
+    const { queryClient } = await render();
+    queryClient.setQueryData(getListMemberProgramsQueryKey("m1"), { items: [] });
+    const actor = userEvent.setup();
+    await fillValidProgram(actor);
+    await actor.click(screen.getByRole("button", { name: "Create program" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("may have been created");
+    await waitFor(() => expect(queryClient.getQueryState(getListMemberProgramsQueryKey("m1"))?.isInvalidated).toBe(true));
+    await actor.click(screen.getByRole("link", { name: "Check the member's programs" }));
+    expect(await screen.findByText("Member page")).toBeInTheDocument();
+  });
+
+  it("does not suggest a duplicate check for a definite rejection", async () => {
+    saved(409);
+    await render();
+    const actor = userEvent.setup();
+    await fillValidProgram(actor);
+    await actor.click(screen.getByRole("button", { name: "Create program" }));
+
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("may have been created");
+    expect(screen.queryByRole("link", { name: "Check the member's programs" })).not.toBeInTheDocument();
+  });
+});
+
+describe("CreateProgramPage history", () => {
+  async function renderInBrowser() {
+    // A previous test's unmounted guard may still have its history.back() popstate in flight.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    window.history.replaceState(null, "", "/admin/members/m1");
+    const i18n = await createI18n("en");
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    renderDom(
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/admin/members/:id/programs/new" element={<CreateProgramPage />} />
+              <Route path="/admin/members/:id/programs/:programId" element={<p>View of the new program</p>} />
+              <Route path="/admin/members/:id" element={<Link to="/admin/members/m1/programs/new">New program</Link>} />
+            </Routes>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </I18nextProvider>,
+    );
+    const actor = userEvent.setup();
+    const memberIdx = (window.history.state as { idx: number } | null)?.idx ?? 0;
+    await actor.click(screen.getByRole("link", { name: "New program" }));
+    await screen.findByLabelText("Program name");
+    return { actor, memberIdx };
+  }
+  const here = () => window.history.state as { idx?: number; navGuard?: string } | null;
+  const popped = () => new Promise<void>((resolve) => window.addEventListener("popstate", () => resolve(), { once: true }));
+
+  it("after creating, Back from the new program lands on the member, not on an empty builder", async () => {
+    saved();
+    const { actor, memberIdx } = await renderInBrowser();
+    await fillValidProgram(actor);
+    expect(here()?.navGuard).toBeDefined();
+    await actor.click(screen.getByRole("button", { name: "Create program" }));
+    await screen.findByText("View of the new program");
+
+    expect(window.location.pathname).toBe("/admin/members/m1/programs/p9");
+    expect(here()?.navGuard).toBeUndefined();
+    const back = popped();
+    window.history.back();
+    await back;
+    await waitFor(() => expect(window.location.pathname).toBe("/admin/members/m1"));
+    expect(here()?.idx).toBe(memberIdx);
+  });
+
+  it("after cancelling a dirty builder, the history is back at the member with no orphan entry", async () => {
+    const { actor, memberIdx } = await renderInBrowser();
+    await actor.type(screen.getByLabelText("Program name"), "S");
+    await actor.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await screen.findByRole("link", { name: "New program" });
+    expect(window.location.pathname).toBe("/admin/members/m1");
+    expect(here()?.navGuard).toBeUndefined();
+    expect(here()?.idx).toBe(memberIdx);
   });
 });

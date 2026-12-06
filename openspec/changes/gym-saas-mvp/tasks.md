@@ -167,6 +167,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 - [ ] 12.2 Program builder (days by weekday, exercises, sets/reps) and assignment to members
   - Done in PR 12d (first slice): member detail "Programs" section, program view `/admin/members/:id/programs/:programId` (Monday-first days, sets x reps, retired exercises marked, SELF read-only note), builder + create `/admin/members/:id/programs/new` (client validation mirroring backend, searchable picker, button reordering, unsaved-changes guard, 409 `TOO_MANY_PROGRAMS` message). Pending (next slice): edit via PUT (snapshot + "updated elsewhere" block, preserve exercise ids), delete with confirmation (SELF programs get no Edit/Delete), then tick 12.2.
   - API gaps found in 12d: the shared `ErrorCode` enum lacks `TOO_MANY_PROGRAMS` and `MEMBERSHIP_EXPIRED` (the former has its own problem schema, the latter is only named in descriptions); a 400 carries only `VALIDATION_FAILED`, so server-side violations cannot be mapped to fields; `GET /members/{id}/programs` is unpaged (capped at 20 per source by the backend).
+  - API gap found in the 12d review: `POST /members/{id}/programs` accepts no `Idempotency-Key`, so a retry after a timeout or network error can create a duplicate. The web app mitigates it by marking the member's program list stale and telling the admin the program may exist, with a link to check the list before retrying.
 
 ## Phase 13: Workout and progress (PR 13a, PR 13b)
 

@@ -467,7 +467,9 @@
           "exercisesTooMany": "Um dia pode ter no máximo 30 exercícios.",
           "setsInvalid": "As séries devem ser um número inteiro de 1 a 20.",
           "repsInvalid": "As repetições devem ser um número inteiro de 1 a 100."
-        }
+        },
+        "maybeCreated": "A conexão caiu antes da confirmação, então o programa pode ter sido criado. Confira os programas do aluno antes de tentar novamente.",
+        "checkPrograms": "Conferir os programas do aluno"
       }
     }
   },

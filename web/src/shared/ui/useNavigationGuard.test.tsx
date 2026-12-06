@@ -1,6 +1,18 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useNavigationGuard } from "./useNavigationGuard";
+import { useNavigationGuard, useReleasableNavigationGuard } from "./useNavigationGuard";
+
+let release: () => Promise<void> = async () => undefined;
+function ReleasableHarness({ active }: Readonly<{ active: boolean }>) {
+  const guard = useReleasableNavigationGuard(active);
+  release = guard.release;
+  return <p>{guard.attempted ? "back blocked" : "idle"}</p>;
+}
+const beforeUnloadPrevented = () => {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
 
 function Harness({ active }: Readonly<{ active: boolean }>) {
   const backAttempted = useNavigationGuard(active);
@@ -84,5 +96,41 @@ describe("useNavigationGuard", () => {
     view.rerender(<Harness active />);
 
     expect(screen.getByText("idle")).toBeInTheDocument();
+  });
+
+  describe("release", () => {
+    it("resolves only after its sentinel entry is gone and disarms beforeunload while still active", async () => {
+      window.history.replaceState({ idx: 9 }, "", "/admin/members");
+      render(<ReleasableHarness active />);
+      expect(guarded()).toBe(true);
+      expect(beforeUnloadPrevented()).toBe(true);
+
+      await act(async () => { await release(); });
+
+      expect(guarded()).toBe(false);
+      expect(window.history.state).toMatchObject({ idx: 9 });
+      expect(beforeUnloadPrevented()).toBe(false);
+    });
+
+    it("resolves at once when there is no sentinel", async () => {
+      window.history.replaceState({ idx: 10 }, "", "/admin/members");
+      const lengthBefore = window.history.length;
+      render(<ReleasableHarness active={false} />);
+
+      await act(async () => { await release(); });
+
+      expect(window.history.length).toBe(lengthBefore);
+      expect(window.history.state).toMatchObject({ idx: 10 });
+    });
+
+    it("does not pull the user back from a page they already moved on to", async () => {
+      window.history.replaceState({ idx: 11 }, "", "/admin/members");
+      render(<ReleasableHarness active />);
+      window.history.pushState({ idx: 12 }, "", "/admin/members/m1");
+
+      await act(async () => { await release(); });
+
+      expect(window.location.pathname).toBe("/admin/members/m1");
+    });
   });
 });

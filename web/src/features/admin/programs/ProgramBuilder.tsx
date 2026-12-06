@@ -1,9 +1,10 @@
 import { useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Link, useNavigate } from "react-router";
 import { Button } from "../../../shared/ui/Button";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
-import { useNavigationGuard } from "../../../shared/ui/useNavigationGuard";
+import { useReleasableNavigationGuard } from "../../../shared/ui/useNavigationGuard";
 import { ExercisePicker } from "./ExercisePicker";
 import { LIMITS, moveExercise, newExercise, validateDraft, type DraftDay, type DraftExercise, type DraftProgram } from "./programDraft";
 import { WEEKDAYS, weekdayKey } from "./weekdays";
@@ -16,20 +17,24 @@ interface ProgramBuilderProps {
   readonly error?: string | null;
   /** When set, Save is disabled and this explains why (the program changed on the server). */
   readonly blockedReason?: string;
-  readonly onSubmit: (draft: DraftProgram) => void;
-  readonly onCancel: () => void;
+  /** Link shown under the error when the outcome is uncertain; following it releases the navigation guard first. */
+  readonly recovery?: { readonly label: string; readonly to: string };
+  /** `release` disarms the unsaved-changes guard and resolves once its history entry is gone: await it before navigating away. */
+  readonly onSubmit: (draft: DraftProgram, release: () => Promise<void>) => void;
+  readonly onCancel: (release: () => Promise<void>) => void;
   readonly onDirtyChange?: (dirty: boolean) => void;
 }
 
 /** Create and edit form of a member's program: days by weekday, exercises picked from the catalog with sets and reps, reorder by buttons. */
-export function ProgramBuilder({ initial, submitLabel, pending, error, blockedReason, onSubmit, onCancel, onDirtyChange }: Readonly<ProgramBuilderProps>) {
+export function ProgramBuilder({ initial, submitLabel, pending, error, blockedReason, recovery, onSubmit, onCancel, onDirtyChange }: Readonly<ProgramBuilderProps>) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [draft, setDraft] = useState(initial);
   const [attempted, setAttempted] = useState(false);
   const [pickerWeekday, setPickerWeekday] = useState<number | null>(null);
   const [weekdayToAdd, setWeekdayToAdd] = useState("");
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  useNavigationGuard(dirty);
+  const { release } = useReleasableNavigationGuard(dirty);
   const [reported, setReported] = useState(false);
   if (reported !== dirty) {
     setReported(dirty);
@@ -49,7 +54,7 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
     event.preventDefault();
     setAttempted(true);
     if (pending || blockedReason || Object.keys(validateDraft(draft)).length > 0) return;
-    onSubmit(draft);
+    onSubmit(draft, release);
   }
 
   return (
@@ -106,9 +111,12 @@ export function ProgramBuilder({ initial, submitLabel, pending, error, blockedRe
       ) : null}
       {blockedReason ? <p role="status" className="text-body-md text-light-on-secondary-container">{blockedReason}</p> : null}
       {error ? <p role="alert" className="text-body-md text-light-error">{error}</p> : null}
+      {error && recovery ? (
+        <Link to={recovery.to} className="self-start text-body-md text-light-primary underline" onClick={(event) => { event.preventDefault(); void release().then(() => navigate(recovery.to, { replace: true })); }}>{recovery.label}</Link>
+      ) : null}
       <div className="flex flex-wrap gap-gutter-sm">
         <Button type="submit" disabled={pending || Boolean(blockedReason)}>{submitLabel}</Button>
-        <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>{t("common.cancel")}</Button>
+        <Button type="button" variant="secondary" disabled={pending} onClick={() => onCancel(release)}>{t("common.cancel")}</Button>
       </div>
     </form>
   );
