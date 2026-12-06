@@ -1,13 +1,16 @@
 package com.stratai.gym.saas.identity.adapter.out.persistence
 
 import com.stratai.gym.saas.identity.application.AppUserRepository
+import com.stratai.gym.saas.identity.application.DuplicateUsernameException
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.UserId
 import java.sql.ResultSet
+import java.time.LocalDate
 import java.util.UUID
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
@@ -29,6 +32,61 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
             { rs, _ -> rs.toAppUser() },
             clerkUserId,
         ).firstOrNull()
+
+    override fun findById(id: UserId): AppUser? =
+        jdbc.query(
+            "select id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password " +
+                "from app_user where id = ?",
+            { rs, _ -> rs.toAppUser() },
+            id.value,
+        ).firstOrNull()
+
+    override fun insertPending(
+        id: UserId,
+        gymId: GymId,
+        role: Role,
+        username: String,
+        displayName: String,
+        membershipValidUntil: LocalDate?,
+    ) {
+        try {
+            jdbc.update(
+                "insert into app_user (id, gym_id, username, display_name, role, status, must_change_password) " +
+                    "values (?, ?, ?, ?, ?, 'PENDING', true)",
+                id.value, gymId.value, username, displayName, role.name,
+            )
+        } catch (e: DuplicateKeyException) {
+            throw DuplicateUsernameException()
+        }
+        if (role == Role.MEMBER) {
+            jdbc.update(
+                "insert into member_profile (user_id, gym_id, membership_valid_until) values (?, ?, ?)",
+                id.value, gymId.value, requireNotNull(membershipValidUntil) { "A member needs a membership end date" },
+            )
+        }
+    }
+
+    override fun activate(id: UserId, clerkUserId: String) = requireOneRow(
+        jdbc.update(
+            "update app_user set clerk_user_id = ?, status = 'ACTIVE', must_change_password = true, " +
+                "version = version + 1 where id = ?",
+            clerkUserId, id.value,
+        ),
+        id,
+    )
+
+    override fun setStatus(id: UserId, status: UserStatus) = requireOneRow(
+        jdbc.update("update app_user set status = ?, version = version + 1 where id = ?", status.name, id.value),
+        id,
+    )
+
+    override fun delete(id: UserId) {
+        jdbc.update("delete from member_profile where user_id = ?", id.value)
+        jdbc.update("delete from app_user where id = ?", id.value)
+    }
+
+    /** An update that touches no row means the user is gone or hidden by row level security: never silently succeed. */
+    private fun requireOneRow(updated: Int, id: UserId) = check(updated == 1) { "User $id was not updated" }
 
     private fun ResultSet.toAppUser() = AppUser(
         id = UserId(getObject("id", UUID::class.java)),

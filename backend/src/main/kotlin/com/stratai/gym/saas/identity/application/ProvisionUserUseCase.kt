@@ -1,0 +1,207 @@
+package com.stratai.gym.saas.identity.application
+
+import com.stratai.gym.saas.identity.domain.AppUser
+import com.stratai.gym.saas.identity.domain.PasswordGenerator
+import com.stratai.gym.saas.identity.domain.UserStatus
+import com.stratai.gym.saas.shared.GymId
+import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.UserChanged
+import com.stratai.gym.saas.shared.UserId
+import java.security.MessageDigest
+import java.time.LocalDate
+import java.util.UUID
+import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
+
+/** Everything needed to create one account; who may ask for it is decided by the caller (adapter). */
+data class ProvisionUserCommand(
+    val gymId: GymId,
+    val role: Role,
+    val username: String,
+    val displayName: String,
+    /** Required for a MEMBER, ignored for other roles. */
+    val membershipValidUntil: LocalDate?,
+    val idempotencyKey: String,
+)
+
+sealed interface ProvisionResult {
+    /** The account was created; [initialPassword] is shown to the caller this once and never stored. */
+    data class Created(val user: AppUser, val initialPassword: String) : ProvisionResult
+
+    /** The idempotency key was already used by an equal request; the password is not shown again. */
+    data class Replayed(val user: AppUser) : ProvisionResult
+}
+
+/** Why provisioning failed; each case maps to its own API error in the adapter. */
+sealed class ProvisioningException(message: String) : RuntimeException(message) {
+    /** The username is taken in the gym (locally or in Clerk). Nothing is left behind. */
+    class UsernameTaken : ProvisioningException("Username is already taken")
+
+    /** The idempotency key was already used for a different request. */
+    class IdempotencyKeyReused : ProvisioningException("Idempotency key was used for a different request")
+
+    class GymNotFound : ProvisioningException("Gym not found")
+
+    /** Clerk or the local write failed; the request may be retried (same idempotency key to resume). */
+    class Unavailable(message: String) : ProvisioningException(message)
+}
+
+/**
+ * Creates a user local-first (design D8): insert the user as PENDING, create the Clerk user tagged
+ * with the local id as `external_id`, then mark the user ACTIVE with `must_change_password`.
+ *
+ * Each step is its own short transaction and the Clerk call runs outside any, so no database
+ * connection is held while waiting for Clerk. That is why the class opts out of an ambient
+ * transaction (`NOT_SUPPORTED`) instead of being one big `@Transactional` method: a rollback could
+ * not undo a Clerk user anyway. Consistency comes from compensation instead:
+ *
+ * - Clerk refuses the password: regenerate, up to [MAX_ATTEMPTS] attempts, then remove the local user.
+ * - Clerk holds the username: if the user is ours (an earlier answer was lost) it is replaced so the
+ *   caller gets a password that works; otherwise the local user is removed and the request conflicts.
+ * - Clerk is unavailable: the user stays FAILED for the reconciler; the same idempotency key resumes it.
+ * - Linking the local user fails after Clerk created the user: the Clerk user is deleted, the user FAILED.
+ *
+ * Runs in the request's tenant context (bound before the first step); passwords are never logged.
+ */
+@Service
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class ProvisionUserUseCase(
+    private val users: AppUserRepository,
+    private val keys: IdempotencyKeys,
+    private val gyms: GymBrandingReader,
+    private val identity: IdentityProvider,
+    private val passwords: PasswordGenerator,
+    private val events: ApplicationEventPublisher,
+    private val tx: TransactionTemplate,
+) {
+    fun provision(command: ProvisionUserCommand): ProvisionResult {
+        val username = command.username.trim().lowercase()
+        require(command.role in PROVISIONABLE_ROLES) { "Role ${command.role} cannot be provisioned" }
+        require(USERNAME_FORMAT.matches(username)) { "Username must be 3-30 lowercase letters, digits or dots" }
+        require(command.role != Role.MEMBER || command.membershipValidUntil != null) {
+            "A member needs a membership end date"
+        }
+        val start = checkNotNull(tx.execute { begin(command.copy(username = username)) })
+        return when (start) {
+            is Start.Existing -> ProvisionResult.Replayed(start.user)
+            is Start.Register -> registerWithClerk(start.user, start.gymCode)
+        }
+    }
+
+    /** Step 1: claim the key and insert the PENDING user, or find what the key already produced. */
+    private fun begin(command: ProvisionUserCommand): Start {
+        val gym = gyms.findById(command.gymId) ?: throw ProvisioningException.GymNotFound()
+        val id = UserId(UUID.randomUUID())
+        val earlier = keys.claim(command.gymId, command.idempotencyKey, fingerprint(command), id)
+        if (earlier == null) {
+            try {
+                users.insertPending(id, command.gymId, command.role, command.username, command.displayName, command.membershipValidUntil)
+            } catch (e: DuplicateUsernameException) {
+                throw ProvisioningException.UsernameTaken()
+            }
+            return Start.Register(checkNotNull(users.findById(id)), gym.code)
+        }
+        if (earlier.fingerprint != fingerprint(command)) throw ProvisioningException.IdempotencyKeyReused()
+        val user = checkNotNull(users.findById(earlier.userId)) { "Idempotency key points at a missing user" }
+        if (user.status != UserStatus.FAILED) return Start.Existing(user)
+        changeStatus(user.id, UserStatus.PENDING)
+        return Start.Register(user.copy(status = UserStatus.PENDING), gym.code)
+    }
+
+    /** Step 2 and 3: create the Clerk user (retrying rejected passwords), then link it locally. */
+    private fun registerWithClerk(user: AppUser, gymCode: String): ProvisionResult {
+        val clerkUsername = "${gymCode}_${user.username}"
+        repeat(MAX_ATTEMPTS) {
+            val password = passwords.generate()
+            val result = try {
+                identity.createUser(clerkUsername, password, user.id)
+            } catch (e: IdentityProviderUnavailableException) {
+                throw failed(user, e)
+            }
+            when (result) {
+                is CreateUserResult.Created -> return link(user, result.providerUserId, password)
+                CreateUserResult.PasswordRejected -> Unit
+                CreateUserResult.UsernameTaken -> replaceOwnClerkUser(user)
+            }
+        }
+        removeLocal(user)
+        throw ProvisioningException.Unavailable("Clerk rejected every generated password")
+    }
+
+    /** A Clerk user tagged with our id is a leftover of an answer we never received: its password is unknown. */
+    private fun replaceOwnClerkUser(user: AppUser) {
+        try {
+            val own = identity.findByExternalId(user.id)
+            if (own == null) {
+                removeLocal(user)
+                throw ProvisioningException.UsernameTaken()
+            }
+            identity.deleteUser(own)
+        } catch (e: IdentityProviderUnavailableException) {
+            throw failed(user, e)
+        }
+    }
+
+    private fun link(user: AppUser, providerUserId: String, password: String): ProvisionResult {
+        try {
+            tx.executeWithoutResult {
+                users.activate(user.id, providerUserId)
+                events.publishEvent(UserChanged(user.id))
+            }
+        } catch (e: RuntimeException) {
+            // The Clerk user must not outlive a failed local write; if even that fails the reconciler finds it by external_id.
+            runCatching { identity.deleteUser(providerUserId) }.onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
+            throw failed(user, e)
+        }
+        return ProvisionResult.Created(
+            user.copy(clerkUserId = providerUserId, status = UserStatus.ACTIVE, mustChangePassword = true),
+            password,
+        )
+    }
+
+    /** Marks the user FAILED for the reconciler and returns the retryable error to throw. */
+    private fun failed(user: AppUser, cause: Exception): ProvisioningException.Unavailable {
+        logger.warn("Provisioning of user {} failed: {}", user.id, cause.javaClass.simpleName)
+        runCatching { changeStatus(user.id, UserStatus.FAILED) }
+            .onFailure { logger.warn("Could not mark user {} FAILED: {}", user.id, it.javaClass.simpleName) }
+        return ProvisioningException.Unavailable("Identity provider unavailable")
+    }
+
+    /** Compensation for a definitive failure: nothing of this request may remain. */
+    private fun removeLocal(user: AppUser) {
+        runCatching {
+            tx.executeWithoutResult {
+                users.delete(user.id)
+                events.publishEvent(UserChanged(user.id))
+            }
+        }.onFailure { logger.warn("Could not remove user {}: {}", user.id, it.javaClass.simpleName) }
+    }
+
+    private fun changeStatus(id: UserId, status: UserStatus) = tx.executeWithoutResult {
+        users.setStatus(id, status)
+        events.publishEvent(UserChanged(id))
+    }
+
+    private fun fingerprint(command: ProvisionUserCommand): String {
+        val canonical = listOf(command.role, command.username, command.displayName, command.membershipValidUntil).joinToString("|")
+        return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
+    private sealed interface Start {
+        data class Existing(val user: AppUser) : Start
+        data class Register(val user: AppUser, val gymCode: String) : Start
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 3
+        val PROVISIONABLE_ROLES = setOf(Role.MEMBER, Role.TRAINER, Role.GYM_ADMIN)
+
+        /** Mirrors `tenancy.domain.Username` (design D11), which this module cannot import until tenancy exposes it. */
+        val USERNAME_FORMAT = Regex("^[a-z0-9.]{3,30}$")
+        val logger = LoggerFactory.getLogger(ProvisionUserUseCase::class.java)
+    }
+}

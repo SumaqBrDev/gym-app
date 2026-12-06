@@ -1,6 +1,14 @@
 package com.stratai.gym.saas.identity.application
 
 import com.stratai.gym.saas.identity.domain.AppUser
+import com.stratai.gym.saas.identity.domain.UserStatus
+import com.stratai.gym.saas.shared.GymId
+import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.UserId
+import java.time.LocalDate
+
+/** A username is already used by another user of the same gym (compared case-insensitively). */
+class DuplicateUsernameException : RuntimeException("Username already exists in this gym")
 
 /** Outbound port for local users. Implementations run inside the caller's transaction. */
 interface AppUserRepository {
@@ -9,4 +17,28 @@ interface AppUserRepository {
      * resolving an identity before the tenant is known must run as the `SYSTEM` role.
      */
     fun findByClerkUserId(clerkUserId: String): AppUser?
+
+    fun findById(id: UserId): AppUser?
+
+    /**
+     * Inserts a user in PENDING with `must_change_password` set, plus the member profile for a
+     * MEMBER ([membershipValidUntil] is required then). Throws [DuplicateUsernameException] when the
+     * gym already has the username.
+     */
+    fun insertPending(
+        id: UserId,
+        gymId: GymId,
+        role: Role,
+        username: String,
+        displayName: String,
+        membershipValidUntil: LocalDate?,
+    )
+
+    /** Links the Clerk user and makes the user ACTIVE; the user must change the generated password. */
+    fun activate(id: UserId, clerkUserId: String)
+
+    fun setStatus(id: UserId, status: UserStatus)
+
+    /** Removes the user and its member profile (provisioning compensation). */
+    fun delete(id: UserId)
 }

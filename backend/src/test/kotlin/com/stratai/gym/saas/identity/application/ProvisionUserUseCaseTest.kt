@@ -1,0 +1,315 @@
+package com.stratai.gym.saas.identity.application
+
+import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.identity.domain.UserStatus
+import com.stratai.gym.saas.shared.GymId
+import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContext
+import com.stratai.gym.saas.shared.TenantContextHolder
+import com.stratai.gym.saas.shared.UserChanged
+import com.stratai.gym.saas.shared.UserId
+import java.time.LocalDate
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
+import org.springframework.context.event.EventListener
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionTemplate
+
+/** Scripted stand-in for Clerk that records what the use case asked of it. */
+class FakeIdentityProvider : IdentityProvider {
+    val created = CopyOnWriteArrayList<Triple<String, String, UserId>>()
+    val deleted = CopyOnWriteArrayList<String>()
+    val script = ArrayDeque<() -> CreateUserResult>()
+    var existing: MutableMap<UserId, String> = mutableMapOf()
+    var down = false
+
+    override fun createUser(username: String, password: String, externalId: UserId): CreateUserResult {
+        created += Triple(username, password, externalId)
+        if (down) throw IdentityProviderUnavailableException("down")
+        val result = script.removeFirstOrNull()?.invoke() ?: CreateUserResult.Created("user_${UUID.randomUUID()}")
+        if (result is CreateUserResult.Created) existing[externalId] = result.providerUserId
+        return result
+    }
+
+    override fun findByExternalId(externalId: UserId): String? = existing[externalId]
+
+    override fun deleteUser(providerUserId: String) {
+        deleted += providerUserId
+        existing.values.remove(providerUserId)
+    }
+
+    fun reset() {
+        created.clear(); deleted.clear(); script.clear(); existing = mutableMapOf(); down = false
+    }
+}
+
+/** account-provisioning: Atomic provisioning, Username uniqueness, Generated password; design D8. */
+@Import(TestcontainersConfiguration::class, ProvisionUserUseCaseTest.Fakes::class)
+@SpringBootTest
+class ProvisionUserUseCaseTest @Autowired constructor(
+    private val useCase: ProvisionUserUseCase,
+    private val clerk: FakeIdentityProvider,
+    private val events: ProvisionUserUseCaseTest.Events,
+    private val jdbc: JdbcTemplate,
+    private val tx: TransactionTemplate,
+) {
+    @TestConfiguration(proxyBeanMethods = false)
+    class Fakes {
+        @Bean
+        @Primary
+        fun fakeIdentityProvider() = FakeIdentityProvider()
+
+        @Bean
+        fun events() = Events()
+    }
+
+    class Events {
+        val users = CopyOnWriteArrayList<UserId>()
+
+        @EventListener
+        fun on(event: UserChanged) {
+            users += event.userId
+        }
+    }
+
+    private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
+
+    @AfterTest
+    fun reset() {
+        clerk.reset()
+        events.users.clear()
+    }
+
+    private fun <T> asSystem(block: () -> T): T? = TenantContextHolder.with(system) { tx.execute { block() } }
+
+    private fun uniqueName(prefix: String) = prefix + UUID.randomUUID().toString().replace("-", "").take(8)
+
+    private fun seedGym(code: String = uniqueName("g")): Pair<GymId, String> = GymId(
+        checkNotNull(
+            asSystem {
+                jdbc.queryForObject(
+                    "insert into gym (code, name, language, timezone, valid_until) " +
+                        "values (?, ?, 'pt-BR', 'America/Sao_Paulo', current_date + 30) returning id",
+                    UUID::class.java, code, code,
+                )
+            },
+        ),
+    ) to code
+
+    private fun provision(
+        gym: GymId,
+        username: String = "ana",
+        key: String = UUID.randomUUID().toString(),
+        role: Role = Role.MEMBER,
+    ): ProvisionResult = TenantContextHolder.with(TenantContext(gym, UserId(UUID.randomUUID()), Role.GYM_ADMIN)) {
+        useCase.provision(
+            ProvisionUserCommand(
+                gymId = gym,
+                role = role,
+                username = username,
+                displayName = "Ana Silva",
+                membershipValidUntil = LocalDate.now().plusDays(30).takeIf { role == Role.MEMBER },
+                idempotencyKey = key,
+            ),
+        )
+    }
+
+    private fun rows(gym: GymId): List<Map<String, Any?>> = checkNotNull(
+        asSystem { jdbc.queryForList("select * from app_user where gym_id = ?", gym.value) },
+    )
+
+    private fun count(sql: String, vararg args: Any): Int = checkNotNull(asSystem { jdbc.queryForObject(sql, Int::class.java, *args) })
+
+    @Test
+    fun `an admin creates a member in Clerk and locally with a one-time password`() {
+        val (gym, code) = seedGym()
+
+        val result = assertIs<ProvisionResult.Created>(provision(gym))
+
+        val (clerkUsername, clerkPassword, externalId) = clerk.created.single()
+        assertEquals("${code}_ana", clerkUsername)
+        assertEquals(result.initialPassword, clerkPassword)
+        assertEquals(16, result.initialPassword.length)
+        assertEquals(result.user.id, externalId)
+        assertEquals(UserStatus.ACTIVE, result.user.status)
+        assertTrue(result.user.mustChangePassword)
+        val row = rows(gym).single()
+        assertEquals("ACTIVE", row["status"])
+        assertEquals(clerk.existing[externalId], row["clerk_user_id"])
+        assertEquals(true, row["must_change_password"])
+        assertEquals(1, count("select count(*) from member_profile where user_id = ?", result.user.id.value))
+        assertFalse(row.values.any { it.toString().contains(result.initialPassword) }, "the password must not be stored")
+        assertTrue(result.user.id in events.users, "UserChanged must be published when the user becomes ACTIVE")
+    }
+
+    @Test
+    fun `a trainer needs no member profile`() {
+        val (gym, _) = seedGym()
+
+        val result = assertIs<ProvisionResult.Created>(provision(gym, role = Role.TRAINER))
+
+        assertEquals(Role.TRAINER, result.user.role)
+        assertEquals(0, count("select count(*) from member_profile where user_id = ?", result.user.id.value))
+    }
+
+    @Test
+    fun `a breached password is regenerated and the account is created with the new one`() {
+        val (gym, _) = seedGym()
+        clerk.script += { CreateUserResult.PasswordRejected }
+
+        val result = assertIs<ProvisionResult.Created>(provision(gym))
+
+        assertEquals(2, clerk.created.size)
+        assertNotEquals(clerk.created[0].second, clerk.created[1].second)
+        assertEquals(clerk.created[1].second, result.initialPassword)
+        assertEquals(UserStatus.ACTIVE, result.user.status)
+    }
+
+    @Test
+    fun `when every attempt is rejected no local user and no Clerk user remain`() {
+        val (gym, _) = seedGym()
+        repeat(3) { clerk.script += { CreateUserResult.PasswordRejected } }
+
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym) }
+
+        assertEquals(3, clerk.created.size)
+        assertTrue(rows(gym).isEmpty())
+        assertTrue(clerk.existing.isEmpty())
+    }
+
+    @Test
+    fun `a Clerk outage leaves a FAILED user that the same idempotency key resumes`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.down = true
+
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym, key = key) }
+
+        assertEquals("FAILED", rows(gym).single()["status"])
+        clerk.down = false
+
+        val retried = assertIs<ProvisionResult.Created>(provision(gym, key = key))
+
+        assertEquals(1, rows(gym).size)
+        assertEquals(UserStatus.ACTIVE, retried.user.status)
+        assertEquals(16, retried.initialPassword.length)
+    }
+
+    @Test
+    fun `a username Clerk already holds for someone else is a conflict and leaves nothing behind`() {
+        val (gym, _) = seedGym()
+        clerk.script += { CreateUserResult.UsernameTaken }
+
+        assertFailsWith<ProvisioningException.UsernameTaken> { provision(gym) }
+
+        assertTrue(rows(gym).isEmpty())
+    }
+
+    @Test
+    fun `an earlier Clerk user of ours is replaced so the caller gets a password that works`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.down = true
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym, key = key) }
+        val externalId = clerk.created.single().third
+        // The first request did reach Clerk, which created the user, but its answer was lost.
+        clerk.existing[externalId] = "user_orphan"
+        clerk.down = false
+        clerk.script += { CreateUserResult.UsernameTaken }
+
+        val result = assertIs<ProvisionResult.Created>(provision(gym, key = key))
+
+        assertEquals(listOf("user_orphan"), clerk.deleted)
+        assertEquals(UserStatus.ACTIVE, result.user.status)
+        assertNotEquals("user_orphan", clerk.existing[externalId])
+    }
+
+    @Test
+    fun `a local failure after Clerk created the user deletes the Clerk user`() {
+        val (gym, _) = seedGym()
+        val (otherGym, _) = seedGym()
+        provision(otherGym, "bia")
+        val takenClerkId = checkNotNull(rows(otherGym).single()["clerk_user_id"]).toString()
+        // Clerk answers with an id another local user already owns, so linking the new user fails.
+        clerk.script += { CreateUserResult.Created(takenClerkId) }
+
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym) }
+
+        assertEquals(listOf(takenClerkId), clerk.deleted)
+        assertEquals("FAILED", rows(gym).single()["status"])
+        assertEquals("ACTIVE", rows(otherGym).single()["status"])
+    }
+
+    @Test
+    fun `usernames are unique per gym ignoring case and reusable across gyms`() {
+        val (gym, _) = seedGym()
+        val (otherGym, _) = seedGym()
+        provision(gym, "ana")
+
+        assertFailsWith<ProvisioningException.UsernameTaken> { provision(gym, "Ana") }
+        assertEquals(1, clerk.created.size, "a local conflict must not reach Clerk")
+
+        assertIs<ProvisionResult.Created>(provision(otherGym, "ana"))
+        assertEquals(1, rows(gym).size)
+    }
+
+    @Test
+    fun `the same idempotency key and request returns the existing user without a second Clerk call or password`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        val first = assertIs<ProvisionResult.Created>(provision(gym, key = key))
+
+        val second = assertIs<ProvisionResult.Replayed>(provision(gym, key = key))
+
+        assertEquals(first.user.id, second.user.id)
+        assertEquals(1, clerk.created.size)
+        assertEquals(1, rows(gym).size)
+    }
+
+    @Test
+    fun `the same idempotency key with a different request is refused and keys are scoped per gym`() {
+        val (gym, _) = seedGym()
+        val (otherGym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        provision(gym, "ana", key)
+
+        assertFailsWith<ProvisioningException.IdempotencyKeyReused> { provision(gym, "bia", key) }
+        assertEquals(1, rows(gym).size)
+
+        assertIs<ProvisionResult.Created>(provision(otherGym, "ana", key))
+    }
+
+    @Test
+    fun `an unknown gym is refused before anything is written`() {
+        val ghost = GymId(UUID.randomUUID())
+
+        assertFailsWith<ProvisioningException.GymNotFound> { provision(ghost) }
+
+        assertNull(clerk.created.firstOrNull())
+    }
+
+    @Test
+    fun `a member needs a membership end date and platform roles cannot be provisioned`() {
+        val (gym, _) = seedGym()
+        val member = ProvisionUserCommand(gym, Role.MEMBER, "ana", "Ana", null, "k")
+
+        assertFailsWith<IllegalArgumentException> { useCase.provision(member) }
+        assertFailsWith<IllegalArgumentException> { useCase.provision(member.copy(role = Role.SUPERADMIN)) }
+        assertFailsWith<IllegalArgumentException> { useCase.provision(member.copy(role = Role.SYSTEM)) }
+    }
+}
