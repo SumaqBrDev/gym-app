@@ -23,6 +23,8 @@ import com.stratai.gym.saas.shared.probe.TenantProbeRepository
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
+import com.stratai.gym.saas.body.application.UpdateBodyUseCase
+import com.stratai.gym.saas.body.application.ViewBodyUseCase
 import com.stratai.gym.saas.training.application.ListTrainerMembersUseCase
 import com.stratai.gym.saas.training.application.LogWorkoutUseCase
 import com.stratai.gym.saas.training.application.ViewProgressUseCase
@@ -74,6 +76,9 @@ class ProgramOperations(val manage: ManageProgramsUseCase, val active: ChooseAct
 /** The workout use cases the isolation cases drive directly, as the web adapter would. */
 class TrainingOperations(val log: LogWorkoutUseCase, val today: ViewTodayWorkoutUseCase, val progress: ViewProgressUseCase, val trainerMembers: ListTrainerMembersUseCase)
 
+/** The body use cases the isolation cases drive directly, as the web adapter would. */
+class BodyOperations(val view: ViewBodyUseCase, val update: UpdateBodyUseCase)
+
 /** Seeds gyms through the same transactional path production uses and offers tenant-scoped probe access. */
 class TwoGymSeeder(
     private val jdbc: JdbcTemplate,
@@ -87,6 +92,7 @@ class TwoGymSeeder(
     val catalog: CatalogOperations,
     val programs: ProgramOperations,
     val training: TrainingOperations,
+    val body: BodyOperations,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 

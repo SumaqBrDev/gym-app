@@ -57,6 +57,10 @@ object AccessPolicy {
     fun canLogWorkouts(principal: AccessPrincipal, member: MemberAccess): Boolean =
         principal.role == Role.MEMBER && canReadMember(principal, member)
 
+    /** Body data and progress photos are the member's own to write (body-tracking: Privacy and access); the staff reads them and never writes. */
+    fun canWriteMemberBody(principal: AccessPrincipal, member: MemberAccess): Boolean =
+        principal.role == Role.MEMBER && canReadMember(principal, member)
+
     /**
      * GYM_ADMIN creates TRAINER and MEMBER accounts, in their own gym only (account-provisioning: Who creates
      * whom). Gym admins are created by the SUPERADMIN through the platform endpoints, which apply their own rule.

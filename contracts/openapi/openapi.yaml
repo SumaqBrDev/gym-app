@@ -1126,6 +1126,71 @@ paths:
           $ref: "#/components/responses/LogDateNotAllowed"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/body:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getMemberBody
+      summary: The height and weights a member recorded
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read it; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. Every value is null until the
+        member sets it. It is a read, so an expired member may call it. The answer is sensitive and `no-store`.
+      tags: [body]
+      responses:
+        "200":
+          description: The body data of the member
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberBody"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateMemberBody
+      summary: Record the height and weights of the member
+      description: >-
+        Only the member writes it, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member,
+        in this gym or another, `404`. A property that is null or absent is left as it is (a value cannot be cleared). The
+        height is from 80 to 250 cm and a weight from 20 to 400 kg, with at most two decimals; a value outside that, a
+        property not listed or a malformed body is `400` `VALIDATION_FAILED` and nothing changes. An expired member is
+        `403` `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBodyRequest"
+      responses:
+        "200":
+          description: The body data after the change
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberBody"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/membership:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -2254,6 +2319,39 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Program"
+    MemberBody:
+      type: object
+      required: [heightCm, startWeightKg, currentWeightKg, targetWeightKg]
+      properties:
+        heightCm:
+          type: [number, "null"]
+        startWeightKg:
+          type: [number, "null"]
+        currentWeightKg:
+          type: [number, "null"]
+        targetWeightKg:
+          type: [number, "null"]
+    UpdateBodyRequest:
+      type: object
+      additionalProperties: false
+      description: Values to set; a property that is null or absent is left as it is.
+      properties:
+        heightCm:
+          type: [number, "null"]
+          minimum: 80
+          maximum: 250
+        startWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        currentWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        targetWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
     AttendanceRequest:
       type: object
       additionalProperties: false

@@ -180,7 +180,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 14: Body data and photos API (PR 14)
 
-- [ ] 14.1 RED/GREEN: `V6__body.sql`; `GET/PATCH /members/{id}/body` (body-tracking: Body data)
+- [x] 14.1 RED/GREEN: no migration (V3 `member_profile` already has the columns; the planned `V6__body.sql` is not needed); `GET/PATCH /members/{id}/body` (body-tracking: Body data). PR 14a: height 80-250 cm, weights 20-400 kg, at most 2 decimals, null = unchanged, member writes, member/assigned trainer/admin read, `no-store`; `identity.api.AccessPolicy.canWriteMemberBody`
 - [ ] 14.2 RED/GREEN: photos list/create/delete with presigned GET (Progress photos, Profile photo)
 - [ ] 14.3 RED/GREEN: access matrix (member, trainer, admin) and `MemberDeleted` cascade (Privacy and access, Deletion with member)
 
