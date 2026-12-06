@@ -348,5 +348,32 @@
       "mismatch": "The uploaded file does not match the one you chose. Choose it again."
     },
     "uploading": "Uploading... {{percent}}%"
+  },
+  "catalog": {
+    "muscleGroup": {
+      "chest": "Chest",
+      "back": "Back",
+      "shoulders": "Shoulders",
+      "biceps": "Biceps",
+      "triceps": "Triceps",
+      "forearms": "Forearms",
+      "abs": "Abs",
+      "glutes": "Glutes",
+      "quadriceps": "Quadriceps",
+      "hamstrings": "Hamstrings",
+      "calves": "Calves",
+      "full_body": "Full body",
+      "cardio": "Cardio"
+    },
+    "equipment": {
+      "barbell": "Barbell",
+      "dumbbell": "Dumbbell",
+      "machine": "Machine",
+      "cable": "Cable",
+      "bodyweight": "Bodyweight",
+      "kettlebell": "Kettlebell",
+      "band": "Band",
+      "other": "Other"
+    }
   }
 }

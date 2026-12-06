@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Navigate, NavLink, Route, Routes } from "react-router";
-import { useGetMe } from "../../shared/api/generated/identity/identity";
+import { getGetMeQueryKey, useGetMe } from "../../shared/api/generated/identity/identity";
 import { Button } from "../../shared/ui/Button";
 import { useSignOut } from "../auth/useSignOut";
 import { SettingsPage } from "./SettingsPage";
-import { useLogoRefreshOnError } from "./useLogoRefreshOnError";
+import { useSignedUrlRefreshOnError } from "../../shared/media/useSignedUrlRefreshOnError";
 import { UserDetailPage } from "./users/UserDetailPage";
 import { UsersPage } from "./users/UsersPage";
 
@@ -21,7 +21,7 @@ export default function AdminHome() {
   const { t } = useTranslation();
   const signOut = useSignOut();
   const { data: me } = useGetMe();
-  const refreshLogo = useLogoRefreshOnError(me?.gym?.logoUrl);
+  const refreshLogo = useSignedUrlRefreshOnError(me?.gym?.logoUrl, getGetMeQueryKey());
 
   return (
     <div className="min-h-screen bg-light-background">

@@ -348,5 +348,32 @@
       "mismatch": "O arquivo enviado não corresponde ao que você escolheu. Escolha-o novamente."
     },
     "uploading": "Enviando... {{percent}}%"
+  },
+  "catalog": {
+    "muscleGroup": {
+      "chest": "Peito",
+      "back": "Costas",
+      "shoulders": "Ombros",
+      "biceps": "Bíceps",
+      "triceps": "Tríceps",
+      "forearms": "Antebraços",
+      "abs": "Abdômen",
+      "glutes": "Glúteos",
+      "quadriceps": "Quadríceps",
+      "hamstrings": "Posteriores de coxa",
+      "calves": "Panturrilhas",
+      "full_body": "Corpo inteiro",
+      "cardio": "Cardio"
+    },
+    "equipment": {
+      "barbell": "Barra",
+      "dumbbell": "Halter",
+      "machine": "Máquina",
+      "cable": "Polia",
+      "bodyweight": "Peso corporal",
+      "kettlebell": "Kettlebell",
+      "band": "Faixa elástica",
+      "other": "Outro"
+    }
   }
 }
