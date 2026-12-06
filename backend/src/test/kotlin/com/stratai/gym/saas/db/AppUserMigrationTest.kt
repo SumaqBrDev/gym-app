@@ -2,8 +2,10 @@ package com.stratai.gym.saas.db
 
 import java.sql.Connection
 import java.sql.SQLException
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -17,15 +19,20 @@ class AppUserMigrationTest {
     private lateinit var gymA: String
     private lateinit var gymB: String
     private lateinit var trainerB: String
+    private lateinit var memberA: String
+    private lateinit var memberB: String
 
     @BeforeAll
     fun seed() {
         database.system().use { conn ->
             gymA = insertGym(conn, "gyma")
             gymB = insertGym(conn, "gymb")
-            insertUser(conn, gymA, "ana", "MEMBER", clerk = "user_ana")
+            memberA = insertUser(conn, gymA, "ana", "MEMBER", clerk = "user_ana")
             trainerB = insertUser(conn, gymB, "tomas", "TRAINER", clerk = "user_tomas")
+            memberB = insertUser(conn, gymB, "bea", "MEMBER", clerk = "user_bea")
             insertUser(conn, null, "boss", "SUPERADMIN", clerk = "user_boss")
+            insertProfile(conn, gymA, memberA)
+            insertProfile(conn, gymB, memberB, trainerB)
         }
     }
 
@@ -45,15 +52,17 @@ class AppUserMigrationTest {
         username: String,
         role: String,
         clerk: String? = null,
+        status: String = "ACTIVE",
     ): String = conn.prepareStatement(
         "insert into app_user (gym_id, clerk_user_id, username, display_name, role, status) " +
-            "values (cast(? as uuid), ?, ?, ?, ?, 'ACTIVE') returning id",
+            "values (cast(? as uuid), ?, ?, ?, ?, ?) returning id",
     ).use { st ->
         st.setString(1, gym)
         st.setString(2, clerk)
         st.setString(3, username)
         st.setString(4, username.replaceFirstChar { it.uppercase() })
         st.setString(5, role)
+        st.setString(6, status)
         st.executeQuery().use { rs -> rs.next().let { rs.getString(1) } }
     }
 
@@ -87,41 +96,68 @@ class AppUserMigrationTest {
             it.execute()
         }
 
+    private fun Connection.profileUsers(): List<String> = createStatement().use { st ->
+        st.executeQuery("select user_id::text from member_profile order by user_id").use { rs ->
+            generateSequence { if (rs.next()) rs.getString(1) else null }.toList()
+        }
+    }
+
     private fun Connection.usernames(): List<String> = createStatement().use { st ->
         st.executeQuery("select username from app_user order by username").use { rs ->
             generateSequence { if (rs.next()) rs.getString(1) else null }.toList()
         }
     }
 
-    private fun rejected(block: (Connection) -> Unit) = assertFailsWith<SQLException> {
-        database.system().use { conn ->
-            conn.autoCommit = false
-            try {
-                block(conn)
-            } finally {
-                conn.rollback()
-            }
-        }
+    /** Asserts the exact failure: SQLState and, for constraints, the constraint named in the message. */
+    private fun assertRejected(sqlState: String, constraint: String? = null, failure: SQLException) {
+        assertEquals(sqlState, failure.sqlState, failure.message)
+        constraint?.let { assertTrue(failure.message.orEmpty().contains("\"$it\""), failure.message) }
     }
+
+    private fun rejected(sqlState: String, constraint: String, block: (Connection) -> Unit) = assertRejected(
+        sqlState,
+        constraint,
+        assertFailsWith<SQLException> {
+            database.system().use { conn ->
+                conn.autoCommit = false
+                try {
+                    block(conn)
+                } finally {
+                    conn.rollback()
+                }
+            }
+        },
+    )
+
+    private fun deniedByPolicy(gymId: String, block: (Connection) -> Unit) = assertRejected(
+        ROW_LEVEL_SECURITY_VIOLATION,
+        failure = assertFailsWith<SQLException> { asApp(gymId = gymId, block = block) },
+    )
 
     @Test
     fun `a superadmin must have no gym and every other role must have one`() {
-        rejected { insertUser(it, gymA, "root", "SUPERADMIN") }
-        rejected { insertUser(it, null, "orphan", "TRAINER") }
-        rejected { insertUser(it, null, "orphan", "MEMBER") }
+        rejected(CHECK_VIOLATION, "app_user_role_gym") { insertUser(it, gymA, "root", "SUPERADMIN") }
+        rejected(CHECK_VIOLATION, "app_user_role_gym") { insertUser(it, null, "orphan", "TRAINER") }
+        rejected(CHECK_VIOLATION, "app_user_role_gym") { insertUser(it, null, "orphan", "MEMBER") }
     }
 
     @Test
     fun `role status and username format are validated`() {
-        rejected { insertUser(it, gymA, "badrole", "OWNER") }
-        rejected { insertUser(it, gymA, "Upper", "MEMBER") }
-        rejected { insertUser(it, gymA, "ab", "MEMBER") }
-        rejected { insertUser(it, gymA, "has_underscore", "MEMBER") }
+        rejected(CHECK_VIOLATION, "app_user_role_valid") { insertUser(it, gymA, "badrole", "OWNER") }
+        rejected(CHECK_VIOLATION, "app_user_status_valid") { insertUser(it, gymA, "badstatus", "MEMBER", status = "BANNED") }
+        rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "Upper", "MEMBER") }
+        rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "ab", "MEMBER") }
+        rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "has_underscore", "MEMBER") }
+    }
+
+    @Test
+    fun `superadmin usernames are unique even though their gym is null`() {
+        rejected(UNIQUE_VIOLATION, "app_user_superadmin_username_unique") { insertUser(it, null, "boss", "SUPERADMIN") }
     }
 
     @Test
     fun `username is unique per gym but may repeat across gyms`() {
-        rejected { insertUser(it, gymA, "ana", "MEMBER") }
+        rejected(UNIQUE_VIOLATION, "app_user_gym_username_unique") { insertUser(it, gymA, "ana", "MEMBER") }
         database.system().use { conn ->
             conn.autoCommit = false
             try {
@@ -134,12 +170,12 @@ class AppUserMigrationTest {
 
     @Test
     fun `clerk user id is unique across the platform`() {
-        rejected { insertUser(it, gymB, "other", "MEMBER", clerk = "user_ana") }
+        rejected(UNIQUE_VIOLATION, "app_user_clerk_user_unique") { insertUser(it, gymB, "other", "MEMBER", clerk = "user_ana") }
     }
 
     @Test
     fun `a member profile cannot point at a trainer of another gym`() {
-        rejected {
+        rejected(FOREIGN_KEY_VIOLATION, "member_profile_trainer_fk") {
             val member = insertUser(it, gymA, "mia", "MEMBER")
             insertProfile(it, gymA, member, trainer = trainerB)
         }
@@ -147,7 +183,7 @@ class AppUserMigrationTest {
 
     @Test
     fun `a member profile must carry the gym of its user`() {
-        rejected {
+        rejected(FOREIGN_KEY_VIOLATION, "member_profile_user_fk") {
             val member = insertUser(it, gymA, "mia", "MEMBER")
             insertProfile(it, gymB, member)
         }
@@ -189,19 +225,41 @@ class AppUserMigrationTest {
     fun `gym_app sees no users without a tenant and only its own users with one`() {
         assertEquals(emptyList(), asApp { it.usernames() })
         assertEquals(listOf("ana"), asApp(gymId = gymA) { it.usernames() })
-        assertEquals(listOf("tomas"), asApp(gymId = gymB) { it.usernames() })
+        assertEquals(listOf("bea", "tomas"), asApp(gymId = gymB) { it.usernames() })
     }
 
     @Test
     fun `platform roles see every user including the superadmin`() {
-        assertEquals(listOf("ana", "boss", "tomas"), asApp(role = "SYSTEM") { it.usernames() })
-        assertEquals(listOf("ana", "boss", "tomas"), asApp(role = "SUPERADMIN") { it.usernames() })
+        assertEquals(listOf("ana", "bea", "boss", "tomas"), asApp(role = "SYSTEM") { it.usernames() })
+        assertEquals(listOf("ana", "bea", "boss", "tomas"), asApp(role = "SUPERADMIN") { it.usernames() })
     }
 
     @Test
     fun `a gym scoped session cannot insert a user into another gym`() {
-        assertFailsWith<SQLException> {
-            asApp(gymId = gymA) { insertUser(it, gymB, "intruder", "MEMBER") }
-        }
+        deniedByPolicy(gymA) { insertUser(it, gymB, "intruder", "MEMBER") }
+    }
+
+    @Test
+    fun `a gym scoped session cannot insert a user without a gym`() {
+        deniedByPolicy(gymA) { insertUser(it, null, "ghost", "SUPERADMIN") }
+    }
+
+    @Test
+    fun `gym_app sees no member profiles without a tenant and only its own with one`() {
+        assertEquals(emptyList(), asApp { it.profileUsers() })
+        assertEquals(listOf(memberA), asApp(gymId = gymA) { it.profileUsers() })
+        assertEquals(listOf(memberB), asApp(gymId = gymB) { it.profileUsers() })
+    }
+
+    @Test
+    fun `a gym scoped session cannot insert a member profile into another gym`() {
+        deniedByPolicy(gymA) { insertProfile(it, gymB, UUID.randomUUID().toString()) }
+    }
+
+    private companion object {
+        const val CHECK_VIOLATION = "23514"
+        const val UNIQUE_VIOLATION = "23505"
+        const val FOREIGN_KEY_VIOLATION = "23503"
+        const val ROW_LEVEL_SECURITY_VIOLATION = "42501"
     }
 }
