@@ -488,6 +488,24 @@ class ProvisionUserUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `claiming a key purges keys older than the retention of settled users but keeps those of unfinished ones`() {
+        val (gym, _) = seedGym()
+        val settledKey = UUID.randomUUID().toString()
+        val unfinishedKey = UUID.randomUUID().toString()
+        provision(gym, "ana", settledKey)
+        clerk.down = true
+        assertFailsWith<ProvisioningException.Unavailable> { provision(gym, "bia", unfinishedKey) }
+        clerk.down = false
+        asSystem { jdbc.update("update idempotency_key set created_at = now() - interval '25 hours' where gym_id = ?", gym.value) }
+        val recentKey = UUID.randomUUID().toString()
+
+        provision(gym, "caio", recentKey)
+
+        val keys = checkNotNull(asSystem { jdbc.queryForList("select key from idempotency_key where gym_id = ?", String::class.java, gym.value) })
+        assertEquals(setOf(unfinishedKey, recentKey), keys.toSet(), "an expired key of an ACTIVE user is purged; a FAILED user's key still resumes it")
+    }
+
+    @Test
     fun `the same idempotency key with a different request is refused and keys are scoped per gym`() {
         val (gym, _) = seedGym()
         val (otherGym, _) = seedGym()
