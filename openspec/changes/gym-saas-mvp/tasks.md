@@ -64,13 +64,13 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 - [x] 2.2 GREEN: `db/migration/V1__roles_gym.sql` (roles, `gym` table, code regex, reserved `platform`, `(status, valid_until)` index) (tenant-management: Gym creation)
 - [x] 2.3 RED/GREEN: gym code/username value-object rules (D11) in `tenancy.domain`
 - [x] 2.4 RED/GREEN: RLS policy pattern + raw SQL as `gym_app` without `app.gym_id` returns 0 rows (identity-access: Tenant isolation) [PR 2a ends]
-- [ ] 2.5 RED/GREEN: `@TenantId` discriminator + `TenantJpaTransactionManager.doBegin()` `set_config` (D2, D3); `open-in-view=false`
-- [ ] 2.6 RED/GREEN: parameterized isolation suite harness (two seeded gyms; cross-tenant id -> 404 `NOT_FOUND`); fails when an operation lacks a case
+- [x] 2.5 RED/GREEN: `@TenantId` discriminator + `TenantJpaTransactionManager.doBegin()` `set_config` (D2, D3); `open-in-view=false`
+- [x] 2.6 RED/GREEN: parameterized isolation suite harness (two seeded gyms; cross-tenant id -> 404 `NOT_FOUND`); fails when an operation lacks a case
 - [ ] 2.7 ArchUnit: web adapters call only `@Transactional` use cases
 
 ## Phase 3: Identity and enforcement (PR 3a, PR 3b)
 
-- [ ] 3.1 RED/GREEN: `V2__app_user_member_profile.sql` + role/gym null check; `identity` module persistence adapter
+- [ ] 3.1 RED/GREEN: `V3__app_user_member_profile.sql` (V1 and V2 are taken) + role/gym null check; `identity` module persistence adapter
 - [ ] 3.2 RED/GREEN: JWT validation (JWKS via WireMock, `iss`, `exp`, `azp`) with locally signed RSA tokens (identity-access: Token verification)
 - [ ] 3.3 RED/GREEN: `GET /me` returning user, role, gym branding, language, flags (Local user mapping) [PR 3a ends]
 - [ ] 3.4 RED/GREEN: `PrincipalResolutionFilter` + Caffeine cache (TTL 60 s) with eviction on `GymStatusChanged`/`UserChanged` events
