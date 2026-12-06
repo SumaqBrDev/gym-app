@@ -103,6 +103,23 @@ describe("DashboardPage", () => {
     expect(await screen.findByText("No gym expires in the next 15 days.")).toBeInTheDocument();
   });
 
+  it("says so when there are no gyms to count members for", async () => {
+    returns({ ...dashboard, membersByGym: [] });
+    await renderDashboard();
+
+    const members = await screen.findByRole("region", { name: "Members by gym" });
+    expect(within(members).getByText("No gyms yet.")).toBeInTheDocument();
+    expect(within(members).queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the raw value when an expiry date is malformed instead of crashing", async () => {
+    returns({ ...dashboard, expiringSoon: [{ ...dashboard.expiringSoon[0]!, validUntil: "not-a-date" }] });
+    await renderDashboard();
+
+    const list = await screen.findByRole("region", { name: "Expiring soon" });
+    expect(within(list).getByText("Valid until not-a-date")).toBeInTheDocument();
+  });
+
   it("shows a translated error with a retry when the dashboard cannot be loaded", async () => {
     server.use(http.get(`${BASE}/platform/dashboard`, () => HttpResponse.json({ type: "about:blank", title: "x", status: 403, code: "FORBIDDEN" }, { status: 403, headers: { "Content-Type": "application/problem+json" } })));
     await renderDashboard();

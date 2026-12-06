@@ -6,9 +6,10 @@ import { Button } from "../../shared/ui/Button";
 import { errorCodeOf } from "./apiErrors";
 import { CreateGymAdminButton } from "./CreateGymAdminButton";
 
-/** Formats a calendar day (`YYYY-MM-DD`) for display only; the backend owns every expiry decision. */
+/** Formats a calendar day (`YYYY-MM-DD`) for display only; a malformed value is shown as received. The backend owns every expiry decision. */
 function formatDay(day: string, language: string): string {
-  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? day : new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
 /** Titled region; the heading names it for assistive technology. */
@@ -98,14 +99,18 @@ export function DashboardPage() {
           )}
         </Panel>
         <Panel title={t("platform.dashboard.membersByGym")}>
-          <ul className="divide-y divide-light-outline-variant border-y border-light-outline-variant">
-            {data.membersByGym.map((gym) => (
-              <li key={gym.gymId} className="flex items-center justify-between gap-gutter-md py-gutter-sm">
-                <span className="text-body-md text-light-on-surface">{gym.name}</span>
-                <span className="font-mono text-mono-sm text-light-on-surface-variant">{gym.members}</span>
-              </li>
-            ))}
-          </ul>
+          {data.membersByGym.length === 0 ? (
+            <p className="text-body-md text-light-on-surface-variant">{t("platform.dashboard.membersEmpty")}</p>
+          ) : (
+            <ul className="divide-y divide-light-outline-variant border-y border-light-outline-variant">
+              {data.membersByGym.map((gym) => (
+                <li key={gym.gymId} className="flex items-center justify-between gap-gutter-md py-gutter-sm">
+                  <span className="text-body-md text-light-on-surface">{gym.name}</span>
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant">{gym.members}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
       </>
     );
