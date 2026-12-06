@@ -16,7 +16,7 @@ afterEach(() => server.resetHandlers());
 
 const member = (n: number, status = "ACTIVE") => ({ id: `m${n}`, username: `member${n}`, displayName: `Member ${n}`, role: "MEMBER", status, mustChangePassword: false, trainerId: null, membershipValidUntil: "2027-01-31" });
 
-function listReplies(reply: (params: URLSearchParams) => Response) {
+function listReplies(reply: (params: URLSearchParams) => Response | Promise<Response>) {
   const requests: URLSearchParams[] = [];
   server.use(http.get(`${BASE}/users`, ({ request }) => {
     const params = new URL(request.url).searchParams;
