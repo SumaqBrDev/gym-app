@@ -273,6 +273,39 @@ describe("assign trainer", () => {
     expect(await screen.findByText("No active trainers match your search.")).toBeInTheDocument();
   });
 
+  it("keeps a picked trainer selected and sent after a later search filters them out", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put(`${BASE}/members/m2/trainer`, async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json({ ...users.m2!, trainerId: "t2" }); }));
+    await renderAt("/admin/members/m2");
+    const actor = userEvent.setup();
+    const select = await screen.findByLabelText("Trainer");
+    await screen.findByRole("option", { name: "Trainer 2" });
+    await actor.selectOptions(select, "t2");
+    await actor.type(screen.getByLabelText("Search trainers"), "zed");
+    await screen.findByText("No active trainers match your search.");
+
+    expect(select).toHaveValue("t2");
+    expect(within(select).getByRole("option", { name: "Trainer 2" })).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Save trainer" }));
+    await waitFor(() => expect(bodies).toEqual([{ trainerId: "t2" }]));
+  });
+
+  it("sends null after choosing no trainer even when a search hides every trainer", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put(`${BASE}/members/m2/trainer`, async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json({ ...users.m2!, trainerId: null }); }));
+    await renderAt("/admin/members/m2");
+    const actor = userEvent.setup();
+    const select = await screen.findByLabelText("Trainer");
+    await screen.findByRole("option", { name: "Trainer 2" });
+    await actor.selectOptions(select, "t2");
+    await actor.type(screen.getByLabelText("Search trainers"), "zed");
+    await screen.findByText("No active trainers match your search.");
+    await actor.selectOptions(select, "");
+    await actor.click(screen.getByRole("button", { name: "Save trainer" }));
+
+    await waitFor(() => expect(bodies).toEqual([{ trainerId: null }]));
+  });
+
   it("tells the admin to narrow the search when more trainers exist than are shown", async () => {
     listTotal = 250;
     await renderAt("/admin/members/m1");

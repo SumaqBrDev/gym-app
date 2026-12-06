@@ -21,17 +21,19 @@ export function TrainerAssignment({ user }: Readonly<{ user: ManagedUserDetail }
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ id: string; label: string } | null>(null);
   const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const { data: trainers } = useListUsers({ role: "TRAINER", status: "ACTIVE", limit: MAX_TRAINERS, ...(q ? { q } : {}) }, { query: { placeholderData: keepPreviousData } });
   const current = user.trainerId ?? "";
   const { data: currentTrainer } = useGetUser(current, { query: { enabled: current !== "" } });
   const mutation = useAssignMemberTrainer({ mutation: { onSuccess: async () => { await invalidateUsers(queryClient, user.id); setDraft(null); } } });
   const errorCode = errorCodeOf(mutation.error);
-  const selected = draft ?? current;
+  const selected = draft?.id ?? current;
   const items = trainers?.items ?? [];
   // The assigned trainer may be outside the shown page or inactive: keep them selectable so the select reflects the truth.
   const currentMissing = current !== "" && !items.some((trainer) => trainer.id === current);
+  // A trainer picked before a later search filtered them out keeps their option, so the select shows what submit sends.
+  const draftMissing = draft !== null && draft.id !== "" && draft.id !== current && !items.some((trainer) => trainer.id === draft.id);
   const messageKey = errorCode === "VALIDATION_FAILED" ? "admin.users.trainerAssign.unavailable" : errorCode ? `errors.${errorCode}` : null;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -43,9 +45,10 @@ export function TrainerAssignment({ user }: Readonly<{ user: ManagedUserDetail }
     <form onSubmit={handleSubmit} className="flex max-w-xl flex-col gap-gutter-md">
       <h2 className="font-title text-title-md text-light-primary">{t("admin.users.trainerAssign.title")}</h2>
       <TextField label={t("admin.users.trainerAssign.search")} type="search" value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} autoComplete="off" />
-      <SelectField label={t("admin.users.trainerAssign.select")} value={selected} onChange={(event) => { setDraft(event.target.value); mutation.reset(); }}>
+      <SelectField label={t("admin.users.trainerAssign.select")} value={selected} onChange={(event) => { setDraft({ id: event.target.value, label: event.target.selectedOptions[0]?.text ?? "" }); mutation.reset(); }}>
         <option value="">{t("admin.users.trainerAssign.none")}</option>
         {currentMissing ? <option value={current}>{currentTrainer?.displayName ?? t("admin.users.detail.trainerAssigned")}</option> : null}
+        {draftMissing ? <option value={draft.id}>{draft.label}</option> : null}
         {items.map((trainer) => <option key={trainer.id} value={trainer.id}>{trainer.displayName}</option>)}
       </SelectField>
       {trainers && trainers.items.length === 0 && q ? <p className="text-body-sm text-light-on-surface-variant">{t("admin.users.trainerAssign.noMatches")}</p> : null}
