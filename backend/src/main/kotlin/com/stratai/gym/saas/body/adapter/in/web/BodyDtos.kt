@@ -3,19 +3,15 @@ package com.stratai.gym.saas.body.adapter.`in`.web
 import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.stratai.gym.saas.body.application.BodyChange
-import com.stratai.gym.saas.body.application.MemberBody
+import com.stratai.gym.saas.body.application.MemberBodyView
+import com.stratai.gym.saas.body.application.PhotoView
 import java.math.BigDecimal
+import java.time.Instant
+import java.util.UUID
+import tools.jackson.databind.annotation.JsonDeserialize
 
-/**
- * Body of `PATCH /members/{id}/body`; mirrors `UpdateBodyRequest`. A property that is absent or null is left as it is, and
- * any property that is not declared makes the request invalid.
- */
-class UpdateBodyRequest(
-    val heightCm: BigDecimal? = null,
-    val startWeightKg: BigDecimal? = null,
-    val currentWeightKg: BigDecimal? = null,
-    val targetWeightKg: BigDecimal? = null,
-) {
+/** Counts the properties a request body has that are not declared, so the controller can refuse them. */
+abstract class StrictRequest {
     @JsonIgnore
     private var unknownProperties = 0
 
@@ -27,11 +23,46 @@ class UpdateBodyRequest(
 
     /** Whether the body had a property that is not a field. */
     fun hasUnknownProperties() = unknownProperties > 0
+}
 
-    fun toChange() = BodyChange(heightCm, startWeightKg, currentWeightKg, targetWeightKg)
+/**
+ * Body of `PATCH /members/{id}/body`; mirrors `UpdateBodyRequest`. A property that is absent or null is left as it is, and
+ * any property that is not declared makes the request invalid.
+ */
+class UpdateBodyRequest(
+    @param:JsonDeserialize(using = StrictNumber::class) val heightCm: BigDecimal? = null,
+    @param:JsonDeserialize(using = StrictNumber::class) val startWeightKg: BigDecimal? = null,
+    @param:JsonDeserialize(using = StrictNumber::class) val currentWeightKg: BigDecimal? = null,
+    @param:JsonDeserialize(using = StrictNumber::class) val targetWeightKg: BigDecimal? = null,
+    val avatarMediaId: UUID? = null,
+) : StrictRequest() {
+    fun toChange() = BodyChange(heightCm, startWeightKg, currentWeightKg, targetWeightKg, avatarMediaId)
 }
 
 /** Mirrors `MemberBody`. */
-data class MemberBodyResponse(val heightCm: BigDecimal?, val startWeightKg: BigDecimal?, val currentWeightKg: BigDecimal?, val targetWeightKg: BigDecimal?)
+data class MemberBodyResponse(
+    val heightCm: BigDecimal?,
+    val startWeightKg: BigDecimal?,
+    val currentWeightKg: BigDecimal?,
+    val targetWeightKg: BigDecimal?,
+    val avatarMediaId: UUID?,
+    val avatarUrl: String?,
+)
 
-fun MemberBody.toResponse() = MemberBodyResponse(heightCm, startWeightKg, currentWeightKg, targetWeightKg)
+fun MemberBodyView.toResponse() = MemberBodyResponse(
+    body.heightCm, body.startWeightKg, body.currentWeightKg, body.targetWeightKg, body.avatarMediaId, avatarUrl,
+)
+
+/** Body of `POST /members/{id}/photos`; mirrors `AddPhotoRequest`. The time of the photo is the server's, so it has no property for it. */
+class AddPhotoRequest(
+    val mediaId: UUID? = null,
+    @param:JsonDeserialize(using = StrictNumber::class) val weightKg: BigDecimal? = null,
+) : StrictRequest()
+
+/** Mirrors `ProgressPhoto`. */
+data class ProgressPhotoResponse(val id: UUID, val mediaId: UUID, val takenAt: Instant, val weightKg: BigDecimal?, val url: String?)
+
+/** Mirrors `ProgressPhotoList`. */
+data class ProgressPhotoListResponse(val items: List<ProgressPhotoResponse>, val truncated: Boolean)
+
+fun PhotoView.toResponse() = ProgressPhotoResponse(photo.id, photo.mediaId, photo.takenAt, photo.weightKg, url)

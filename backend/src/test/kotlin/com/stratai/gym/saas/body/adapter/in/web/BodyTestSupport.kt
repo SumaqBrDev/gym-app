@@ -24,7 +24,7 @@ class BodyAccount(val id: UUID, val clerkId: String, val gymId: UUID?)
 class BodyGym(val id: UUID, val admin: BodyAccount, val trainer: BodyAccount, val member: BodyAccount)
 
 /** Seeding and calling helpers shared by the body endpoint tests; seeds as `SYSTEM` and calls through the real security chain. */
-class BodyTestSupport(private val mvc: MockMvc, private val jwks: WireMockServer, private val jdbc: JdbcTemplate, private val tx: TransactionTemplate) {
+class BodyTestSupport(private val mvc: MockMvc, private val jwks: WireMockServer, val jdbc: JdbcTemplate, private val tx: TransactionTemplate) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
     private val json = JsonMapper()
 
@@ -69,4 +69,28 @@ class BodyTestSupport(private val mvc: MockMvc, private val jwks: WireMockServer
     )
 
     fun body(call: ResultActions): JsonNode = json.readTree(call.andReturn().response.contentAsString)
+}
+
+/** A seeded media object and the key its bytes live under. */
+class SeededMedia(val id: UUID, val key: String)
+
+/**
+ * Seeds a media object of [gymId] that is [status] and, when asked, puts bytes in the test storage under its key. The
+ * row is old enough to be past its upload window, so reading it needs no re-check of the stored file.
+ */
+fun BodyTestSupport.media(gymId: UUID, owner: UUID?, purpose: String = "PROGRESS_PHOTO", status: String = "READY", stored: Boolean = false): SeededMedia {
+    val key = "gym/$gymId/body-test/${UUID.randomUUID()}"
+    val id = checkNotNull(
+        asSystem {
+            jdbc.queryForObject(
+                "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status, owner_user_id, created_at, upload_expires_at) " +
+                    "values (?, ?, ?, 'image/jpeg', 3, ?, ?, now() - interval '2 hours', now() - interval '2 hours') returning id",
+                UUID::class.java, gymId, key, purpose, status, owner,
+            )
+        },
+    )
+    if (stored) com.stratai.gym.saas.media.S3TestStorage.client().use { s3 ->
+        s3.putObject({ it.bucket(com.stratai.gym.saas.media.S3TestStorage.BUCKET).key(key) }, software.amazon.awssdk.core.sync.RequestBody.fromBytes(byteArrayOf(1, 2, 3)))
+    }
+    return SeededMedia(id, key)
 }

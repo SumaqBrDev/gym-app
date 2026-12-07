@@ -25,7 +25,7 @@ class BodyController(private val view: ViewBodyUseCase, private val update: Upda
 
     @PatchMapping("/members/{id}/body")
     fun updateBody(@PathVariable id: UUID, @RequestBody request: UpdateBodyRequest): ResponseEntity<MemberBodyResponse> {
-        if (request.hasUnknownProperties()) throw BodyException.Invalid("The body can only have heightCm, startWeightKg, currentWeightKg and targetWeightKg")
+        if (request.hasUnknownProperties()) throw BodyException.Invalid("The body can only have heightCm, startWeightKg, currentWeightKg, targetWeightKg and avatarMediaId")
         return noStore(update.update(UserId(id), request.toChange()).toResponse())
     }
 

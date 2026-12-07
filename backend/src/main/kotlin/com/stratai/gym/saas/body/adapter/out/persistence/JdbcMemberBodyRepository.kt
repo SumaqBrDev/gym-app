@@ -3,9 +3,11 @@ package com.stratai.gym.saas.body.adapter.out.persistence
 import com.stratai.gym.saas.body.application.BodyChange
 import com.stratai.gym.saas.body.application.MemberBody
 import com.stratai.gym.saas.body.application.MemberBodyRepository
+import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserId
 import java.math.BigDecimal
 import java.sql.ResultSet
+import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
@@ -21,17 +23,21 @@ class JdbcMemberBodyRepository(private val jdbc: JdbcTemplate) : MemberBodyRepos
 
     override fun update(memberId: UserId, change: BodyChange): MemberBody? = jdbc.query(
         "update member_profile set height_cm = coalesce(?, height_cm), start_weight_kg = coalesce(?, start_weight_kg), " +
-            "current_weight_kg = coalesce(?, current_weight_kg), target_weight_kg = coalesce(?, target_weight_kg) " +
-            "where user_id = ? returning $COLUMNS",
+            "current_weight_kg = coalesce(?, current_weight_kg), target_weight_kg = coalesce(?, target_weight_kg), " +
+            "avatar_media_id = coalesce(?, avatar_media_id) where user_id = ? and gym_id = ? returning $COLUMNS",
         { rs, _ -> rs.toBody() },
-        change.heightCm, change.startWeightKg, change.currentWeightKg, change.targetWeightKg, memberId.value,
+        change.heightCm, change.startWeightKg, change.currentWeightKg, change.targetWeightKg, change.avatarMediaId, memberId.value,
+        TenantContextHolder.require().gymId?.value,
     ).firstOrNull()
 
-    private fun ResultSet.toBody() = MemberBody(decimal("height_cm"), decimal("start_weight_kg"), decimal("current_weight_kg"), decimal("target_weight_kg"))
+    private fun ResultSet.toBody() = MemberBody(
+        decimal("height_cm"), decimal("start_weight_kg"), decimal("current_weight_kg"), decimal("target_weight_kg"),
+        getObject("avatar_media_id", UUID::class.java),
+    )
 
     private fun ResultSet.decimal(column: String): BigDecimal? = getBigDecimal(column)
 
     private companion object {
-        const val COLUMNS = "height_cm, start_weight_kg, current_weight_kg, target_weight_kg"
+        const val COLUMNS = "height_cm, start_weight_kg, current_weight_kg, target_weight_kg, avatar_media_id"
     }
 }

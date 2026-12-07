@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.body.adapter.`in`.web
 
 import com.stratai.gym.saas.body.application.BodyException
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
@@ -15,7 +16,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Maps the failures of the body endpoints to RFC 9457 problems with the stable `code` of the contract. Details are
  * messages the use cases wrote for callers; nothing of the request is echoed back.
  */
-@RestControllerAdvice(assignableTypes = [BodyController::class])
+@RestControllerAdvice(assignableTypes = [BodyController::class, PhotoController::class])
 class BodyProblems {
 
     @ExceptionHandler(BodyException.NotAllowed::class, AccessDeniedException::class)
@@ -26,6 +27,10 @@ class BodyProblems {
 
     @ExceptionHandler(BodyException.Invalid::class)
     fun invalid(failure: BodyException.Invalid) = problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", failure.message)
+
+    /** Two requests attached the same media at once; the second lost the unique key. */
+    @ExceptionHandler(DuplicateKeyException::class)
+    fun duplicate() = problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", "mediaId is already used by a photo")
 
     @ExceptionHandler(HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class)
     fun malformed() = problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", "The request is malformed")
