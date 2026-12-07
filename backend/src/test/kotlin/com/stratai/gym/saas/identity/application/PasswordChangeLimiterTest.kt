@@ -4,6 +4,9 @@ import com.github.benmanes.caffeine.cache.Ticker
 import com.stratai.gym.saas.shared.UserId
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,5 +86,34 @@ class PasswordChangeLimiterTest {
         val refusal = assertFailsWith<PasswordException.TooManyAttempts> { limiter.acquire(caller) }
 
         assertTrue(refusal.retryAfterSeconds >= 1)
+    }
+
+    @Test
+    fun `concurrent attempts of one user let exactly the limit through`() {
+        val concurrent = PasswordChangeLimiter(maxAttempts = 5, window = Duration.ofMinutes(10), ticker = Ticker.systemTicker())
+        val caller = user()
+        val threads = 40
+        val start = CountDownLatch(1)
+        val allowed = AtomicInteger()
+        val pool = Executors.newFixedThreadPool(threads)
+        try {
+            val results = (1..threads).map {
+                pool.submit {
+                    start.await()
+                    try {
+                        concurrent.acquire(caller)
+                        allowed.incrementAndGet()
+                    } catch (_: PasswordException.TooManyAttempts) {
+                        // refused, as expected past the limit
+                    }
+                }
+            }
+            start.countDown()
+            results.forEach { it.get() }
+        } finally {
+            pool.shutdownNow()
+        }
+
+        assertEquals(5, allowed.get())
     }
 }

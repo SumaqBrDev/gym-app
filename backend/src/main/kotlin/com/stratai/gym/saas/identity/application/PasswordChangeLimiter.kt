@@ -14,6 +14,10 @@ import org.springframework.stereotype.Component
  * production, so no shared store is needed; a restart only forgets the counters). It is a fixed window that opens at
  * a principal's first attempt: up to [maxAttempts] attempts per [window], and refused ones do not extend it. Every
  * attempt counts, successful or not, so a hijacked session cannot guess the current password at will.
+ *
+ * The limit fails open by design: a restart, or the eviction of a principal when the cache reaches
+ * [MAX_TRACKED_PRINCIPALS], forgets its counter and grants a fresh window. It also assumes a single backend
+ * instance; with several, each would allow its own [maxAttempts]. A shared store is deliberately not used.
  */
 @Component
 class PasswordChangeLimiter internal constructor(
@@ -47,7 +51,7 @@ class PasswordChangeLimiter internal constructor(
     private companion object {
         const val MAX_ATTEMPTS = 5
         val WINDOW: Duration = Duration.ofMinutes(15)
-        const val MAX_TRACKED_PRINCIPALS = 10_000L
+        const val MAX_TRACKED_PRINCIPALS = 100_000L
         const val NANOS_PER_SECOND = 1_000_000_000L
     }
 }
