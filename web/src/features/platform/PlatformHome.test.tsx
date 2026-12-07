@@ -11,6 +11,8 @@ vi.mock("./DashboardPage", () => ({ DashboardPage: () => <p>dashboard page</p> }
 vi.mock("./GymListPage", () => ({ GymListPage: () => <p>gym list page</p> }));
 vi.mock("./GymCreatePage", () => ({ GymCreatePage: () => <p>gym create page</p> }));
 vi.mock("./GymEditPage", () => ({ GymEditPage: () => <p>gym edit page</p> }));
+vi.mock("./exercises/PlatformCreateExercisePage", () => ({ PlatformCreateExercisePage: () => <p>exercise create page</p> }));
+vi.mock("./exercises/PlatformExercisesPage", () => ({ PlatformExercisesPage: () => <p>exercises page</p> }));
 
 beforeEach(() => signOut.mockReset());
 
@@ -31,6 +33,7 @@ describe("PlatformHome shell", () => {
     expect(nav).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/platform");
     expect(screen.getByRole("link", { name: "Gyms" })).toHaveAttribute("href", "/platform/gyms");
+    expect(screen.getByRole("link", { name: "Exercises" })).toHaveAttribute("href", "/platform/exercises");
   });
 
   it("marks the current section for assistive technology", async () => {
@@ -45,6 +48,8 @@ describe("PlatformHome shell", () => {
     ["/platform/gyms", "gym list page"],
     ["/platform/gyms/new", "gym create page"],
     ["/platform/gyms/g1", "gym edit page"],
+    ["/platform/exercises", "exercises page"],
+    ["/platform/exercises/new", "exercise create page"],
   ])("routes %s", async (route, text) => {
     await renderPlatform(route);
 

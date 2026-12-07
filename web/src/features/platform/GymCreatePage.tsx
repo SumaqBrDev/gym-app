@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { getListGymsQueryKey, useCreateGym } from "../../shared/api/generated/platform/platform";
-import { errorCodeOf } from "./apiErrors";
+import { errorCodeOf } from "../../shared/api/apiErrors";
 import { GymForm } from "./GymForm";
 import type { GymFormValues } from "./gymFormRules";
 

@@ -81,10 +81,10 @@ class ManageUsersUseCase(
         val principal = requireGymAdmin()
         val name = displayName?.trim().orEmpty()
         if (name.isEmpty() || name.length > MAX_DISPLAY_NAME) throw ManageUserException.Invalid("displayName must have 1 to $MAX_DISPLAY_NAME characters")
-        val target = users.findManaged(principal, id)
-        users.updateDisplayName(id, name)
+        users.findManaged(principal, id)
+        val renamed = users.updateDisplayName(id, checkNotNull(principal.gymId), name) ?: throw ManageUserException.NotFound()
         events.publishEvent(UserChanged(id))
-        return target.copy(user = target.user.copy(displayName = name))
+        return renamed
     }
 
     private companion object {

@@ -29,7 +29,13 @@ data class CreateGymRequest(val code: String, val name: String, val language: St
  * `:deactivate`. Any property that is not a field is remembered so the controller can refuse the request instead of
  * silently ignoring something the caller believes was applied.
  */
-data class UpdateGymRequest(val name: String? = null, val language: String? = null, val timezone: String? = null, val validUntil: LocalDate? = null) {
+data class UpdateGymRequest(
+    val name: String? = null,
+    val language: String? = null,
+    val timezone: String? = null,
+    val validUntil: LocalDate? = null,
+    val logoMediaId: UUID? = null,
+) {
     @JsonIgnore
     private var unknownProperties = 0
 
@@ -78,8 +84,8 @@ class PlatformGymController(private val gyms: ManageGymsUseCase) {
 
     @PatchMapping("/platform/gyms/{id}")
     fun update(@PathVariable id: UUID, @RequestBody request: UpdateGymRequest): GymResponse {
-        if (request.hasUnknownProperties()) throw GymException.Invalid("Only name, language, timezone and validUntil can be updated")
-        return gyms.update(GymId(id), UpdateGymCommand(request.name, request.language, request.timezone, request.validUntil)).toResponse()
+        if (request.hasUnknownProperties()) throw GymException.Invalid("Only name, language, timezone, validUntil and logoMediaId can be updated")
+        return gyms.update(GymId(id), UpdateGymCommand(request.name, request.language, request.timezone, request.validUntil, request.logoMediaId)).toResponse()
     }
 
     @PostMapping("/platform/gyms/{id}:activate")
