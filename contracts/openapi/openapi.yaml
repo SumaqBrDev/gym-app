@@ -36,7 +36,8 @@ paths:
         alone cannot take over the account. Clerk then validates the new password (8 to 128 characters, not breached).
         On success every session of the user is signed out, the current one included (the client must sign in again),
         and `flags.mustChangePassword` is cleared. Allowed while a password change is pending, which is its purpose.
-        The request body is limited to 4 KB. If an administrator resets the password while the change runs, the flag
+        The request body is limited to 4 KB. Attempts, failed ones included, are limited per user to 5 every 15 minutes:
+        the next one is `429` with a `Retry-After` header until the window ends. If an administrator resets the password while the change runs, the flag
         stays set and the response is `409 CONFLICT`: the user must change the password again.
       tags: [identity]
       requestBody:
@@ -58,6 +59,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/PasswordChangeRejected"
+        "429":
+          $ref: "#/components/responses/TooManyPasswordAttempts"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /gym:
@@ -305,8 +308,9 @@ paths:
       operationId: deleteExercise
       summary: Delete a custom exercise of the caller's gym (GYM_ADMIN only)
       description: >-
-        A global exercise is `403`, another gym's exercise is `404`. The media of the exercise is left to the cleanup
-        of unused uploads.
+        A global exercise is `403`, another gym's exercise is `404`. An exercise that programs use is retired
+        instead of deleted, so they and their logs stay valid (it leaves the catalog and stays in those programs as
+        removed); one that nobody uses is deleted. Its media is left to the cleanup of unused uploads.
       tags: [catalog]
       responses:
         "204":
@@ -492,6 +496,8 @@ paths:
           $ref: "#/components/responses/ForbiddenOrBlocked"
         "409":
           $ref: "#/components/responses/ProvisioningConflict"
+        "422":
+          $ref: "#/components/responses/UsernameRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
     get:
@@ -733,6 +739,560 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/programs:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: listMemberPrograms
+      summary: List the programs of a member
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read them. Programs that were deleted are not
+        listed. Any other caller (another trainer, another member, another gym, an unknown id) gets `404`; a SUPERADMIN
+        is `403`.
+      tags: [programs]
+      responses:
+        "200":
+          description: The programs of the member, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createMemberProgram
+      summary: Create a program for a member (their assigned TRAINER or the GYM_ADMIN of their gym assign it; the member builds their own)
+      description: >-
+        Staff creates a program with source `TRAINER`, assigned to the member; the member creates one for themselves
+        with source `SELF`. Neither becomes the member's active program: the member chooses it. `daysPerWeek` must
+        equal the number of days (at most 7), whose weekdays are distinct ISO weekdays (Monday = 1); every day has at
+        least one exercise. Exercises must be global or of the caller's gym and not retired. The body is at most 64 KB
+        (a larger one is `400`). A member has at most 20 non-deleted programs of each source: one more is `409`
+        `TOO_MANY_PROGRAMS`. An expired member (membership past its last day) is `403` `MEMBERSHIP_EXPIRED`. Any
+        other trainer, another gym's admin, another member or an unknown member is `404`; a SUPERADMIN is `403`. Any
+        property not listed in the body is `400`.
+      tags: [programs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramRequest"
+      responses:
+        "201":
+          description: The program that was created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/TooManyPrograms"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/programs/{programId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/ProgramId"
+    get:
+      operationId: getMemberProgram
+      summary: Read one program of a member
+      description: Same visibility as the list. A deleted program, and a program of another member, are `404`.
+      tags: [programs]
+      responses:
+        "200":
+          description: The program
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    put:
+      operationId: replaceMemberProgram
+      summary: Replace the content of a program (staff the ones it assigned, the member their own)
+      description: >-
+        The body is the whole program. A day is the same day when its weekday is the same. An exercise the program
+        already has is named by its `id` and then keeps it (and the logs that refer to it); an exercise without `id` is
+        new. A day or an exercise the body leaves out is retired, not deleted, so past logs stay valid. An `id` that is
+        not an exercise of that very day, or that now names another catalog exercise, is `400`. An exercise that was
+        retired in the catalog may stay when named by its `id` but cannot be added. Staff may not change a program the
+        member made for themselves, nor the member one that was assigned to them: both are `403`. An expired member is
+        `403` `MEMBERSHIP_EXPIRED`. The body is at most 64 KB.
+      tags: [programs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramRequest"
+      responses:
+        "200":
+          description: The program after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteMemberProgram
+      summary: Delete a program (staff the ones it assigned, the member their own)
+      description: >-
+        The program is archived: it disappears from the member's programs and, when it was their active program, the
+        member is left without one. Its history stays. Staff may not delete a program the member made for themselves, nor
+        the member one that was assigned to them: both are `403`. An expired member is `403` `MEMBERSHIP_EXPIRED`.
+      tags: [programs]
+      responses:
+        "204":
+          description: The program was deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/active-program:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    put:
+      operationId: setMemberActiveProgram
+      summary: Choose the program the member follows
+      description: >-
+        Only the member may call it, for themselves: the staff assigns programs but never picks for the member, so a
+        TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member, another gym's member or an unknown id is
+        `404`. `programId` must be a program of that member that was not deleted, assigned by staff or their own;
+        any other program is `404`. The new program replaces the previous one in the same write; choosing the program
+        that is already active changes nothing and keeps its `since`. A null (or absent) `programId` leaves the member
+        without an active program. `since` is the day the program was chosen on the calendar of the gym (its
+        timezone), the first day that counts for the progress of that program. An expired member is `403`
+        `MEMBERSHIP_EXPIRED`. Any property not listed in the body is `400`.
+      tags: [programs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActiveProgramRequest"
+      responses:
+        "200":
+          description: The active program after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveProgram"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/today:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getMemberToday
+      summary: The workout of a member today, with the make-up of yesterday's missed day
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read it; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. "Today" is the date on the
+        calendar of the gym (its timezone), never the client's or the server's. `state` is `SCHEDULED` when the
+        active program has a day on today's weekday (`today` holds it, with each exercise's `completed` flag),
+        `REST_DAY` when it has none (`today` is null) and `NO_PROGRAM` when the member follows no program. `makeUp`
+        holds yesterday's scheduled day with only the exercises still not logged, whatever `state` is, and is null
+        when yesterday was not a scheduled day of the program, was before the program was chosen, or is fully done.
+        It is a read, so an expired member may call it.
+      tags: [training]
+      responses:
+        "200":
+          description: Today's workout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodayWorkout"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/progress:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getMemberProgress
+      summary: Executed against planned exercises of the member's active program over a week or a month
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read it; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. The period is the week (Monday to
+        Sunday) or the calendar month that contains `date`, on the calendar of the gym, never the server's or the client's;
+        `date` defaults to today there. Only the active program counts, for the whole period: `planned` is every exercise
+        it schedules on each date of the period (future dates included), `executed` is the distinct exercises of it
+        logged for a scheduled date in the period (a make-up counts toward the date it fulfills, not the day it was
+        done), and what edits retired from the program counts in neither. `percent` is `executed` over `planned` rounded
+        half up and capped at 100. `NO_PROGRAM` (the member follows none) and `NO_PLAN` (the program schedules no
+        exercise in the period) are states of a successful answer with no `percent`, never errors. `plannedDays` is the
+        dates of the period on which the program has a day and `attendedDays` the distinct ones the member attended.
+        It is a read, so an expired member may call it.
+      tags: [training]
+      parameters:
+        - name: period
+          in: query
+          schema:
+            $ref: "#/components/schemas/ProgressPeriodKind"
+        - name: date
+          in: query
+          description: >-
+            Any date of the wanted period, on the calendar of the gym; today there when omitted. From 2000-01-01 to
+            2100-12-31; a date outside that range is `400`.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The progress of the member over the period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberProgress"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /trainer/members:
+    get:
+      operationId: listTrainerMembers
+      summary: The ACTIVE members assigned to the calling trainer, with their progress this month
+      description: >-
+        Only a TRAINER may call it; any other role is `403`. It lists the members of the trainer's gym who are assigned
+        to them and ACTIVE (a disabled member is not listed), ordered by display name, then username. It does not page:
+        at most 200 members are returned. `include=monthlyProgress` is the only accepted value of `include` (anything
+        else is `400`) and adds to each member the progress of the calendar month that contains today on the calendar of
+        the gym, computed as `getMemberProgress` does for `period=MONTH`; without it `monthlyProgress` is null.
+      tags: [training]
+      parameters:
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum: [monthlyProgress]
+      responses:
+        "200":
+          description: The members assigned to the trainer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainerMemberList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/workouts/{scheduledDate}/exercises/{programExerciseId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/ScheduledDate"
+      - $ref: "#/components/parameters/ProgramExerciseId"
+    put:
+      operationId: logMemberExercise
+      summary: Check off an exercise of the active program for a scheduled date
+      description: >-
+        Only the member may call it, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another
+        member, another gym's member or an unknown id is `404`. The request has no body; a body, if one is sent, is
+        ignored. `scheduledDate` is the date of the plan the exercise fulfills and must be today or yesterday on the
+        calendar of the gym, fall on the ISO weekday of the exercise's program day, and not be before the day the
+        program was chosen; otherwise the answer is `422` `LOG_DATE_NOT_ALLOWED`. The date the work was performed on
+        is always the server's date in the gym timezone. An exercise that is not part of the member's active program
+        (or a member without one) is `404`. Repeating the request changes nothing and is a success. An expired member
+        is `403` `MEMBERSHIP_EXPIRED`.
+      tags: [training]
+      responses:
+        "200":
+          description: The exercise is logged for that scheduled date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoggedExercise"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/LogDateNotAllowed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: unlogMemberExercise
+      summary: Take the check off an exercise
+      description: >-
+        Same callers and the same window as the check-off: a `scheduledDate` that is not today or yesterday is `422`
+        `LOG_DATE_NOT_ALLOWED`. Removing a log that does not exist is a success. An expired member is `403`
+        `MEMBERSHIP_EXPIRED`.
+      tags: [training]
+      responses:
+        "204":
+          description: The exercise is not logged for that scheduled date
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/LogDateNotAllowed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/workouts/{scheduledDate}/attendance:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/ScheduledDate"
+    put:
+      operationId: setMemberAttendance
+      summary: Say whether the member attended the scheduled day, whether or not they checked off exercises
+      description: >-
+        Same callers and the same date rules as the check-off, with the day taken from the weekday of
+        `scheduledDate` in the active program: a date on which the program has no day is `422`
+        `LOG_DATE_NOT_ALLOWED`. A day counts as attended when this toggle is on or at least one of its exercises is
+        logged, so `attended` in the answer stays true while an exercise is logged whatever was sent. Any property not
+        listed in the body is `400`. An expired member is `403` `MEMBERSHIP_EXPIRED`.
+      tags: [training]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceRequest"
+      responses:
+        "200":
+          description: Whether the day counts as attended now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attendance"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/LogDateNotAllowed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/body:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getMemberBody
+      summary: The height and weights a member recorded
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read it; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. Every value is null until the
+        member sets it. It is a read, so an expired member may call it. The answer is sensitive and `no-store`.
+      tags: [body]
+      responses:
+        "200":
+          description: The body data of the member
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberBody"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateMemberBody
+      summary: Record the height and weights of the member
+      description: >-
+        Only the member writes it, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member,
+        in this gym or another, `404`. A property that is null or absent is left as it is (a value cannot be cleared). Numbers must be JSON
+        numbers, not strings. The height is from 80 to 250 cm and a weight from 20 to 400 kg, with at most two decimals; a value outside that, a
+        property not listed or a malformed body is `400` `VALIDATION_FAILED` and nothing changes. An expired member is
+        `403` `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBodyRequest"
+      responses:
+        "200":
+          description: The body data after the change
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberBody"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/photos:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: listMemberPhotos
+      summary: The progress photos of a member, newest first
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read them; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. At most the newest 200 photos are
+        returned (there is no paging yet). Each photo carries `url`, a signed URL valid for 10 minutes that reads it; it is a
+        credential, so the answer is `no-store`. Cache the image by `mediaId`, never by the URL. `takenAt` is an instant
+        in UTC; show it in the gym's timezone. It is a read, so an expired member may call it.
+      tags: [body]
+      responses:
+        "200":
+          description: The photos, newest first
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressPhotoList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: addMemberPhoto
+      summary: Attach an uploaded photo to the progress of the member
+      description: >-
+        Only the member writes, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member, in this
+        gym or another, `404`. `mediaId` must be a completed PROGRESS_PHOTO upload of the member (see `createMediaUpload`)
+        that no other photo uses, otherwise `400` `VALIDATION_FAILED`. The time of the photo is the server's: a `takenAt`, or
+        any property not listed, is `400`. `weightKg` is optional, from 20 to 400 with at most two decimals, and must be a
+        JSON number. An expired member is `403` `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPhotoRequest"
+      responses:
+        "201":
+          description: The photo that was added
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressPhoto"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/photos/{photoId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteMemberPhoto
+      summary: Delete a progress photo of the member
+      description: >-
+        Only the member deletes, their own photos: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member or a
+        photo that is not the member's `404`. The record and the stored file are removed. When the storage cannot remove the
+        file right then the record is still removed and the file is deleted later by the cleanup of unused uploads. A signed
+        URL issued before the delete keeps working until it expires (10 minutes). An expired member is `403`
+        `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      responses:
+        "204":
+          description: The photo was deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/membership:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -956,6 +1516,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/ProvisioningConflict"
+        "422":
+          $ref: "#/components/responses/UsernameRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /platform/users/{id}/password-reset:
@@ -1098,6 +1660,29 @@ components:
       schema:
         type: string
         format: uuid
+    ProgramId:
+      name: programId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ScheduledDate:
+      name: scheduledDate
+      in: path
+      required: true
+      description: The date of the plan the work fulfills, on the calendar of the gym; only today and yesterday are accepted.
+      schema:
+        type: string
+        format: date
+    ProgramExerciseId:
+      name: programExerciseId
+      in: path
+      required: true
+      description: The `id` of an exercise of a day of the member's active program (a `ProgramExercise`).
+      schema:
+        type: string
+        format: uuid
   headers:
     NoStore:
       description: Always `no-store`, because the body carries a password and must not be cached.
@@ -1135,6 +1720,28 @@ components:
           $ref: "#/components/schemas/MeGym"
         flags:
           $ref: "#/components/schemas/MeFlags"
+        membership:
+          $ref: "#/components/schemas/MeMembership"
+        activeProgramId:
+          type: [string, "null"]
+          format: uuid
+          description: >-
+            The program the member follows (the `isActive` one of their programs); absent for anybody but a MEMBER and for a
+            member who follows none; clients treat absent and null alike.
+    MeMembership:
+      type: object
+      description: >-
+        A member's membership, read on the calendar of their gym. Absent for anybody but a MEMBER. An expired member can still
+        read (`GET`); every write is refused with `MEMBERSHIP_EXPIRED`.
+      required: [validUntil, expired]
+      properties:
+        validUntil:
+          type: string
+          format: date
+          description: The last day the membership is valid, inclusive.
+        expired:
+          type: boolean
+          description: True once today, in the gym's timezone, is after `validUntil`.
     MeGym:
       type: object
       description: >-
@@ -1174,8 +1781,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -1193,8 +1802,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -1681,6 +2292,431 @@ components:
           description: >-
             `true` removes the media of the exercise. It cannot come with a `mediaId` (`400`). The removed media is
             deleted later by the cleanup of unused uploads.
+    ProgramExerciseRequest:
+      type: object
+      additionalProperties: false
+      required: [exerciseId, sets, reps]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id of an exercise this program already has in this very day, to keep it; absent for a new exercise.
+        exerciseId:
+          type: string
+          format: uuid
+          description: A global exercise or one of the caller's gym.
+        sets:
+          type: integer
+          minimum: 1
+          maximum: 20
+        reps:
+          type: integer
+          minimum: 1
+          maximum: 100
+    ProgramDayRequest:
+      type: object
+      additionalProperties: false
+      required: [weekday, label, exercises]
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: ISO weekday, Monday = 1. Distinct among the days of the program.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 50
+        exercises:
+          type: array
+          minItems: 1
+          maxItems: 30
+          description: In the order they are done.
+          items:
+            $ref: "#/components/schemas/ProgramExerciseRequest"
+    ProgramRequest:
+      type: object
+      additionalProperties: false
+      required: [name, daysPerWeek, days]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        daysPerWeek:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: Must equal the number of days.
+        days:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/ProgramDayRequest"
+    ActiveProgramRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        programId:
+          type: [string, "null"]
+          format: uuid
+          description: The program to follow, or null (or absent) to follow none.
+    ActiveProgram:
+      type: object
+      required: [programId, since]
+      properties:
+        programId:
+          type: [string, "null"]
+          format: uuid
+        since:
+          type: [string, "null"]
+          format: date
+          description: The day the program was chosen, a date on the calendar of the gym; null when there is no active program.
+    ProgramExercise:
+      type: object
+      required: [id, exerciseId, name, removed, sets, reps]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable across edits; what logs refer to.
+        exerciseId:
+          type: string
+          format: uuid
+        name:
+          type: [string, "null"]
+          description: The name in the gym's language.
+        removed:
+          type: boolean
+          description: True when the catalog retired the exercise; it stays in the program as history.
+        sets:
+          type: integer
+        reps:
+          type: integer
+    ProgramDay:
+      type: object
+      required: [id, weekday, label, exercises]
+      properties:
+        id:
+          type: string
+          format: uuid
+        weekday:
+          type: integer
+          description: ISO weekday, Monday = 1.
+        label:
+          type: string
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgramExercise"
+    ProgramSource:
+      type: string
+      enum: [TRAINER, SELF]
+    Program:
+      type: object
+      required: [id, memberId, createdBy, source, name, daysPerWeek, active, days]
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        createdBy:
+          type: [string, "null"]
+          format: uuid
+          description: The user who wrote it; null when that account no longer exists.
+        source:
+          $ref: "#/components/schemas/ProgramSource"
+        name:
+          type: string
+        daysPerWeek:
+          type: integer
+        active:
+          type: boolean
+          description: Whether the member follows this program.
+        days:
+          type: array
+          description: Ordered by weekday.
+          items:
+            $ref: "#/components/schemas/ProgramDay"
+    ProgramList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Program"
+    MemberBody:
+      type: object
+      required: [heightCm, startWeightKg, currentWeightKg, targetWeightKg]
+      properties:
+        heightCm:
+          type: [number, "null"]
+        startWeightKg:
+          type: [number, "null"]
+        currentWeightKg:
+          type: [number, "null"]
+        targetWeightKg:
+          type: [number, "null"]
+        avatarMediaId:
+          type: [string, "null"]
+          format: uuid
+          description: The media id of the member's avatar.
+        avatarUrl:
+          type: [string, "null"]
+          format: uri
+          description: >-
+            A signed URL that reads the avatar, valid for 10 minutes; null when the member has none. Cache the image by
+            `avatarMediaId`, never by this URL. It is a credential: do not log or share it.
+    UpdateBodyRequest:
+      type: object
+      additionalProperties: false
+      description: Values to set; a property that is null or absent is left as it is.
+      properties:
+        heightCm:
+          type: [number, "null"]
+          minimum: 80
+          maximum: 250
+        startWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        currentWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        targetWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        avatarMediaId:
+          type: [string, "null"]
+          format: uuid
+          description: >-
+            A completed AVATAR upload of the member (see `createMediaUpload`), otherwise `400`. Null or absent leaves
+            the avatar as it is; it cannot be cleared.
+    ProgressPhoto:
+      type: object
+      required: [id, mediaId, takenAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        mediaId:
+          type: string
+          format: uuid
+        takenAt:
+          type: string
+          format: date-time
+          description: When the server added the photo, in UTC.
+        weightKg:
+          type: [number, "null"]
+          description: The weight the member gave with the photo, when they did.
+        url:
+          type: [string, "null"]
+          format: uri
+          description: A signed URL that reads the photo, valid for 10 minutes. It is a credential, so do not log or share it.
+    ProgressPhotoList:
+      type: object
+      required: [items, truncated]
+      description: The newest 200 photos at most, newest first.
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/ProgressPhoto"
+        truncated:
+          type: boolean
+          description: True when the member has more photos than the 200 listed.
+    AddPhotoRequest:
+      type: object
+      additionalProperties: false
+      required: [mediaId]
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+          description: A completed PROGRESS_PHOTO upload of the member that no other photo uses.
+        weightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+    AttendanceRequest:
+      type: object
+      additionalProperties: false
+      required: [attended]
+      properties:
+        attended:
+          type: boolean
+    Attendance:
+      type: object
+      required: [scheduledDate, attended]
+      properties:
+        scheduledDate:
+          type: string
+          format: date
+        attended:
+          type: boolean
+          description: Whether the day counts as attended now, which is when the toggle is on or at least one exercise of it is logged.
+    LoggedExercise:
+      type: object
+      required: [scheduledDate, performedOn, programExerciseId, completed]
+      properties:
+        scheduledDate:
+          type: string
+          format: date
+        performedOn:
+          type: string
+          format: date
+          description: The date of the first log of that scheduled day, set by the server on the calendar of the gym; one day after `scheduledDate` for a make-up.
+        programExerciseId:
+          type: string
+          format: uuid
+        completed:
+          type: boolean
+          enum: [true]
+    WorkoutExercise:
+      type: object
+      required: [programExerciseId, exerciseId, name, sets, reps, completed]
+      properties:
+        programExerciseId:
+          type: string
+          format: uuid
+        exerciseId:
+          type: string
+          format: uuid
+        name:
+          type: [string, "null"]
+          description: The name in the language of the gym; null if the catalog lost the exercise.
+        sets:
+          type: integer
+        reps:
+          type: integer
+        completed:
+          type: boolean
+    WorkoutDay:
+      type: object
+      required: [scheduledDate, programDayId, label, attended, exercises]
+      properties:
+        scheduledDate:
+          type: string
+          format: date
+        programDayId:
+          type: string
+          format: uuid
+        label:
+          type: string
+        attended:
+          type: boolean
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutExercise"
+    WorkoutState:
+      type: string
+      enum: [SCHEDULED, REST_DAY, NO_PROGRAM]
+    TodayWorkout:
+      type: object
+      required: [date, state, programId, today, makeUp]
+      properties:
+        date:
+          type: string
+          format: date
+          description: Today on the calendar of the gym.
+        state:
+          $ref: "#/components/schemas/WorkoutState"
+        programId:
+          type: [string, "null"]
+          format: uuid
+          description: The active program; null when the member follows none.
+        today:
+          oneOf:
+            - $ref: "#/components/schemas/WorkoutDay"
+            - type: "null"
+        makeUp:
+          oneOf:
+            - $ref: "#/components/schemas/WorkoutDay"
+            - type: "null"
+    ProgressPeriodKind:
+      type: string
+      enum: [WEEK, MONTH]
+      default: WEEK
+    ProgressState:
+      type: string
+      enum: [OK, NO_PROGRAM, NO_PLAN]
+    ProgressPeriod:
+      type: object
+      required: [kind, from, to]
+      properties:
+        kind:
+          $ref: "#/components/schemas/ProgressPeriodKind"
+        from:
+          type: string
+          format: date
+          description: First day of the period (a Monday, or the first of the month).
+        to:
+          type: string
+          format: date
+          description: Last day of the period, included (a Sunday, or the last of the month).
+    MemberProgress:
+      type: object
+      required: [period, programId, state, planned, executed, percent, plannedDays, attendedDays]
+      properties:
+        period:
+          $ref: "#/components/schemas/ProgressPeriod"
+        programId:
+          type: [string, "null"]
+          format: uuid
+          description: The active program; null when the member follows none.
+        state:
+          $ref: "#/components/schemas/ProgressState"
+        planned:
+          type: integer
+          minimum: 0
+        executed:
+          type: integer
+          minimum: 0
+          description: Reported as counted, so it may be more than `planned` when `percent` is capped.
+        percent:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+          description: Null unless `state` is `OK`.
+        plannedDays:
+          type: integer
+          minimum: 0
+        attendedDays:
+          type: integer
+          minimum: 0
+    TrainerMember:
+      type: object
+      required: [memberId, username, displayName, monthlyProgress]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        monthlyProgress:
+          oneOf:
+            - $ref: "#/components/schemas/MemberProgress"
+            - type: "null"
+          description: Null unless `include=monthlyProgress` was requested.
+    TrainerMemberList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/TrainerMember"
     ExerciseTranslation:
       type: object
       additionalProperties: false
@@ -1814,6 +2850,69 @@ components:
         code:
           type: string
           enum: [TOO_MANY_PENDING_UPLOADS]
+    TooManyPasswordAttemptsProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 429 by `changeMyPassword` when the caller used up the attempts
+        of the current window. It has its own `code` enum so that `ErrorCode` stays closed. Same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [TOO_MANY_PASSWORD_ATTEMPTS]
+    TooManyProgramsProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 409 by `createMemberProgram` when the member already has the most
+        programs of that source they may have. It has its own `code` enum so that `ErrorCode` stays closed.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [TOO_MANY_PROGRAMS]
+    LogDateNotAllowedProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 422 by the workout logging operations when the scheduled date is
+        not one the member may record. It has its own `code` enum so that `ErrorCode` stays closed.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [LOG_DATE_NOT_ALLOWED]
     ErrorCode:
       type: string
       description: Stable machine-readable error code; clients switch on this, never on `detail`.
@@ -1885,6 +2984,28 @@ components:
         code:
           type: string
           enum: [USERNAME_TAKEN, IDEMPOTENCY_KEY_REUSED]
+    UsernameRejectedProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 422 by `createUser` and `createGymAdmin` when the identity
+        provider refuses the username (for example a character it does not accept) although it passed the request
+        pattern. Nothing is created. Own `code` enum so that `ErrorCode` stays closed; same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [USERNAME_REJECTED]
     PasswordRejectedProblem:
       type: object
       description: >-
@@ -1991,6 +3112,24 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/TooManyPendingUploadsProblem"
+    TooManyPrograms:
+      description: The member already has 20 non-deleted programs of that source; delete one first
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/TooManyProgramsProblem"
+    LogDateNotAllowed:
+      description: The scheduled date is not today or yesterday on the gym's calendar, is not the weekday of the exercise's day, or is before the program was chosen
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/LogDateNotAllowedProblem"
+    UsernameRejected:
+      description: The identity provider refuses the username (character set or length); nothing was created and a different username may be tried
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/UsernameRejectedProblem"
     PasswordRejected:
       description: The identity provider refused the new password; the problem `detail` states why
       content:
@@ -2007,6 +3146,18 @@ components:
             oneOf:
               - $ref: "#/components/schemas/CurrentPasswordInvalidProblem"
               - $ref: "#/components/schemas/PasswordRejectedProblem"
+    TooManyPasswordAttempts:
+      description: The caller used up the password change attempts of the current window; retry after the indicated delay
+      headers:
+        Retry-After:
+          description: Seconds until the window ends
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/TooManyPasswordAttemptsProblem"
     ServiceUnavailable:
       description: A dependency is temporarily unavailable; retry after the indicated delay
       headers:

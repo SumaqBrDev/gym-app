@@ -12,6 +12,9 @@ sealed interface CreateUserResult {
 
     /** The provider already holds a user with this username. */
     data object UsernameTaken : CreateUserResult
+
+    /** The provider refuses the username itself (character set or length); retrying with the same one cannot succeed. Nothing was created at the provider. */
+    data object UsernameRejected : CreateUserResult
 }
 
 /** Outcome of setting a user's password in the identity provider; transport failures are exceptions instead. */
@@ -39,7 +42,14 @@ data class ProviderUser(val providerUserId: String, val externalId: String?)
  * credentials, unexpected response). The call may or may not have taken effect on the provider.
  * Messages never contain credentials.
  */
-class IdentityProviderUnavailableException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+open class IdentityProviderUnavailableException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
+/**
+ * The provider is reachable but configured in a way this platform cannot work with (for example it requires an email
+ * the platform never sends). It is our configuration, not the caller's fault, so callers treat it like any
+ * unavailability (a 5xx); the message names the fix and holds no credentials.
+ */
+class IdentityProviderMisconfiguredException(message: String) : IdentityProviderUnavailableException(message)
 
 /**
  * Outbound port to the system that authenticates users (Clerk). Our own database stays the source
