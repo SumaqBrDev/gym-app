@@ -14,6 +14,11 @@ spring:
   jpa:
     open-in-view: false
 
+gym:
+  database:
+    # How gym_app password is sent: scram-verifier (default) or plaintext (Neon refuses verifiers; needs sslmode=require).
+    app-password-format: ${DB_APP_PASSWORD_FORMAT:scram-verifier}
+
 management:
   endpoints:
     # Health only, on the main port: the container healthcheck and the reverse proxy use it. Everything else stays off.
