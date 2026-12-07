@@ -138,6 +138,34 @@ class ExerciseDescriptionMigrationTest {
         }
     }
 
+    private fun assertThreeRowsSkippedFor(enName: String, setup: (Connection) -> Unit) {
+        container().use { c ->
+            TestRoles.provisionOwner(c)
+            flyway(c, "16").migrate()
+            system(c).use(setup)
+
+            val notice = runScript(c)
+
+            assertTrue(notice.contains("rewritten: 57, skipped (edited or unmatched): 3"), notice)
+            locales.forEach { locale -> assertTrue(notice.contains("skipped en_name=$enName locale=$locale"), notice) }
+            system(c).use { conn -> assertTrue(description(conn, "en", "Steady run").contains("\n\n")) }
+        }
+    }
+
+    @Test
+    fun `skips and names the three rows of an exercise whose english name was renamed`() =
+        assertThreeRowsSkippedFor("Plank") { conn ->
+            conn.createStatement().use { it.execute("update exercise_translation set name = 'Forearm plank' where locale = 'en' and name = 'Plank'") }
+        }
+
+    @Test
+    fun `skips and names the three rows of an archived exercise`() =
+        assertThreeRowsSkippedFor("Crunch") { conn ->
+            conn.createStatement().use {
+                it.execute("update exercise set archived_at = now() where id in (select exercise_id from exercise_translation where locale = 'en' and name = 'Crunch')")
+            }
+        }
+
     @Test
     fun `running the script a second time changes nothing`() {
         container().use { c ->

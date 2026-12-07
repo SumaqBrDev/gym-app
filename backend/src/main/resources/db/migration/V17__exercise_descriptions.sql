@@ -4,8 +4,8 @@
 -- Keep this migration transactional; do not set executeInTransaction=false: it lifts FORCE RLS for its own statements and
 -- relies on the transaction ending with it back on.
 -- Each row is matched by the English name against exactly one active global exercise and is rewritten only while its
--- description still equals the V10 text, so a description edited by a SUPERADMIN is never overwritten. The NOTICE reports
--- how many of the 60 rows were skipped.
+-- description still equals the V10 text, so a description edited by a SUPERADMIN is never overwritten. One NOTICE names each skipped
+-- row and a final one reports how many of the 60 were rewritten and skipped.
 alter table exercise no force row level security;
 alter table exercise_translation no force row level security;
 
@@ -39,7 +39,7 @@ Trabalha principalmente o peitoral, a parte da frente dos ombros e o tríceps, e
         ('Push-up', 'es', 'Empuje con el peso del cuerpo desde el suelo.',
 'Colócate en plancha alta con las manos un poco más abiertas que los hombros, los dedos separados y el cuerpo en línea recta desde la cabeza hasta los talones. Aprieta los glúteos y activa el abdomen para que la cadera no se hunda.
 
-Inhala y flexiona los codos para bajar el pecho hacia el suelo, manteniéndolos a unos 45 grados del torso. Detente cuando el pecho quede a un puño del suelo, exhala y empuja el suelo hasta estirar los brazos. Si te resulta muy difícil, apoya las manos en un banco o las rodillas en el suelo; si es muy fácil, eleva los pies o haz una pausa abajo.
+Inhala y flexiona los codos para bajar el pecho hacia el suelo, manteniéndolos a unos 45 grados del torso. Baja hasta que el pecho quede a pocos centímetros del suelo (o lo roce ligeramente), exhala y empuja el suelo hasta estirar los brazos. Si te resulta muy difícil, apoya las manos en un banco o las rodillas en el suelo; si es muy fácil, eleva los pies o haz una pausa abajo.
 
 Los errores frecuentes son hundir la zona lumbar, elevar la cadera, abrir demasiado los codos, dejar caer la cabeza y no completar el recorrido.
 
@@ -47,7 +47,7 @@ El ejercicio trabaja el pecho, la parte frontal del hombro y el tríceps, mientr
         ('Push-up', 'en', 'Bodyweight press from the floor.',
 'Start in a high plank with your hands slightly wider than your shoulders, fingers spread, and your body forming a straight line from head to heels. Squeeze your glutes and brace your abdomen so your hips do not sag.
 
-Inhale and bend your elbows to lower your chest toward the floor, keeping them about 45 degrees from your torso. Stop when your chest is a fist''s width from the floor, then exhale and press the floor away until your arms are straight. If this is too hard, place your hands on a bench or drop to your knees; if it is too easy, raise your feet or add a pause at the bottom.
+Inhale and bend your elbows to lower your chest toward the floor, keeping them about 45 degrees from your torso. Lower until your chest is a couple of centimeters (about an inch) from the floor, then exhale and press the floor away until your arms are straight. If this is too hard, place your hands on a bench or drop to your knees; if it is too easy, raise your feet or add a pause at the bottom.
 
 Common mistakes are a sagging lower back, hips piking up, flared elbows, a head that drops forward, and partial range of motion.
 
@@ -55,7 +55,7 @@ The movement works the chest, the front of the shoulders and the triceps, while 
         ('Push-up', 'pt-BR', 'Empurrada com o peso do corpo a partir do chão.',
 'Fique em prancha alta com as mãos um pouco mais abertas que os ombros, os dedos separados e o corpo em linha reta da cabeça aos calcanhares. Contraia os glúteos e ative o abdômen para que o quadril não afunde.
 
-Inspire e flexione os cotovelos para descer o peito em direção ao chão, mantendo-os a cerca de 45 graus do tronco. Pare quando o peito estiver a um punho de distância do chão, expire e empurre o chão até estender os braços. Se estiver difícil, apoie as mãos em um banco ou os joelhos no chão; se estiver fácil, eleve os pés ou faça uma pausa embaixo.
+Inspire e flexione os cotovelos para descer o peito em direção ao chão, mantendo-os a cerca de 45 graus do tronco. Desça até o peito ficar a poucos centímetros do chão, expire e empurre o chão até estender os braços. Se estiver difícil, apoie as mãos em um banco ou os joelhos no chão; se estiver fácil, eleve os pés ou faça uma pausa embaixo.
 
 Os erros frequentes são afundar a lombar, empinar o quadril, abrir demais os cotovelos, deixar a cabeça cair e não completar a amplitude.
 
@@ -63,7 +63,7 @@ O exercício trabalha o peitoral, a parte da frente dos ombros e o tríceps, enq
         ('Dumbbell fly', 'es', 'Apertura de brazos acostado con mancuernas.',
 'Acuéstate en un banco plano con una mancuerna en cada mano, los pies en el suelo y los omóplatos apoyados en el banco. Sostén las pesas sobre el pecho con las palmas enfrentadas y una ligera flexión de codos que se mantiene fija durante toda la serie.
 
-Inhala y abre los brazos en un arco amplio hasta sentir un estiramiento cómodo en el pecho, con las mancuernas a la altura del banco. Luego exhala y júntalas de nuevo siguiendo el mismo arco, como si abrazaras un tronco grande, sin que las pesas choquen entre sí.
+Inhala y abre los brazos en un arco amplio hasta sentir un estiramiento cómodo en el pecho, con las mancuernas a la altura del banco. Luego exhala y júntalas de nuevo siguiendo el mismo arco, como si abrazaras un árbol grande, sin que las pesas choquen entre sí.
 
 Los errores habituales son usar demasiado peso, flexionar y extender los codos hasta convertir el movimiento en un press, bajar los brazos muy por debajo del banco y forzar el hombro, o arquear la espalda. Elige una carga ligera y prioriza el control.
 
@@ -125,7 +125,7 @@ Common mistakes are rounding the lower back, standing up with each repetition to
 
 The row works the lats, the middle back and the rear shoulders, with the biceps assisting and the spinal erectors, glutes and hamstrings holding the hinge position.'),
         ('Barbell row', 'pt-BR', 'Puxada horizontal com o tronco inclinado.',
-'Posicione os pés na largura do quadril com a barra sobre o meio dos pés. Incline o tronco a partir do quadril, com os joelhos levemente flexionados, até cerca de 45 graus em relação ao chão; segure a barra um pouco mais aberto que os ombros e mantenha a coluna neutra e o pescoço alinhado.
+'Posicione os pés na largura do quadril com a barra sobre o meio dos pés. Incline o tronco a partir do quadril, com os joelhos levemente flexionados, até cerca de 45 graus em relação ao chão; segure a barra com as mãos um pouco mais abertas que os ombros e mantenha a coluna neutra e o pescoço alinhado.
 
 Ative o abdômen e expire ao puxar a barra em direção às costelas inferiores, levando os cotovelos para trás e aproximando as escápulas. Faça uma pausa curta, inspire e desça a barra com controle até estender os braços, sem subir nem descer o tronco.
 
@@ -187,7 +187,7 @@ Exhala y eleva ambos brazos hacia los lados, guiando el movimiento con los codos
 
 Los errores más comunes son balancear las pesas con todo el cuerpo, encoger los hombros hacia las orejas, subir las manos por encima de los codos, usar demasiado peso y girar los pulgares bruscamente hacia abajo. Es mejor un peso ligero con técnica estricta que uno pesado con impulso.
 
-El ejercicio trabaja sobre todo la porción lateral del hombro, con ayuda de la espalda alta y de los músculos de la parte superior del hombro.'),
+El ejercicio trabaja sobre todo la porción lateral del hombro, con ayuda del supraespinoso y la parte superior del trapecio.'),
         ('Lateral raise', 'en', 'Sideways arm raise with dumbbells.',
 'Stand tall with your feet hip width apart, a dumbbell in each hand at your sides, palms facing in. Keep a slight bend in your elbows, your shoulders relaxed and your core braced so you do not lean to either side.
 
@@ -195,13 +195,13 @@ Exhale and raise both arms out to the sides, leading with the elbows rather than
 
 Common mistakes are swinging the weights with the whole body, shrugging the shoulders toward the ears, raising the hands above the elbows, going too heavy, and turning the thumbs sharply downward. A light weight with strict form works better than a heavy weight with momentum.
 
-The exercise works mainly the lateral part of the shoulder, with the upper back and the muscles at the top of the shoulders assisting.'),
+The exercise works mainly the lateral part of the shoulder, with the supraspinatus and upper trapezius assisting.'),
         ('Lateral raise', 'pt-BR', 'Elevação lateral dos braços com halteres.',
 'Fique em pé com os pés na largura do quadril e um halter em cada mão ao lado do corpo, com as palmas voltadas para dentro. Mantenha uma leve flexão nos cotovelos, os ombros relaxados e o abdômen firme para não se inclinar para nenhum dos lados.
 
 Expire e eleve os dois braços para os lados, conduzindo o movimento pelos cotovelos e não pelas mãos, até que os braços fiquem quase paralelos ao chão. Faça uma breve pausa no alto, inspire e desça os halteres devagar, em pelo menos dois segundos, até voltar às laterais do corpo.
 
-Os erros mais comuns são balançar os pesos com o corpo todo, encolher os ombros em direção às orelhas, subir as mãos acima dos cotovelos, usar carga demais e girar os polegares bruscamente para baixo. Vale mais um peso leve com técnica rigorosa do que um peso alto com impulso.
+Os erros mais comuns são balançar os pesos com o corpo todo, encolher os ombros em direção às orelhas, subir as mãos acima dos cotovelos, usar carga demais e girar os polegares bruscamente para baixo. Vale mais um peso leve com técnica rigorosa do que uma carga pesada com impulso.
 
 O exercício trabalha principalmente a porção lateral do ombro, com ajuda da parte alta das costas e dos músculos do topo do ombro.'),
         ('Biceps curl', 'es', 'Flexión de codo con mancuernas.',
@@ -229,7 +229,7 @@ Os erros frequentes são balançar o corpo para subir o peso, adiantar os cotove
 
 A rosca trabalha o bíceps e o braquial, com ajuda dos músculos do antebraço, enquanto os ombros e o abdômen mantêm o corpo parado.'),
         ('Triceps pushdown', 'es', 'Extensión de codo en polea alta.',
-'Colócate de pie frente a una polea alta con una barra recta o una cuerda, los pies a la anchura de la cadera y una leve inclinación del tronco desde la cadera. Sujeta el accesorio con los codos pegados a los costados y flexionados a unos 90 grados, los hombros abajo y el abdomen firme.
+'Colócate de pie frente a una polea alta con la barra o la cuerda, los pies a la anchura de la cadera y una leve inclinación del tronco desde la cadera. Sujeta el accesorio con los codos pegados a los costados y flexionados a unos 90 grados, los hombros abajo y el abdomen firme.
 
 Exhala y empuja el accesorio hacia abajo hasta extender por completo los codos, apretando el tríceps al final. Mantén los brazos quietos para que solo se muevan los antebrazos. Luego inhala y deja subir el agarre de forma controlada hasta que los antebrazos pasen ligeramente la horizontal, sin que los codos se despeguen.
 
@@ -245,11 +245,11 @@ Common mistakes are letting the elbows flare or drift forward, leaning over the 
 
 The exercise isolates the three heads of the triceps, with the forearms and the core working to stabilize.'),
         ('Triceps pushdown', 'pt-BR', 'Extensão de cotovelo na polia alta.',
-'Fique em pé de frente para uma polia alta com uma barra reta ou uma corda, com os pés na largura do quadril e uma leve inclinação do tronco a partir do quadril. Segure o acessório com os cotovelos junto ao corpo e flexionados a cerca de 90 graus, os ombros para baixo e o abdômen firme.
+'Fique em pé de frente para uma polia alta com a barra ou a corda, com os pés na largura do quadril e uma leve inclinação do tronco a partir do quadril. Segure o acessório com os cotovelos junto ao corpo e flexionados a cerca de 90 graus, os ombros para baixo e o abdômen firme.
 
 Expire e empurre o acessório para baixo até estender completamente os cotovelos, contraindo o tríceps no final. Mantenha os braços parados para que apenas os antebraços se movam. Depois inspire e deixe a pegada subir de forma controlada até os antebraços passarem um pouco da horizontal, sem que os cotovelos se soltem.
 
-Os erros habituais são abrir os cotovelos ou levá-los à frente, inclinar-se sobre a barra para empurrar com o peso do corpo, usar impulso, dobrar os punhos e não chegar à extensão completa. Se precisar mover o tronco, reduza a carga.
+Os erros habituais são abrir os cotovelos ou levar os cotovelos para a frente, inclinar-se sobre a barra para empurrar com o peso do corpo, usar impulso, dobrar os punhos e não chegar à extensão completa. Se precisar mover o tronco, reduza a carga.
 
 O exercício isola as três cabeças do tríceps, enquanto os antebraços e o abdômen estabilizam.'),
         ('Crunch', 'es', 'Flexión de tronco acostado.',
@@ -283,7 +283,7 @@ Aprieta los glúteos, contrae el abdomen como si fueras a recibir un golpe suave
 
 Los errores frecuentes son dejar caer la cadera, elevarla demasiado, encoger los hombros, contener la respiración, mirar al frente forzando el cuello y seguir cuando la técnica se pierde. Apoya las rodillas o acorta la serie si no logras mantener la línea recta.
 
-La plancha trabaja los músculos profundos del abdomen, los oblicuos y los glúteos, con ayuda de los hombros y de la musculatura que recorre la columna.'),
+La plancha trabaja el recto abdominal, los músculos profundos del abdomen, los oblicuos y los glúteos, con ayuda de los hombros y de la musculatura que recorre la columna.'),
         ('Plank', 'en', 'Hold the body straight resting on the forearms.',
 'Place your forearms on the floor with your elbows directly under your shoulders and your feet hip width apart, resting on your toes. Lift your body into a straight line from head to heels, with your gaze toward the floor and your neck relaxed.
 
@@ -291,7 +291,7 @@ Squeeze your glutes, tighten your abdomen as if bracing for a light punch, and p
 
 Common mistakes are letting the hips sag, lifting them too high, shrugging the shoulders, holding the breath, looking forward and straining the neck, and continuing after the form breaks down. Drop to your knees or shorten the set if you cannot keep a straight line.
 
-The plank works the deep abdominal muscles, the obliques and the glutes, with the shoulders and the muscles along the spine helping to hold the position.'),
+The plank works the rectus abdominis, the deep abdominal muscles, the obliques and the glutes, with the shoulders and the muscles along the spine helping to hold the position.'),
         ('Plank', 'pt-BR', 'Manter o corpo reto apoiado nos antebraços.',
 'Apoie os antebraços no chão com os cotovelos logo abaixo dos ombros e os pés na largura do quadril, apoiados nas pontas. Eleve o corpo até formar uma linha reta da cabeça aos calcanhares, com o olhar voltado para o chão e o pescoço relaxado.
 
@@ -299,11 +299,11 @@ Contraia os glúteos, tensione o abdômen como se fosse receber um soco leve e p
 
 Os erros frequentes são deixar o quadril cair, elevá-lo demais, encolher os ombros, prender a respiração, olhar para a frente forçando o pescoço e continuar quando a técnica se perde. Apoie os joelhos ou reduza a série se não conseguir manter a linha reta.
 
-A prancha trabalha os músculos profundos do abdômen, os oblíquos e os glúteos, com ajuda dos ombros e da musculatura ao longo da coluna.'),
+A prancha trabalha o reto abdominal, os músculos profundos do abdômen, os oblíquos e os glúteos, com ajuda dos ombros e da musculatura ao longo da coluna.'),
         ('Back squat', 'es', 'Flexión de cadera y rodillas con la barra a la espalda.',
 'Apoya la barra sobre la parte alta de la espalda, en los músculos justo debajo de la base del cuello, con las manos algo más abiertas que los hombros. Sácala del soporte, da un paso atrás y coloca los pies a la anchura de los hombros, con las puntas ligeramente hacia fuera. Activa el abdomen y mantén el pecho alto.
 
-Toma una respiración profunda y siéntate hacia abajo y un poco hacia atrás, flexionando cadera y rodillas a la vez, con las rodillas en la dirección de las puntas de los pies. Baja hasta que los muslos queden al menos paralelos al suelo, o hasta donde puedas sin perder la columna neutra. Exhala al subir empujando con todo el pie, con la barra sobre la mitad del pie.
+Toma una respiración profunda y siéntate hacia abajo y un poco hacia atrás, flexionando cadera y rodillas a la vez, con las rodillas en la dirección de las puntas de los pies. Baja hasta que los muslos queden al menos paralelos al suelo, o hasta donde puedas sin perder la columna neutra. Empuja con todo el pie para subir y exhala al superar el punto más difícil o arriba, con la barra sobre la mitad del pie.
 
 Los errores habituales son meter las rodillas hacia dentro, despegar los talones, redondear la zona lumbar abajo, inclinarse demasiado hacia delante y rebotar en el punto más bajo. Con cargas altas, usa topes de seguridad.
 
@@ -311,7 +311,7 @@ La sentadilla trabaja los cuádriceps y los glúteos, con apoyo de los isquiotib
         ('Back squat', 'en', 'Hip and knee flexion with the bar on the back.',
 'Set the bar on your upper back, resting on the muscles just below the base of the neck, with your hands gripping it slightly wider than your shoulders. Unrack it, step back and place your feet about shoulder width apart with your toes turned slightly outward. Brace your abdomen and keep your chest up.
 
-Take a deep breath and sit down and slightly back, bending hips and knees together while your knees track in line with your toes. Descend until your thighs are at least parallel to the floor or as deep as you can while keeping your spine neutral. Exhale as you drive through the whole foot to stand up, keeping the bar over the middle of your feet.
+Take a deep breath and sit down and slightly back, bending hips and knees together while your knees track in line with your toes. Descend until your thighs are at least parallel to the floor or as deep as you can while keeping your spine neutral. Drive through the whole foot to stand up, exhaling after you pass the sticking point or at the top, with the bar over the middle of your feet.
 
 Common mistakes are knees caving inward, heels lifting, rounding the lower back at the bottom, leaning forward too much, and bouncing out of the hole. Use safety bars when training heavy.
 
@@ -319,7 +319,7 @@ The squat works the quadriceps and the glutes, with the hamstrings, adductors, l
         ('Back squat', 'pt-BR', 'Flexão de quadril e joelhos com a barra nas costas.',
 'Apoie a barra na parte alta das costas, sobre os músculos logo abaixo da base do pescoço, com as mãos um pouco mais abertas que os ombros. Retire-a do suporte, dê um passo para trás e posicione os pés na largura dos ombros, com as pontas levemente voltadas para fora. Ative o abdômen e mantenha o peito erguido.
 
-Faça uma inspiração profunda e sente-se para baixo e um pouco para trás, flexionando quadril e joelhos ao mesmo tempo, com os joelhos alinhados às pontas dos pés. Desça até as coxas ficarem pelo menos paralelas ao chão, ou até onde conseguir sem perder a coluna neutra. Expire ao subir, empurrando com o pé inteiro, com a barra sobre o meio dos pés.
+Faça uma inspiração profunda e sente-se para baixo e um pouco para trás, flexionando quadril e joelhos ao mesmo tempo, com os joelhos alinhados às pontas dos pés. Desça até as coxas ficarem pelo menos paralelas ao chão, ou até onde conseguir sem perder a coluna neutra. Empurre com o pé inteiro para subir e expire ao passar do ponto mais difícil ou no topo, com a barra sobre o meio dos pés.
 
 Os erros habituais são deixar os joelhos caírem para dentro, tirar os calcanhares do chão, arredondar a lombar embaixo, inclinar-se demais para a frente e quicar no ponto mais baixo. Com cargas altas, use os apoios de segurança.
 
@@ -327,7 +327,7 @@ O agachamento trabalha o quadríceps e os glúteos, com apoio dos posteriores de
         ('Leg press', 'es', 'Empuje de piernas en máquina inclinada.',
 'Siéntate en la máquina con la espalda y la cadera bien apoyadas en el respaldo y coloca los pies en la plataforma a la anchura de los hombros, con las puntas ligeramente abiertas. Libera los seguros, sujeta las asas laterales y extiende las piernas sin bloquear las rodillas.
 
-Inhala y baja la plataforma despacio flexionando las rodillas hasta acercarlas al pecho, con los muslos formando al menos 90 grados y la zona lumbar y la cadera pegadas al asiento. Luego exhala y empuja con todo el pie hasta volver al inicio, deteniéndote justo antes de bloquear las rodillas.
+Inhala y baja la plataforma despacio hasta que las rodillas formen unos 90 grados, sin llegar a que la pelvis se despegue del respaldo, con la zona lumbar apoyada. Luego exhala y empuja con todo el pie hasta volver al inicio, deteniéndote justo antes de bloquear las rodillas.
 
 Los errores más comunes son bajar tanto que la pelvis se despega del respaldo, bloquear las rodillas arriba, dejar que se junten hacia dentro, levantar los talones y cargar más peso del que puedes controlar. Nunca apoyes las manos en las rodillas para empujar.
 
@@ -335,7 +335,7 @@ La prensa trabaja los cuádriceps y los glúteos, con ayuda de los isquiotibiale
         ('Leg press', 'en', 'Leg push on an inclined machine.',
 'Sit in the machine with your back and hips firmly against the pad and place your feet on the platform about shoulder width apart, toes slightly turned out. Release the safety handles, hold the side grips and extend your legs without locking the knees.
 
-Inhale and lower the platform slowly by bending your knees until they approach your chest and your thighs are at least at a 90-degree angle, keeping your lower back and hips flat on the seat. Then exhale and push through your whole foot to return to the start, stopping just before your knees lock.
+Inhale and lower the platform slowly until your knees reach about 90 degrees, no deeper than your hips can stay flat on the seat, keeping your lower back against the backrest. Then exhale and push through your whole foot to return to the start, stopping just before your knees lock.
 
 Common mistakes are lowering the platform so far that the pelvis curls off the pad, locking the knees at the top, letting the knees cave in, lifting the heels, and loading more weight than you can control. Never rest your hands on your knees to push.
 
@@ -343,7 +343,7 @@ The leg press works the quadriceps and the glutes, with the hamstrings and calve
         ('Leg press', 'pt-BR', 'Empurrada de pernas em máquina inclinada.',
 'Sente-se na máquina com as costas e o quadril bem apoiados no encosto e coloque os pés na plataforma, na largura dos ombros, com as pontas levemente abertas. Solte as travas de segurança, segure as alças laterais e estenda as pernas sem travar os joelhos.
 
-Inspire e desça a plataforma devagar flexionando os joelhos até aproximá-los do peito, com as coxas formando pelo menos 90 graus e a lombar e o quadril colados ao assento. Depois expire e empurre com o pé inteiro até voltar à posição inicial, parando pouco antes de travar os joelhos.
+Inspire e desça a plataforma devagar até os joelhos formarem cerca de 90 graus, sem deixar o quadril sair do encosto, mantendo a lombar apoiada. Depois expire e empurre com o pé inteiro até voltar à posição inicial, parando pouco antes de travar os joelhos.
 
 Os erros mais comuns são descer tanto que a pelve se descola do encosto, travar os joelhos no topo, deixá-los cair para dentro, levantar os calcanhares e usar mais carga do que consegue controlar. Nunca apoie as mãos nos joelhos para empurrar.
 
@@ -373,21 +373,21 @@ Os erros frequentes são arredondar as costas, transformar o movimento em um aga
 
 Trabalha os posteriores de coxa e os glúteos, enquanto os eretores da espinha, a parte alta das costas e os antebraços sustentam a posição.'),
         ('Leg curl', 'es', 'Flexión de rodilla en máquina.',
-'Ajusta la máquina para que el rodillo quede justo sobre los talones y las rodillas coincidan con el eje de giro. Acuéstate boca abajo o siéntate, según el modelo, sujeta las asas y mantén la cadera apoyada en el respaldo.
+'Ajusta la máquina para que el rodillo quede justo por encima de los talones y las rodillas coincidan con el eje de giro. Acuéstate boca abajo o siéntate, según el modelo, sujeta las asas y mantén la cadera apoyada en el respaldo.
 
 Exhala y flexiona las rodillas para llevar el rodillo hacia los glúteos, apretando los isquiotibiales al final del movimiento. Haz una pausa breve, inhala y deja volver el rodillo despacio, en unos tres segundos, hasta casi estirar las piernas, sin apoyar las pesas entre repeticiones.
 
 Los errores comunes son levantar la cadera del banco, usar impulso, cargar demasiado peso, acortar el recorrido y soltar el peso en la bajada. Si la cadera se eleva, reduce la carga.
 
-El curl femoral aísla los isquiotibiales, con una pequeña ayuda de las pantorrillas al final del movimiento.'),
+El curl femoral aísla los isquiotibiales, con ayuda de las pantorrillas.'),
         ('Leg curl', 'en', 'Knee flexion on a machine.',
-'Adjust the machine so the pad rests just above your heels and your knees line up with the machine''s axis of rotation. Lie face down or sit, depending on the model, hold the handles and keep your hips pressed against the pad.
+'Adjust the machine so the pad rests just above your heels and your knees line up with the machine''s axis of rotation. Lie face down or sit, depending on the model, hold the handles and keep your hips pressed against the seat or bench.
 
 Exhale and bend your knees to bring the pad toward your glutes, squeezing the hamstrings at the end of the movement. Pause for a moment, then inhale and let the pad return slowly over about three seconds until your legs are almost straight, without letting the weight stack touch down between repetitions.
 
 Common mistakes are lifting the hips off the bench, using momentum, going too heavy, cutting the range of motion short, and letting the weight drop on the way down. If your hips rise, lighten the load.
 
-The leg curl isolates the hamstrings, with the calves assisting a little at the end of the movement.'),
+The leg curl isolates the hamstrings, with help from the calves.'),
         ('Leg curl', 'pt-BR', 'Flexão de joelho na máquina.',
 'Ajuste a máquina para que o rolo fique logo acima dos calcanhares e os joelhos coincidam com o eixo de rotação. Deite de bruços ou sente-se, conforme o modelo, segure as alças e mantenha o quadril apoiado no encosto.
 
@@ -395,7 +395,7 @@ Expire e flexione os joelhos para levar o rolo em direção aos glúteos, contra
 
 Os erros comuns são levantar o quadril do banco, usar impulso, carregar peso demais, encurtar a amplitude e soltar o peso na descida. Se o quadril subir, reduza a carga.
 
-A mesa flexora isola os posteriores de coxa, com uma pequena ajuda das panturrilhas no final do movimento.'),
+A mesa flexora isola os posteriores de coxa, com ajuda das panturrilhas.'),
         ('Hip thrust', 'es', 'Extensión de cadera con la espalda apoyada en un banco.',
 'Siéntate en el suelo con la parte alta de la espalda apoyada en el borde de un banco estable, la barra sobre la cadera con una almohadilla para mayor comodidad y los pies en el suelo, a la anchura de la cadera. Flexiona las rodillas de modo que las espinillas queden verticales arriba y recoge ligeramente la barbilla.
 
@@ -445,7 +445,7 @@ Os erros mais comuns são quicar embaixo, usar amplitude curta, flexionar os joe
 
 O exercício trabalha os músculos da panturrilha, principalmente o gastrocnêmio, com ajuda do sóleo, sobretudo quando os joelhos estão um pouco flexionados.'),
         ('Kettlebell swing', 'es', 'Balanceo explosivo de cadera con una kettlebell.',
-'Colócate con los pies algo más abiertos que los hombros y la kettlebell en el suelo, unos 30 centímetros delante de ti. Inclina el tronco desde la cadera con la espalda plana, toma el asa con ambas manos y lleva la pesa hacia atrás entre las piernas, como un pase de fútbol americano.
+'Colócate con los pies algo más abiertos que los hombros y la kettlebell en el suelo, unos 30 centímetros delante de ti. Inclina el tronco desde la cadera con la espalda plana, toma el asa con ambas manos y lleva la pesa hacia atrás, como si pasaras un balón hacia atrás entre las piernas.
 
 Exhala con fuerza mientras empujas la cadera hacia delante y te pones de pie, dejando que el impulso de la cadera, y no de los brazos, lleve la kettlebell hasta la altura del pecho. Arriba, los glúteos y el abdomen están firmes y los brazos relajados. Inhala mientras la pesa cae y guíala de vuelta entre los muslos, flexionando otra vez la cadera para la siguiente repetición.
 
@@ -461,7 +461,7 @@ Common mistakes are squatting instead of hinging, lifting the bell with the arms
 
 The swing works the glutes, the hamstrings and the lower back, with the core, shoulders and grip also engaged.'),
         ('Kettlebell swing', 'pt-BR', 'Balanço explosivo do quadril com um kettlebell.',
-'Posicione os pés um pouco mais abertos que os ombros, com o kettlebell no chão, cerca de 30 centímetros à frente. Incline o tronco a partir do quadril com as costas retas, segure a alça com as duas mãos e lance o peso para trás, entre as pernas, como um passe de futebol americano.
+'Posicione os pés um pouco mais abertos que os ombros, com o kettlebell no chão, cerca de 30 centímetros à frente. Incline o tronco a partir do quadril com as costas retas, segure a alça com as duas mãos e lance o peso para trás, como se passasse uma bola para trás, entre as pernas.
 
 Expire com força enquanto empurra o quadril para a frente e fica em pé, deixando que o impulso do quadril, e não dos braços, leve o kettlebell até a altura do peito. No alto, os glúteos e o abdômen ficam firmes e os braços relaxados. Inspire enquanto o peso cai e conduza-o de volta entre as coxas, flexionando o quadril de novo para a próxima repetição.
 
@@ -502,21 +502,37 @@ where e.gym_id is null
 group by t.name
 having count(*) = 1;
 
+create temporary table description_done (en_name text not null, locale text not null) on commit drop;
+
 do
 $$
     declare
         rewritten integer;
         skipped   integer;
+        missed    record;
     begin
-        update exercise_translation t
-        set description = r.new_text
-        from description_rewrite r
-                 join description_target g on g.en_name = r.en_name
-        where t.exercise_id = g.exercise_id
-          and t.locale = r.locale
-          and t.description = r.old_text;
+        with updated as (
+            update exercise_translation t
+                set description = r.new_text
+                from description_rewrite r
+                    join description_target g on g.en_name = r.en_name
+                where t.exercise_id = g.exercise_id
+                    and t.locale = r.locale
+                    and t.description = r.old_text
+                returning r.en_name, r.locale)
+        insert
+        into description_done
+        select en_name, locale
+        from updated;
         get diagnostics rewritten = row_count;
         select count(*) - rewritten into skipped from description_rewrite;
+        for missed in select w.en_name, w.locale
+                      from description_rewrite w
+                      where not exists (select 1 from description_done d where d.en_name = w.en_name and d.locale = w.locale)
+                      order by w.en_name, w.locale
+            loop
+                raise notice 'skipped en_name=% locale=%', missed.en_name, missed.locale;
+            end loop;
         raise notice 'exercise descriptions rewritten: %, skipped (edited or unmatched): %', rewritten, skipped;
     end
 $$;
