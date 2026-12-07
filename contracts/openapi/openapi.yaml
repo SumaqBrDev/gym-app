@@ -496,6 +496,8 @@ paths:
           $ref: "#/components/responses/ForbiddenOrBlocked"
         "409":
           $ref: "#/components/responses/ProvisioningConflict"
+        "422":
+          $ref: "#/components/responses/UsernameRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
     get:
@@ -1514,6 +1516,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/ProvisioningConflict"
+        "422":
+          $ref: "#/components/responses/UsernameRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /platform/users/{id}/password-reset:
@@ -1777,8 +1781,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -1796,8 +1802,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -2976,6 +2984,28 @@ components:
         code:
           type: string
           enum: [USERNAME_TAKEN, IDEMPOTENCY_KEY_REUSED]
+    UsernameRejectedProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 422 by `createUser` and `createGymAdmin` when the identity
+        provider refuses the username (for example a character it does not accept) although it passed the request
+        pattern. Nothing is created. Own `code` enum so that `ErrorCode` stays closed; same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [USERNAME_REJECTED]
     PasswordRejectedProblem:
       type: object
       description: >-
@@ -3094,6 +3124,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/LogDateNotAllowedProblem"
+    UsernameRejected:
+      description: The identity provider refuses the username (character set or length); nothing was created and a different username may be tried
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/UsernameRejectedProblem"
     PasswordRejected:
       description: The identity provider refused the new password; the problem `detail` states why
       content:

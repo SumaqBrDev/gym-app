@@ -178,5 +178,5 @@ A user with `active = false` MUST be rejected on every request with 403.
 - A1: SUPERADMIN uses a reserved Clerk identifier (e.g. username `superadmin` without gym prefix); gym codes MUST NOT equal reserved words. Exact scheme is a design decision.
 - A2: Trainer/admin actions on an expired member are allowed; only the member's own writes are blocked.
 - A3: Trainer deactivation unassigns members (explore Q13, open).
-- A4: Clerk username character set and length constraints (min length, allowed characters) MUST be verified at design time; gym code and username are constrained to a safe subset of it.
+- A4: Clerk username character set and length constraints (min length, allowed characters) MUST be verified at design time; gym code and username are constrained to a safe subset of it. Verified on a Clerk dev instance: dots are refused (`form_username_invalid_character`), so the username is limited to lowercase letters, digits and `-`; `_` stays reserved as the separator.
 - A5: Wrong role/tenant returns 404 vs 403 is a design choice, but MUST be consistent within an endpoint.

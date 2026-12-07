@@ -237,6 +237,18 @@ Create the production instance (not a copy of the development one: users do not 
   an `azp` error on the production instance, add the origin named in the error.
 - **Sessions**: keep the defaults; the backend validates issuer, signature, expiry and `azp` itself.
 
+### Clerk instance settings checklist
+
+Clerk answers 422 `form_data_missing` (`meta.param_names`, for example `email_address`) when the instance requires more than
+the platform sends. The backend reports it as a server-side misconfiguration, logs "Clerk instance requires fields the
+platform does not send: ..." at ERROR and answers 503; the superadmin bootstrap prints the same message. Check on every
+instance (development and production), under User & authentication:
+
+- [ ] **Username**: on and required (sign-in identifier).
+- [ ] **Email address** and **Phone number**: not required (or off).
+- [ ] **Password**: on.
+- [ ] **Maximum username length**: at least 51 (the longest login is `{gymCode}_{username}`, 20 + 1 + 30).
+
 ### Username length (Clerk username rules)
 
 The login username is `{gymCode}_{username}` for gym users and `platform_{username}` for the superadmin. From the code:
@@ -244,7 +256,7 @@ The login username is `{gymCode}_{username}` for gym users and `platform_{userna
 | Part | Rule (source) | Length |
 |------|---------------|--------|
 | gym code | `^[a-z0-9]{3,20}$` (`GymCode.kt`, `gym_code_format` in V1); `platform` is reserved | 3-20 |
-| username | `^[a-z0-9.]{3,30}$` (`Username.kt`) | 3-30 |
+| username | `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` (`Username.kt`, `app_user_username_format` since V15) | 3-30 |
 | `_` separator | | 1 |
 | **gym user login** | | **7 to 51** |
 | `platform_` + username | | 12 to 39 |
@@ -253,12 +265,14 @@ The longest login is **51** characters (20 + 1 + 30). The "up to 47" in `design.
 approximation that is lower than the real maximum. Clerk documents usernames of **4 to 64** characters (from Clerk's
 docs as recalled when this was written; the page could not be fetched while writing it, so confirm it in the
 dashboard under User & authentication > Username), which comfortably contains 7-51, so no code change is needed.
-Two things to confirm on the production instance before launch, because the failure is only visible when a gym admin
+Things to confirm on the production instance before launch, because the failure is only visible when a gym admin
 creates a user (the backend answers with a provisioning error):
 
 1. The username maximum length shown in the dashboard is **at least 51** and the minimum is **at most 7**.
-2. Usernames with a `.` are accepted (the backend allows dots in the username part). If the instance rejects them,
-   restrict the username regex to `^[a-z0-9]{3,30}$` in `Username.kt` and the web/Android forms.
+2. Already verified, nothing to confirm: dots are **not** accepted. Verified live on a Clerk dev instance, `POST /v1/users` answers 422
+   `form_username_invalid_character` ("Username can only contain letters, numbers and - or _."). That is why the username
+   rule has no dot and allows `-`; `_` stays the separator between gym code and username. If Clerk ever refuses a
+   username that passes our rule, the API answers `422 USERNAME_REJECTED` instead of a 503.
 
 Smoke test: onboard a gym with a 20-character code and create a member with a 30-character username.
 
@@ -367,6 +381,24 @@ sudo /usr/local/sbin/gym-backup pre-upgrade \
   && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml up -d --build \
   && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml ps
 ```
+
+Before an upgrade that carries a migration, run the check its constraint needs. For V15 (usernames without dots) no
+`app_user` row may violate the new rule, or the migration aborts naming `app_user_username_format` (V15 is already
+applied on a database that went through it; this is for any database still below it):
+
+```sql
+select id, gym_id, username from app_user
+where username !~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$';
+```
+
+It must return no rows. Rename or remove the ones it lists first (a rename also needs the matching Clerk user changed,
+because the Clerk username is `{gymCode}_{username}`). Run it as the migration owner or as `SYSTEM`: row level security
+hides other gyms' rows from a plain application session.
+
+Lock note for constraint migrations: Flyway runs each file in one transaction, so an `ALTER TABLE ... ADD CONSTRAINT ... NOT VALID`
+followed by `VALIDATE CONSTRAINT` in the same file holds the exclusive lock until the end. The comment in V15 that says
+the split keeps the lock short is wrong in that respect (V15 is applied and its checksum must not change, so the
+correction lives here and in `design.md`). On a large table use `-- flyway:executeInTransaction=false` or two migrations.
 
 Rollback:
 
