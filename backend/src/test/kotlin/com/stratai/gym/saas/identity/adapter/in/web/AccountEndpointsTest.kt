@@ -240,14 +240,23 @@ class AccountEndpointsTest @Autowired constructor(
     @Test
     fun `a username the identity provider refuses is a 422 with its own code and leaves nothing behind`() {
         val admin = seedUser(seedGym(), "GYM_ADMIN")
+        val username = unique("m")
+        val key = UUID.randomUUID().toString()
+        clerk.script += { CreateUserResult.UsernameRejected }
         clerk.script += { CreateUserResult.UsernameRejected }
 
-        createUser(admin, memberBody(unique("m")))
+        createUser(admin, memberBody(username), key)
             .andExpect(status().isUnprocessableContent)
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
 
         assertEquals(1, clerk.created.size, "a rejected username is not retried")
+        assertEquals(0, asSystem { jdbc.queryForObject("select count(*) from app_user where username = ?", Int::class.java, username) })
+        // The key was not consumed: the same request is decided again, not replayed and not a server error.
+        createUser(admin, memberBody(username), key)
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
+        assertEquals(2, clerk.created.size)
     }
 
     @Test

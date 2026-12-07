@@ -13,7 +13,7 @@ sealed interface CreateUserResult {
     /** The provider already holds a user with this username. */
     data object UsernameTaken : CreateUserResult
 
-    /** The provider refuses the username itself (character set or length); retrying with the same one cannot succeed. */
+    /** The provider refuses the username itself (character set or length); retrying with the same one cannot succeed. Nothing was created at the provider. */
     data object UsernameRejected : CreateUserResult
 }
 

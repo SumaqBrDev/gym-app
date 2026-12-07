@@ -50,7 +50,7 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     /** The username is taken in the gym (locally or in Clerk). Nothing is left behind. */
     class UsernameTaken : ProvisioningException("Username is already taken")
 
-    /** The identity provider refuses the username although it passed our format; nothing is left behind. */
+    /** The identity provider refuses the username although it passed our format. The local row is removed on a best-effort basis; a leftover is collected by the reconciler. */
     class UsernameRejected : ProvisioningException("The identity provider does not accept this username")
 
     /** The command is malformed; nothing was written. The message is safe to show the caller. */

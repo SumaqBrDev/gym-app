@@ -179,11 +179,20 @@ class PlatformUserEndpointsTest @Autowired constructor(
     @Test
     fun `a username the identity provider refuses is a 422 with its own code`() {
         val gym = seedGym()
+        val username = unique("a")
+        val key = UUID.randomUUID().toString()
+        clerk.script += { CreateUserResult.UsernameRejected }
         clerk.script += { CreateUserResult.UsernameRejected }
 
-        createAdmin(superadmin, gym.id, adminBody(unique("a")))
+        createAdmin(superadmin, gym.id, adminBody(username), key)
             .andExpect(status().isUnprocessableContent)
             .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
+
+        assertEquals(0, asSystem { jdbc.queryForObject("select count(*) from app_user where username = ?", Int::class.java, username) })
+        createAdmin(superadmin, gym.id, adminBody(username), key)
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
+        assertEquals(2, clerk.created.size)
     }
 
     @Test
