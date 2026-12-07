@@ -93,6 +93,7 @@ This applies to `POSTGRES_SUPERUSER_PASSWORD`, `DB_OWNER_PASSWORD` and `DB_APP_P
 | `DB_OWNER_USER` | yes | Migration owner, created by `infra/postgres/init-roles.sh` (LOGIN, CREATEROLE, not superuser); Flyway runs as it |
 | `DB_OWNER_PASSWORD` | yes | Its password |
 | `DB_APP_PASSWORD` | yes | Password of the runtime role `gym_app` (name fixed by migration V1, not configurable here; subject to row level security). The backend applies it after every migration run (see below) |
+| `DB_APP_PASSWORD_FORMAT` | no (`scram-verifier`) | How the backend sends the `gym_app` password: `scram-verifier` or `plaintext`; anything else fails startup. `plaintext` is only for Neon (see below) |
 | `S3_ENDPOINT` | yes | R2 S3 API endpoint, `https://<account-id>.r2.cloudflarestorage.com` |
 | `S3_BUCKET` | yes | R2 bucket name |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | yes | R2 API token credentials scoped to that bucket |
@@ -114,6 +115,21 @@ the plaintext never reaches the server's statement log and nothing is written to
 application log. It is idempotent, so **rotating the password is: change `DB_APP_PASSWORD`, then restart the
 backend**. If `gym_app` was created by someone else (the migration owner cannot administer it) the backend logs a
 warning and leaves its password alone.
+
+#### Neon + Render
+
+Neon refuses a client-side verifier (`ALTER ROLE ... PASSWORD` fails with `Neon only supports being given plaintext
+passwords`), so on Neon set `DB_APP_PASSWORD_FORMAT=plaintext`. The backend then sends the secret itself, still
+composed server-side with bound parameters, and Postgres stores it hashed as SCRAM-SHA-256 anyway
+(`password_encryption=scram-sha-256`). Because the plaintext crosses the wire once per start, the connection must use
+`sslmode=require` (`DB_URL=jdbc:postgresql://<host>/<db>?sslmode=require`), so it only travels over TLS. Never use
+`plaintext` on a non-TLS connection.
+
+- Use the **direct** (non-pooled) endpoint for both Flyway and the app. The app relies on transaction-scoped
+  `set_config` (row level security) and JDBC prepared statements, neither of which is safe behind the pooled endpoint.
+- Create the Neon project in `aws-us-east-1`, next to Render `virginia`.
+- The role `gym_owner`, created with the Neon CLI, is a member of `neon_superuser` (so it has CREATEROLE and
+  BYPASSRLS). That is acceptable: the runtime connects as `gym_app`, which stays subject to row level security.
 
 ## 3. First run
 
