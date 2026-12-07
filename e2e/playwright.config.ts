@@ -38,7 +38,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // No HTML report in CI: it would embed request data. The JSON file lets the workflow prove the smoke really ran.
+  reporter: process.env.CI ? [["github"], ["json", { outputFile: "test-results/results.json" }]] : "list",
   use: { baseURL: WEB_URL, locale: "en-US", trace: process.env.CI ? "off" : "retain-on-failure" },
   webServer,
 });

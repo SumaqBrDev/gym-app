@@ -7,7 +7,9 @@ const [command, username] = process.argv.slice(2);
 const secretKey = process.env.CLERK_SECRET_KEY ?? "";
 const publishableKey = process.env.CLERK_PUBLISHABLE_KEY ?? "";
 
-if (!secretKey.startsWith("sk_test_") || !publishableKey.startsWith("pk_test_")) {
+// The frontend API host comes from the public key alone; everything that calls Clerk needs both development keys.
+const needsSecret = command !== "frontend-api";
+if (!publishableKey.startsWith("pk_test_") || (needsSecret && !secretKey.startsWith("sk_test_"))) {
   console.error("Refusing to run: only a Clerk development instance (sk_test_ and pk_test_ keys) is allowed");
   process.exit(1);
 }
