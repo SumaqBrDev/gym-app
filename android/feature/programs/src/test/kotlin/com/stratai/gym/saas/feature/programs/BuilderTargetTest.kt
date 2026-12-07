@@ -118,6 +118,32 @@ class BuilderTargetTest {
     }
 
     @Test
+    fun `a trainer save asks the repository not to track the membership`() {
+        val viewModel = filled()
+        repository.create = DataResult.Success(program(ProgramSource.TRAINER))
+
+        viewModel.save()
+
+        assertEquals(false, repository.tracking["create"])
+    }
+
+    @Test
+    fun `a member own save lets the repository track the membership`() {
+        val viewModel = ProgramBuilderViewModel(repository, { "me" }, membership)
+        viewModel.start(null)
+        viewModel.setName("Mine")
+        viewModel.addDay(1)
+        viewModel.setLabel(1, "Push")
+        viewModel.openPicker(1)
+        viewModel.pick(row)
+        repository.create = DataResult.Success(program(ProgramSource.SELF))
+
+        viewModel.save()
+
+        assertEquals(true, repository.tracking["create"])
+    }
+
+    @Test
     fun `reopening for another member never keeps the first draft`() {
         val viewModel = filled()
 

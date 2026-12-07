@@ -114,6 +114,45 @@ class ProgramsRepositoryTest {
     }
 
     @Test
+    fun `a trainer write refused for expiry never marks the member`() = runTest {
+        server.enqueue(problem(403, "MEMBERSHIP_EXPIRED"))
+        server.enqueue(problem(403, "MEMBERSHIP_EXPIRED"))
+        server.enqueue(problem(403, "MEMBERSHIP_EXPIRED"))
+
+        val created = repository().create(member, draft, trackMembership = false)
+        val replaced = repository().replace(member, program, draft, trackMembership = false)
+        val deleted = repository().delete(member, program, trackMembership = false)
+
+        assertEquals(DataResult.Failure(FailureReason.MEMBERSHIP_EXPIRED), created)
+        assertEquals(DataResult.Failure(FailureReason.MEMBERSHIP_EXPIRED), replaced)
+        assertEquals(DataResult.Failure(FailureReason.MEMBERSHIP_EXPIRED), deleted)
+        assertFalse(membership.isExpired(member).first())
+    }
+
+    @Test
+    fun `a trainer write that succeeds never marks the member active`() = runTest {
+        membership.markExpired(member)
+        server.enqueue(json(201, programJson("TRAINER", false)))
+        server.enqueue(json(200, programJson("TRAINER", false)))
+        server.enqueue(MockResponse.Builder().code(204).build())
+
+        repository().create(member, draft, trackMembership = false)
+        repository().replace(member, program, draft, trackMembership = false)
+        repository().delete(member, program, trackMembership = false)
+
+        assertTrue(membership.isExpired(member).first())
+    }
+
+    @Test
+    fun `a member own create refused for expiry still marks the flag`() = runTest {
+        server.enqueue(problem(403, "MEMBERSHIP_EXPIRED"))
+
+        repository().create(member, draft)
+
+        assertTrue(membership.isExpired(member).first())
+    }
+
+    @Test
     fun `delete accepts an empty answer`() = runTest {
         server.enqueue(MockResponse.Builder().code(204).build())
 

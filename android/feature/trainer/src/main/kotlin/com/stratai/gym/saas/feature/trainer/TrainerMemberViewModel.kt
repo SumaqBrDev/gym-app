@@ -151,7 +151,7 @@ class TrainerMemberViewModel @Inject constructor(
         jobs[Section.PROGRAMS]?.cancel()
         mutable.update { it.copy(busy = true, confirmDelete = null) }
         viewModelScope.launch {
-            when (programs.delete(member.memberId, program.id)) {
+            when (programs.delete(member.memberId, program.id, trackMembership = false)) {
                 is DataResult.Success -> apply(member) { state ->
                     state.copy(programs = (state.programs as? Load.Ready)?.let { Load.Ready(it.value.filterNot { p -> p.id == program.id }) } ?: state.programs)
                 }

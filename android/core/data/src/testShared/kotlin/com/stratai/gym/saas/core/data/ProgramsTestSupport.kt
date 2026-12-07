@@ -25,6 +25,9 @@ class FakeProgramsRepository : ProgramsRepository {
     /** Every call as operation to member id, to check whose data a screen asked for. */
     val calls = mutableListOf<Pair<String, String>>()
 
+    /** The last trackMembership each write was asked with, by operation. */
+    val tracking = mutableMapOf<String, Boolean>()
+
     /** When set, [exercises] answers with what was scripted when it was called, but only once this completes. */
     /** When set, [create] answers with what was scripted when it was called, but only once this completes. */
     var createGate: CompletableDeferred<Unit>? = null
@@ -55,22 +58,25 @@ class FakeProgramsRepository : ProgramsRepository {
         return answer
     }
 
-    override suspend fun create(memberId: String, draft: ProgramDraft): DataResult<Program> {
+    override suspend fun create(memberId: String, draft: ProgramDraft, trackMembership: Boolean): DataResult<Program> {
         calls += "create" to memberId
+        tracking["create"] = trackMembership
         created += draft
         val answer = create
         createGate?.await()
         return answer
     }
 
-    override suspend fun replace(memberId: String, programId: String, draft: ProgramDraft): DataResult<Program> {
+    override suspend fun replace(memberId: String, programId: String, draft: ProgramDraft, trackMembership: Boolean): DataResult<Program> {
         calls += "replace" to memberId
+        tracking["replace"] = trackMembership
         replaced += programId to draft
         return replace
     }
 
-    override suspend fun delete(memberId: String, programId: String): DataResult<Unit> {
+    override suspend fun delete(memberId: String, programId: String, trackMembership: Boolean): DataResult<Unit> {
         calls += "delete" to memberId
+        tracking["delete"] = trackMembership
         deleted += programId
         return delete
     }

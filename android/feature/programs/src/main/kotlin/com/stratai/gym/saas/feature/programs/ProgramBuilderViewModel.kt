@@ -228,13 +228,13 @@ class ProgramBuilderViewModel @Inject constructor(
         mutable.update { it.copy(saving = true, showErrors = true, message = null) }
         val programId = current.programId
         viewModelScope.launch {
-            val result = if (programId == null) repository.create(member, current.draft) else repository.replace(member, programId, current.draft)
+            // The renewal flag is the signed-in member's own: only a self write may touch it, and the repository does.
+            val tracking = current.target == null
+            val result = if (programId == null) repository.create(member, current.draft, tracking) else repository.replace(member, programId, current.draft, tracking)
             when (result) {
                 is DataResult.Success -> mutable.update { it.copy(saving = false, status = BuilderStatus.CLOSED) }
                 is DataResult.Failure -> {
                     val forMember = current.target != null
-                    // The renewal flag is the signed-in member's own; a trainer's refused write marks nothing.
-                    if (result.reason == FailureReason.MEMBERSHIP_EXPIRED && !forMember) membership.markExpired(member)
                     mutable.update { it.copy(saving = false, message = messageFor(result.reason, creating = programId == null, forMember = forMember)) }
                 }
             }

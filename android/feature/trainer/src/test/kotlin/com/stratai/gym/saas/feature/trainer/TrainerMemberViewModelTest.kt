@@ -192,6 +192,17 @@ class TrainerMemberViewModelTest {
     }
 
     @Test
+    fun `a trainer delete asks the repository not to track the membership`() {
+        val viewModel = viewModel()
+        viewModel.open(ana)
+        viewModel.askDelete("p1")
+
+        viewModel.confirmDelete()
+
+        assertEquals(false, programs.tracking["delete"])
+    }
+
+    @Test
     fun `cancelling the confirmation deletes nothing`() {
         val viewModel = viewModel()
         viewModel.open(ana)
