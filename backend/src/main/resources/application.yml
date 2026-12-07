@@ -14,6 +14,20 @@ spring:
   jpa:
     open-in-view: false
 
+management:
+  endpoints:
+    # Health only, on the main port: the container healthcheck and the reverse proxy use it. Everything else stays off.
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      # Liveness and readiness probe groups; the bare status, never component details.
+      probes:
+        enabled: true
+      show-details: never
+      show-components: never
+
 storage:
   # Announced uploads a user may have waiting to be completed (signed URL not yet expired) before `429`.
   max-pending-uploads-per-user: 20
