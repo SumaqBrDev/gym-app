@@ -4,6 +4,8 @@
     <string name="loading">Carregando…</string>
     <string name="retry">Tentar novamente</string>
     <string name="sign_out">Sair</string>
+    <string name="password_show">Mostrar</string>
+    <string name="password_hide">Ocultar</string>
     <string name="gym_logo_description">Logotipo da academia</string>
     <string name="home_placeholder">Você está conectado.</string>
 

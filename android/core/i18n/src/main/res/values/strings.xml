@@ -4,6 +4,8 @@
     <string name="loading">Loading…</string>
     <string name="retry">Try again</string>
     <string name="sign_out">Sign out</string>
+    <string name="password_show">Show</string>
+    <string name="password_hide">Hide</string>
     <string name="gym_logo_description">Gym logo</string>
     <string name="home_placeholder">You are signed in.</string>
 
