@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import { ApiError, call } from "../support/api";
 import { ClerkSessions, createClerk } from "../support/clerkAdmin";
-import { API_URL, missingEnv, requiredEnv, uniqueGymCode } from "../support/env";
+import { API_URL, requiredEnv, shouldDeleteSuperadmin, suiteMode, uniqueGymCode } from "../support/env";
 
 interface Provisioned {
   readonly user: { readonly id: string };
@@ -20,8 +20,8 @@ interface Progress {
   readonly percent: number | null;
 }
 
-const missing = missingEnv();
-test.skip(missing.length > 0, `Live Clerk E2E skipped: set ${missing.join(", ")} (see e2e/README.md)`);
+const mode = suiteMode();
+test.skip(!mode.run, mode.run ? "" : mode.reason);
 
 /** A password that satisfies Clerk (length, mixed classes) and has never appeared in a breach. */
 const newPassword = () => `${randomBytes(18).toString("base64url")}aZ9!`;
@@ -109,7 +109,7 @@ test("onboard a gym, admin signs in and creates a member, the member logs a work
     await page.goto(`/admin/members/${memberId}`);
     await expect(page.getByText("E2E Plan")).toBeVisible();
   } finally {
-    const users = [adminUsername, memberUsername, ...(process.env.E2E_DELETE_SUPERADMIN === "true" ? [superUsername] : [])];
+    const users = [adminUsername, memberUsername, ...(shouldDeleteSuperadmin() ? [superUsername] : [])];
     const removed = await clerk.deleteUsers(users);
     console.log(`Clerk cleanup: ${removed} of ${users.length} users removed`);
   }

@@ -1,8 +1,9 @@
 import { createClerkClient, type ClerkClient } from "@clerk/backend";
-import { requiredEnv } from "./env";
+import { assertDevelopmentInstance, requiredEnv } from "./env";
 
 /** Backend API client of the Clerk development instance named by the environment. */
 export function createClerk(): ClerkClient {
+  assertDevelopmentInstance();
   return createClerkClient({ secretKey: requiredEnv("CLERK_SECRET_KEY"), publishableKey: requiredEnv("CLERK_PUBLISHABLE_KEY") });
 }
 

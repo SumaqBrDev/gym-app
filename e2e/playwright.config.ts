@@ -1,7 +1,7 @@
 import { defineConfig, type PlaywrightTestConfig } from "@playwright/test";
-import { API_URL, WEB_URL, frontendApiFromKey, missingEnv } from "./support/env";
+import { API_URL, WEB_URL, frontendApiFromKey, suiteMode } from "./support/env";
 
-const live = missingEnv().length === 0;
+const live = suiteMode().run;
 const gradlew = process.platform === "win32" ? "gradlew.bat bootRun" : "./gradlew bootRun";
 
 /**
