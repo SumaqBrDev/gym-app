@@ -8,10 +8,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
- * Remembers which members the server last refused with `403 MEMBERSHIP_EXPIRED`, so every screen shows the renewal
- * banner without waiting for its own refused write. The API has no membership flag on `/me` or `/today`, so the
- * server stays the judge: the flag never blocks a tap, it is cleared by the next successful `today` read or write,
- * and set again by the next refusal. Keyed by member, so another member on the same device never inherits it.
+ * Remembers which members are expired, so every screen shows the renewal banner without waiting for its own refused
+ * write. It is seeded from `/me` when the session loads and set by a refused write (`403 MEMBERSHIP_EXPIRED`). The
+ * server stays the judge: the flag never blocks a tap. It is cleared only by a successful write or a `/me` that says
+ * active; a successful read proves nothing, because the server answers GETs for expired members too. Keyed by member,
+ * so another member on the same device never inherits it.
  */
 @Singleton
 class MembershipStatus @Inject constructor() {

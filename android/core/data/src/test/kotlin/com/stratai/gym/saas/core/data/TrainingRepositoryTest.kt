@@ -104,14 +104,21 @@ class TrainingRepositoryTest {
     }
 
     @Test
-    fun `a renewed member is let back in by the next successful today and can write again`() = runTest {
+    fun `a successful today read keeps the expired flag because the server also answers reads for expired members`() = runTest {
         membership.markExpired(member)
         server.enqueue(json(200, """{"date":"2026-12-05","state":"REST_DAY","programId":null,"today":null,"makeUp":null}"""))
-        server.enqueue(json(200, """{"scheduledDate":"2026-12-04","attended":true}"""))
 
         assertTrue(repository().today(member) is DataResult.Success)
-        assertFalse(membership.isExpired(member).first())
+        assertTrue(membership.isExpired(member).first())
+    }
+
+    @Test
+    fun `a renewed member is let back in by the next successful write`() = runTest {
+        membership.markExpired(member)
+        server.enqueue(json(200, """{"scheduledDate":"2026-12-04","attended":true}"""))
+
         assertEquals(DataResult.Success(true), repository().setAttendance(member, date, true))
+        assertFalse(membership.isExpired(member).first())
     }
 
     @Test

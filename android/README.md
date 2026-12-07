@@ -51,7 +51,8 @@ user id and the gym id, never a name or username. The app language comes from th
 - The server decides about expired memberships: a tap is never blocked by the cached flag. `/me` reports
   `membership.expired` for a member, and the app seeds the renewal banner from it when the session loads
   (`MembershipStatus.seedFrom`). A refused write (403 `MEMBERSHIP_EXPIRED`) rolls back and sets the banner too, which
-  stays the fallback for a server that does not report it, and the next successful `today` read or write clears it.
+  stays the fallback for a server that does not report it. Only a successful write (or a `/me` saying active) clears
+  the flag; a successful read does not, because the server answers reads for expired members too.
 - `/me` also reports `activeProgramId`: the training screen requests that program alongside `today`, and `today` stays
   the judge (a different program id there replaces it).
 
