@@ -1,6 +1,11 @@
 package com.stratai.gym.saas.isolation
 
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.body.application.AddPhotoUseCase
+import com.stratai.gym.saas.body.application.DeletePhotoUseCase
+import com.stratai.gym.saas.body.application.ListPhotosUseCase
+import com.stratai.gym.saas.body.application.UpdateBodyUseCase
+import com.stratai.gym.saas.body.application.ViewBodyUseCase
 import com.stratai.gym.saas.catalog.application.BrowseExercisesUseCase
 import com.stratai.gym.saas.catalog.application.ManageCustomExercisesUseCase
 import com.stratai.gym.saas.catalog.application.ManageGlobalExercisesUseCase
@@ -21,6 +26,8 @@ import com.stratai.gym.saas.programs.application.ChooseActiveProgramUseCase
 import com.stratai.gym.saas.programs.application.ManageProgramsUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
 import com.stratai.gym.saas.training.application.LogWorkoutUseCase
+import com.stratai.gym.saas.training.application.ListTrainerMembersUseCase
+import com.stratai.gym.saas.training.application.ViewProgressUseCase
 import com.stratai.gym.saas.training.application.ViewTodayWorkoutUseCase
 import java.nio.file.Path
 import kotlin.test.assertEquals
@@ -64,8 +71,15 @@ class IsolationSuiteTest @Autowired constructor(
     activeProgram: ChooseActiveProgramUseCase,
     logWorkout: LogWorkoutUseCase,
     todayWorkout: ViewTodayWorkoutUseCase,
+    viewProgress: ViewProgressUseCase,
+    listTrainerMembers: ListTrainerMembersUseCase,
+    viewBody: ViewBodyUseCase,
+    updateBody: UpdateBodyUseCase,
+    listPhotos: ListPhotosUseCase,
+    addPhoto: AddPhotoUseCase,
+    deletePhoto: DeletePhotoUseCase,
 ) {
-    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins, manageUsers, lifecycle, members), gyms, dashboard, ownGym, MediaOperations(requestUpload, completeUpload), CatalogOperations(browseExercises, customExercises, globalExercises), ProgramOperations(programs, activeProgram), TrainingOperations(logWorkout, todayWorkout))
+    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins, manageUsers, lifecycle, members), gyms, dashboard, ownGym, MediaOperations(requestUpload, completeUpload), CatalogOperations(browseExercises, customExercises, globalExercises), ProgramOperations(programs, activeProgram), TrainingOperations(logWorkout, todayWorkout, viewProgress, listTrainerMembers), BodyOperations(viewBody, updateBody, listPhotos, addPhoto, deletePhoto))
 
     @Test
     fun `every OpenAPI operation has an isolation case`() {

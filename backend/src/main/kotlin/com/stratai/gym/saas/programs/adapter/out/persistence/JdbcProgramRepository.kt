@@ -35,6 +35,10 @@ class JdbcProgramRepository(private val jdbc: JdbcTemplate) : ProgramRepository,
     override fun findById(id: UUID): Program? =
         withStructure(jdbc.query("select $COLUMNS from program where id = ? and archived_at is null", { rs, _ -> rs.toProgram() }, id)).firstOrNull()
 
+    override fun findAll(ids: Collection<UUID>): List<Program> = withStructure(
+        jdbc.query("select $COLUMNS from program where id = any (?) and archived_at is null", PreparedStatementSetter { ps -> ps.setUuids(1, ids.toList()) }, RowMapper { rs, _ -> rs.toProgram() }),
+    )
+
     override fun countOfMember(memberId: UserId, source: ProgramSource): Int =
         checkNotNull(jdbc.queryForObject("select count(*) from program where member_id = ? and source = ? and archived_at is null", Int::class.java, memberId.value, source.name))
 

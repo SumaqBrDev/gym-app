@@ -16,7 +16,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * is the code of its own schema, not of `ErrorCode`. Details are messages the use cases wrote for callers; nothing of the
  * request is echoed back.
  */
-@RestControllerAdvice(assignableTypes = [WorkoutController::class])
+@RestControllerAdvice(assignableTypes = [WorkoutController::class, ProgressController::class])
 class WorkoutProblems {
 
     @ExceptionHandler(TrainingException.NotAllowed::class, AccessDeniedException::class)

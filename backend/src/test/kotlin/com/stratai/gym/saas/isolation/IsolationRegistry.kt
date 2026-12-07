@@ -1,5 +1,7 @@
 package com.stratai.gym.saas.isolation
 
+import com.stratai.gym.saas.body.application.BodyChange
+import com.stratai.gym.saas.body.application.BodyException
 import com.stratai.gym.saas.catalog.application.CustomExerciseCommand
 import com.stratai.gym.saas.catalog.application.ExerciseException
 import com.stratai.gym.saas.catalog.application.ExerciseFilter
@@ -15,6 +17,7 @@ import com.stratai.gym.saas.programs.application.ProgramException
 import com.stratai.gym.saas.programs.domain.ProgramDraft
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.tenancy.application.CreateGymCommand
 import com.stratai.gym.saas.tenancy.application.GymException
@@ -22,6 +25,8 @@ import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateGymCommand
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymCommand
 import com.stratai.gym.saas.training.application.TrainingException
+import com.stratai.gym.saas.training.domain.PeriodKind
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -188,6 +193,44 @@ object IsolationRegistry {
         "getMemberToday" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "read gym B's member's workout") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.training.today.view(gyms.userB) }
+            }
+        },
+        "getMemberProgress" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "read gym B's member's progress") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.training.progress.view(gyms.userB, PeriodKind.WEEK, null) }
+            }
+        },
+        // A list has no id to aim at: gym B's trainer, in gym A's tenant, must see none of the members assigned to them there.
+        "listTrainerMembers" to IsolationCase.Covered { gyms ->
+            val asTrainerOfB = TenantContext(gyms.a.gymId, gyms.trainerB, Role.TRAINER)
+            val listed = TenantContextHolder.with(asTrainerOfB) { gyms.probes.training.trainerMembers.list(true) }
+            if (listed.any { it.memberId == gyms.userB }) IsolationOutcome.Leaked("listed gym B's member to a trainer of gym A")
+            else IsolationOutcome.NotFound
+        },
+        "getMemberBody" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "read the body data of gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.body.view.view(gyms.userB) }
+            }
+        },
+        "updateMemberBody" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "changed the body data of gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.body.update.update(gyms.userB, BodyChange(null, null, BigDecimal(80), null)) }
+            }
+        },
+        "listMemberPhotos" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "listed the photos of gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.body.listPhotos.list(gyms.userB) }
+            }
+        },
+        // The media is gym B's own, so the refusal can only come from the member being out of reach.
+        "addMemberPhoto" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "added a photo to gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.body.addPhoto.add(gyms.userB, UUID.randomUUID(), null) }
+            }
+        },
+        "deleteMemberPhoto" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "deleted a photo of gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.body.deletePhoto.delete(gyms.userB, gyms.photoB) }
             }
         },
         "logMemberExercise" to IsolationCase.Covered { gyms ->
