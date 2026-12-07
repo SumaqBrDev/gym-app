@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,14 +103,14 @@ class SessionManagerTest {
     }
 
     @Test
-    fun `signing out resets analytics once and clears the blocking state`() = runTest(UnconfinedTestDispatcher()) {
+    fun `signing out resets analytics (idempotent) and clears the blocking state`() = runTest(UnconfinedTestDispatcher()) {
         val sessionManager = manager()
         events.publish(SessionEvent.Blocked(BlockReason.GYM_INACTIVE))
 
         sessionManager.signOut()
 
         assertEquals(AppSession.SignedOut, sessionManager.state.value)
-        assertEquals(1, analytics.resets)
+        assertTrue(analytics.resets >= 1)
         assertEquals(SessionState.Active, events.state.value)
     }
 
@@ -135,5 +136,59 @@ class SessionManagerTest {
         sessionManager.retry()
 
         assertEquals(1, auth.reinitializeCalls)
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SessionManagerRefreshTest {
+    private val account = FakeAccountApi()
+    private val events = SessionEvents()
+    private val analytics = FakeAnalytics()
+
+    private class SharedAuth(private val delegate: FakeAuthFacade) : AuthFacade by delegate {
+        val emissions = kotlinx.coroutines.flow.MutableSharedFlow<AuthState>(extraBufferCapacity = 8)
+        override val state: kotlinx.coroutines.flow.Flow<AuthState> = emissions
+    }
+
+    @Test
+    fun `a fresh manager that starts signed out resets analytics so a persisted identity cannot survive`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val auth = FakeAuthFacade(initial = AuthState.SIGNED_OUT)
+
+            SessionManager(auth, account, events, analytics, backgroundScope).start()
+
+            assertEquals(1, analytics.resets)
+        }
+
+    @Test
+    fun `the same signed in state emitted twice loads me once`() = runTest(UnconfinedTestDispatcher()) {
+        val auth = SharedAuth(FakeAuthFacade())
+        SessionManager(auth, account, events, analytics, backgroundScope).start()
+
+        auth.emissions.emit(AuthState.SIGNED_IN)
+        auth.emissions.emit(AuthState.SIGNED_IN)
+
+        assertEquals(1, account.meCalls)
+    }
+
+    @Test
+    fun `a failed refresh keeps the ready screen`() = runTest(UnconfinedTestDispatcher()) {
+        val auth = FakeAuthFacade()
+        val sessionManager = SessionManager(auth, account, events, analytics, backgroundScope).also { it.start() }
+        assertEquals(AppSession.Ready(profile()), sessionManager.state.value)
+
+        account.profile = null
+        sessionManager.retry()
+
+        assertEquals(AppSession.Ready(profile()), sessionManager.state.value)
+    }
+
+    @Test
+    fun `a failed first load still shows the retry screen`() = runTest(UnconfinedTestDispatcher()) {
+        account.profile = null
+
+        val sessionManager = SessionManager(FakeAuthFacade(), account, events, analytics, backgroundScope).also { it.start() }
+
+        assertEquals(AppSession.LoadFailed, sessionManager.state.value)
     }
 }

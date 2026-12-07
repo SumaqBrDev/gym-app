@@ -33,7 +33,7 @@ interface AuthFacade {
     /** The session token, null when nobody is signed in. Throws [java.io.IOException] when it cannot be fetched now. */
     suspend fun token(): String?
 
-    /** Ends the local session; never throws. */
+    /** Ends the session; never throws. If the SDK call fails the session is still treated as signed out locally. */
     suspend fun signOut()
 
     /** Retries the SDK initialization after [AuthState.FAILED]. */
@@ -57,4 +57,28 @@ object LoginIdentifier {
         val user = username.trim().lowercase(java.util.Locale.ROOT)
         return if (gym.isEmpty() || user.isEmpty()) null else "${gym}_$user"
     }
+}
+
+/** Decides whether a failed token fetch means the Clerk session is gone or only that the answer is not available now. */
+object TokenFailures {
+    /** 401, 403 and 404 are a real "no session"; timeouts (408), rate limits (429) and server errors are transient. */
+    fun sessionGone(httpCode: Int?): Boolean = httpCode == 401 || httpCode == 403 || httpCode == 404
+}
+
+/**
+ * Local sign-out for when the SDK sign-out call fails (for example offline): Clerk 1.5.1 keeps the session in its client
+ * state in that case, so the app masks it instead of leaving the UI signed in. Cleared by the next successful sign-in.
+ */
+class LocalSignOut {
+    private val active = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    val isSignedOutLocally: Boolean get() = active.get()
+
+    fun markFailed() = active.set(true)
+
+    fun clear() = active.set(false)
+
+    /** Only a signed-in report is masked; initialization states pass through. */
+    fun project(state: AuthState): AuthState =
+        if (state == AuthState.SIGNED_IN && active.get()) AuthState.SIGNED_OUT else state
 }

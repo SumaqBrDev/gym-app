@@ -8,19 +8,26 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 
 /** [AuthFacade] backed by the Clerk Android SDK (`Clerk.initialize` runs in `GymApplication`). */
 @Singleton
 class ClerkAuthFacade @Inject constructor() : AuthFacade {
+    private val localSignOut = LocalSignOut()
+    private val localSignOutChanges = MutableStateFlow(0)
+
     override val state: Flow<AuthState> =
-        combine(Clerk.isInitialized, Clerk.initializationError, Clerk.sessionFlow) { ready, error, session ->
-            when {
+        combine(Clerk.isInitialized, Clerk.initializationError, Clerk.sessionFlow, localSignOutChanges) { ready, error, session, _ ->
+            val sdk = when {
                 ready -> if (session?.status == Session.SessionStatus.ACTIVE) AuthState.SIGNED_IN else AuthState.SIGNED_OUT
                 error != null -> AuthState.FAILED
                 else -> AuthState.INITIALIZING
             }
-        }
+            localSignOut.project(sdk)
+        }.distinctUntilChanged()
 
     override suspend fun signIn(identifier: String, password: String): SignInOutcome {
         val result = Clerk.auth.signInWithPassword {
@@ -28,7 +35,11 @@ class ClerkAuthFacade @Inject constructor() : AuthFacade {
             this.password = password
         }
         return when (result) {
-            is ClerkResult.Success -> afterSignIn(result.value)
+            is ClerkResult.Success -> {
+                localSignOut.clear()
+                localSignOutChanges.update { it + 1 }
+                afterSignIn(result.value)
+            }
             is ClerkResult.Failure ->
                 SignInFailures.classify(result.code, result.error?.errors.orEmpty().mapNotNull { it.code })
         }
@@ -42,14 +53,25 @@ class ClerkAuthFacade @Inject constructor() : AuthFacade {
         return SignInOutcome.ContactAdministrator
     }
 
-    override suspend fun token(): String? = when (val result = Clerk.auth.getToken()) {
-        is ClerkResult.Success -> result.value
-        // A 4xx means the session itself is no longer valid; anything else is transient and must not look like a sign-out.
-        is ClerkResult.Failure -> if (result.code in 400..499) null else throw IOException("Session token unavailable")
+    override suspend fun token(): String? {
+        if (localSignOut.isSignedOutLocally) return null
+        return when (val result = Clerk.auth.getToken()) {
+            is ClerkResult.Success -> result.value
+            // Only a definite "no session" answer is a sign-out; a rate limit or timeout must never end the session.
+            is ClerkResult.Failure ->
+                if (TokenFailures.sessionGone(result.code)) null else throw IOException("Session token unavailable")
+        }
     }
 
+    /**
+     * Clerk 1.5.1 signOut() calls the server first and, when that fails, leaves the client state (and so the session)
+     * untouched while still returning normally. On a failure the session is masked locally so the app routes to sign-in.
+     */
     override suspend fun signOut() {
-        Clerk.auth.signOut()
+        if (Clerk.auth.signOut() is ClerkResult.Failure) {
+            localSignOut.markFailed()
+            localSignOutChanges.update { it + 1 }
+        }
     }
 
     override fun reinitialize() {

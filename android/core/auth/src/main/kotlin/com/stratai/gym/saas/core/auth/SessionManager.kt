@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -55,9 +56,8 @@ class SessionManager @Inject constructor(
 ) {
     private val current = MutableStateFlow<AppSession>(AppSession.Starting)
     private val reload = MutableStateFlow(0)
-    private var started = false
-    private var identified = false
-    private var authFailed = false
+    @Volatile private var started = false
+    @Volatile private var authFailed = false
 
     val state: StateFlow<AppSession> = current.asStateFlow()
 
@@ -65,7 +65,7 @@ class SessionManager @Inject constructor(
         if (started) return
         started = true
         scope.launch {
-            combine(auth.state, events.state, reload) { authState, sessionState, _ -> authState to sessionState }
+            combine(auth.state.distinctUntilChanged(), events.state, reload) { authState, sessionState, _ -> authState to sessionState }
                 .collectLatest { (authState, sessionState) -> current.value = resolve(authState, sessionState) }
         }
     }
@@ -102,23 +102,21 @@ class SessionManager @Inject constructor(
     }
 
     private suspend fun load(): AppSession {
-        val profile = account.me() ?: return AppSession.LoadFailed
+        // A failed refresh must not kick out a user who is already using the app: only the first load fails visibly.
+        val profile = account.me() ?: return current.value as? AppSession.Ready ?: AppSession.LoadFailed
         return when {
             profile.mustChangePassword -> AppSession.PasswordChange
             !profile.usesMobileApp -> AppSession.WebOnly(profile.role)
             else -> {
                 analytics.identify(profile.userId, profile.gymId)
-                identified = true
                 AppSession.Ready(profile)
             }
         }
     }
 
     private fun forgetUser() {
-        if (identified) {
-            analytics.reset()
-            identified = false
-        }
+        // Idempotent and unconditional: a PostHog identity persisted by a previous process must not survive a cold start.
+        analytics.reset()
         if (events.state.value != SessionState.Active) events.reset()
     }
 }
