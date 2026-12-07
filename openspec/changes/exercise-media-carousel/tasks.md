@@ -44,6 +44,7 @@ Strict TDD: in every group, RED (failing test) precedes GREEN (implementation), 
 - [ ] 2.2 RED: integration tests for permissions (SUPERADMIN, GYM_ADMIN, global 403, cross-gym 404, trainer/member 403) and 400 cases (type, foreign, not-ready, 4 images, duplicate).
 - [ ] 2.3 GREEN: OpenAPI `ExerciseImage`, `ReplaceExerciseImagesRequest`, `images[]`, both PUT endpoints.
 - [ ] 2.4 GREEN: `requireExerciseImage`, `replaceImages` in both Manage use cases with `exercises.lock(id)`.
+  Note: `requireExerciseImage` also validates `content_type` against `ExerciseGallery.IMAGE_TYPES`; the V16 policy only checks that media and exercise share a scope.
 - [ ] 2.5 GREEN: `MediaReader.signedGetUrls(ids)`; `images[]` ordered, `[]` when empty, null URLs omitted.
 - [ ] 2.6 RED/GREEN: oasdiff passes in CI; read-model tests.
 

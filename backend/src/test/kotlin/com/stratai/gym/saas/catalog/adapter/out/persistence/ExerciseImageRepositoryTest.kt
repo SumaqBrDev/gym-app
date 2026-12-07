@@ -10,6 +10,9 @@ import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserId
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -17,6 +20,7 @@ import kotlin.test.assertTrue
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.dao.DataAccessException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
@@ -48,7 +52,22 @@ class ExerciseImageRepositoryTest @Autowired constructor(
         )!!
     }
 
+    private val seededExercises = mutableListOf<UUID>()
+    private val seededMedia = mutableListOf<UUID>()
+
+    /** Removes what the test seeded, so global exercise counts of other tests are not polluted. */
+    @AfterTest
+    fun cleanUp() {
+        asSystem {
+            seededExercises.forEach { jdbc.update("delete from exercise where id = ?", it) }
+            seededMedia.forEach { jdbc.update("delete from media_object where id = ?", it) }
+        }
+        seededExercises.clear()
+        seededMedia.clear()
+    }
+
     private fun seedExercise(gym: UUID?): UUID = UUID.randomUUID().also { id ->
+        seededExercises += id
         asSystem {
             jdbc.update("insert into exercise (id, gym_id, muscle_group, equipment) values (?, ?, 'chest', 'other')", id, gym)
             jdbc.update("insert into exercise_translation (exercise_id, locale, name) values (?, 'en', 'Seeded')", id)
@@ -60,7 +79,7 @@ class ExerciseImageRepositoryTest @Autowired constructor(
             "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status) values (?, ?, 'EXERCISE_MEDIA', 'image/png', 1000, 'READY') returning id",
             UUID::class.java, gym, "x/${UUID.randomUUID()}",
         )!!
-    }
+    }.also { seededMedia += it }
 
     private fun gallery(vararg ids: UUID) = ExerciseGallery.of(ids.toList())
 
@@ -93,7 +112,7 @@ class ExerciseImageRepositoryTest @Autowired constructor(
         assertEquals(listOf(customMedia), asContext(asAdmin(gymA)) { images.findByExercises(setOf(custom)) }!![custom])
         assertTrue(asContext(asAdmin(gymB)) { images.findByExercises(setOf(custom)) }!!.isEmpty(), "another gym sees nothing")
 
-        assertFailsWith<RuntimeException> { asContext(asAdmin(gymA)) { images.replace(global, gallery(seedMedia(gymA))) } }
+        assertFailsWith<DataAccessException> { asContext(asAdmin(gymA)) { images.replace(global, gallery(seedMedia(gymA))) } }
         assertEquals(listOf(globalMedia), asSystem { images.findByExercises(setOf(global)) }[global])
     }
 
@@ -134,5 +153,61 @@ class ExerciseImageRepositoryTest @Autowired constructor(
         asSystem { images.replace(exercise, gallery(kept)) }
 
         assertEquals(setOf(kept), asSystem { references.referenced(setOf(kept, replaced, unrelated)) })
+    }
+
+    @Test
+    fun `a gym admin replaces the gallery of its own custom exercise`() {
+        val gym = seedGym()
+        val exercise = seedExercise(gym)
+        val (a, b) = List(2) { seedMedia(gym) }
+
+        asContext(asAdmin(gym)) { images.replace(exercise, gallery(a, b)) }
+        asContext(asAdmin(gym)) { images.replace(exercise, gallery(b)) }
+
+        assertEquals(listOf(b), asSystem { images.findByExercises(setOf(exercise)) }[exercise])
+    }
+
+    @Test
+    fun `a gym cannot write the gallery of another gym's exercise`() {
+        val gymA = seedGym()
+        val gymB = seedGym()
+        val foreign = seedExercise(gymB)
+        val media = seedMedia(gymA)
+
+        assertFailsWith<DataAccessException> { asContext(asAdmin(gymA)) { images.replace(foreign, gallery(media)) } }
+
+        assertTrue(asSystem { images.findByExercises(setOf(foreign)) }.isEmpty())
+    }
+
+    @Test
+    fun `a gallery cannot point at media of another gym or at global media from a custom exercise`() {
+        val gymA = seedGym()
+        val gymB = seedGym()
+        val custom = seedExercise(gymA)
+        val global = seedExercise(null)
+
+        assertFailsWith<DataAccessException> { asContext(asAdmin(gymA)) { images.replace(custom, gallery(seedMedia(gymB))) } }
+        assertFailsWith<DataAccessException> { asContext(asAdmin(gymA)) { images.replace(custom, gallery(seedMedia(null))) } }
+        assertFailsWith<DataAccessException> { asSystem { images.replace(global, gallery(seedMedia(gymA))) } }
+        assertFailsWith<DataAccessException> { asSystem { images.replace(custom, gallery(seedMedia(gymB))) } }
+
+        assertTrue(asSystem { images.findByExercises(setOf(custom, global)) }.isEmpty())
+    }
+
+    @Test
+    fun `concurrent replaces of one exercise are serialized`() {
+        val exercise = seedExercise(null)
+        val first = List(3) { seedMedia(null) }
+        val second = List(2) { seedMedia(null) }
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val results = pool.invokeAll(listOf(first, second).map { g -> Callable { asSystem { images.replace(exercise, gallery(*g.toTypedArray())) } } })
+            results.forEach { it.get() }
+        } finally {
+            pool.shutdown()
+        }
+
+        val stored = asSystem { images.findByExercises(setOf(exercise)) }[exercise]
+        assertTrue(stored == first || stored == second, "one whole gallery wins, never a mix: $stored")
     }
 }
