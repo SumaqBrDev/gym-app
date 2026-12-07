@@ -10,6 +10,7 @@ import com.stratai.gym.saas.core.data.MainDispatcherRule
 import com.stratai.gym.saas.core.data.MembershipStatus
 import com.stratai.gym.saas.core.data.Program
 import com.stratai.gym.saas.core.data.ProgramDay
+import com.stratai.gym.saas.core.data.ProgramDraft
 import com.stratai.gym.saas.core.data.ProgramExercise
 import com.stratai.gym.saas.core.data.ProgramSource
 import kotlinx.coroutines.CompletableDeferred
@@ -270,6 +271,70 @@ class ProgramBuilderViewModelTest {
         viewModel.removeDay(2)
 
         assertFalse(viewModel.state.value.dirty)
+    }
+
+    @Test
+    fun `a load that finishes after the member left and reset does not bring the old program back`() {
+        repository.get = DataResult.Success(existing())
+        val gate = CompletableDeferred<Unit>()
+        repository.getGate = gate
+        val viewModel = viewModel()
+        viewModel.start("p1")
+        assertEquals(BuilderStatus.LOADING, viewModel.state.value.status)
+
+        viewModel.back()
+        viewModel.reset()
+        gate.complete(Unit)
+
+        assertEquals(BuilderStatus.IDLE, viewModel.state.value.status)
+        assertNull(viewModel.state.value.programId)
+        viewModel.start(null)
+        assertEquals(BuilderStatus.EDITING, viewModel.state.value.status)
+        assertNull(viewModel.state.value.programId)
+        assertEquals(ProgramDraft.Empty, viewModel.state.value.draft)
+    }
+
+    @Test
+    fun `a new program started while another one is loading never carries its ids`() {
+        repository.get = DataResult.Success(existing())
+        val gate = CompletableDeferred<Unit>()
+        repository.getGate = gate
+        val viewModel = viewModel()
+        viewModel.start("p1")
+
+        viewModel.start(null)
+        gate.complete(Unit)
+
+        assertNull(viewModel.state.value.programId)
+        assertEquals(BuilderStatus.EDITING, viewModel.state.value.status)
+        assertEquals(ProgramDraft.Empty, viewModel.state.value.draft)
+        assertFalse(viewModel.state.value.dirty)
+    }
+
+    @Test
+    fun `starting a new program after editing one begins an empty draft without ids`() {
+        repository.get = DataResult.Success(existing())
+        val viewModel = viewModel()
+        viewModel.start("p1")
+
+        viewModel.start(null)
+
+        assertNull(viewModel.state.value.programId)
+        assertEquals(ProgramDraft.Empty, viewModel.state.value.draft)
+    }
+
+    @Test
+    fun `the builder stays open across a tab switch with its draft and closes only after reset`() {
+        val viewModel = filled()
+
+        assertTrue(viewModel.state.value.building)
+        assertTrue(viewModel.state.value.dirty)
+        viewModel.back()
+        assertTrue(viewModel.state.value.confirmDiscard)
+        viewModel.discard()
+        assertTrue(viewModel.state.value.building)
+        viewModel.reset()
+        assertFalse(viewModel.state.value.building)
     }
 
     @Test

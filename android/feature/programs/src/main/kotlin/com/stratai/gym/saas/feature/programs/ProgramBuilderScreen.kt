@@ -52,17 +52,13 @@ import com.stratai.gym.saas.core.i18n.R
 import com.stratai.gym.saas.core.i18n.Weekdays
 import java.util.Locale
 
-/** Creates a program ([programId] null) or edits one of the member's own. [onClosed] runs after it saved or was discarded. */
+/** Creates a program or edits one of the member's own, as opened with [ProgramBuilderViewModel.start]. Once it saved or was discarded it resets, which closes the route. */
 @Composable
-fun ProgramBuilderScreen(programId: String?, onClosed: () -> Unit, viewModel: ProgramBuilderViewModel = viewModel()) {
+fun ProgramBuilderScreen(viewModel: ProgramBuilderViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
-    LaunchedEffect(programId) { viewModel.start(programId) }
     LaunchedEffect(state.status) {
-        if (state.status == BuilderStatus.CLOSED) {
-            viewModel.reset()
-            onClosed()
-        }
+        if (state.status == BuilderStatus.CLOSED) viewModel.reset()
     }
     // Back and the back button both go through the guard, so unsaved changes are never dropped silently.
     BackHandler(onBack = viewModel::back)
@@ -71,7 +67,7 @@ fun ProgramBuilderScreen(programId: String?, onClosed: () -> Unit, viewModel: Pr
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(
-                stringResource(if (programId == null) R.string.builder_title_new else R.string.builder_title_edit),
+                stringResource(if (state.programId == null) R.string.builder_title_new else R.string.builder_title_edit),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )

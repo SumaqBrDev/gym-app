@@ -3,26 +3,24 @@ package com.stratai.gym.saas.feature.programs
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 
-private const val NEW_PROGRAM = "new"
-
-/** My programs, with the builder one tap away. [onBack] returns to the training tab. */
+/**
+ * My programs, with the builder one tap away. [onBack] returns to the training tab. Whether the builder is open lives in
+ * the member-scoped [ProgramBuilderViewModel], so leaving the tab and coming back finds the draft still open.
+ */
 @Composable
-fun ProgramsScreen(onBack: () -> Unit) {
-    // null shows the list; NEW_PROGRAM or a program id shows the builder for it.
-    var building by rememberSaveable { mutableStateOf<String?>(null) }
-    val target = building
-    if (target == null) {
+fun ProgramsScreen(onBack: () -> Unit, builder: ProgramBuilderViewModel = viewModel()) {
+    val state by builder.state.collectAsStateWithLifecycle()
+    if (state.building) {
+        ProgramBuilderScreen(viewModel = builder)
+    } else {
         BackHandler(onBack = onBack)
         MyProgramsScreen(
             onBack = onBack,
-            onCreate = { building = NEW_PROGRAM },
-            onEdit = { building = it },
+            onCreate = { builder.start(null) },
+            onEdit = builder::start,
         )
-    } else {
-        ProgramBuilderScreen(programId = target.takeIf { it != NEW_PROGRAM }, onClosed = { building = null })
     }
 }

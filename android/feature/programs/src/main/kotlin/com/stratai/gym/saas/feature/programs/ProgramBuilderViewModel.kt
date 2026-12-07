@@ -56,6 +56,8 @@ data class BuilderState(
     val picker: ExercisePicker? = null,
     val confirmDiscard: Boolean = false,
 ) {
+    /** The builder route: true from [ProgramBuilderViewModel.start] until [ProgramBuilderViewModel.reset], across tab switches. */
+    val building: Boolean get() = status != BuilderStatus.IDLE
     val dirty: Boolean get() = draft != initial
     val errors: Map<DraftField, DraftError> get() = if (showErrors) draft.validate() else emptyMap()
 }
@@ -71,6 +73,7 @@ class ProgramBuilderViewModel @Inject constructor(
     val state: StateFlow<BuilderState> = mutable.asStateFlow()
 
     private var searchJob: Job? = null
+    private var loadJob: Job? = null
     private var newRows = 0
 
     init {
@@ -81,12 +84,14 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /**
      * Opens the builder for a new program ([programId] null) or to edit one. Called again for the one already open
-     * (after a rotation) it keeps what the member is typing; a closed builder starts over.
+     * (after a rotation) it keeps what the member is typing; a closed builder starts over. A new program only keeps
+     * a draft that is itself a new one: it never carries the ids of an existing program, loading or loaded.
      */
     fun start(programId: String?) {
         val current = mutable.value
         if (current.status != BuilderStatus.IDLE && current.status != BuilderStatus.CLOSED && current.programId == programId) return
         searchJob?.cancel()
+        loadJob?.cancel()
         mutable.update { BuilderState(readOnly = it.readOnly, programId = programId) }
         if (programId == null) mutable.update { it.copy(status = BuilderStatus.EDITING) } else load(programId)
     }
@@ -102,10 +107,14 @@ class ProgramBuilderViewModel @Inject constructor(
             return
         }
         mutable.update { it.copy(status = BuilderStatus.LOADING) }
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val program = (repository.get(member, programId) as? DataResult.Success)?.value?.takeIf { it.source == ProgramSource.SELF }
             mutable.update {
-                if (program == null) {
+                // The builder may have been closed, reset or restarted for another program while this was loading.
+                if (it.programId != programId || it.status != BuilderStatus.LOADING) {
+                    it
+                } else if (program == null) {
                     it.copy(status = BuilderStatus.FAILED)
                 } else {
                     ProgramDraft.from(program).let { draft -> it.copy(status = BuilderStatus.EDITING, initial = draft, draft = draft) }
@@ -229,11 +238,13 @@ class ProgramBuilderViewModel @Inject constructor(
     /** The screen saw the builder close and left: forget the draft, so the next visit never meets a stale closed state. */
     fun reset() {
         searchJob?.cancel()
+        loadJob?.cancel()
         mutable.update { BuilderState(readOnly = it.readOnly) }
     }
 
     private fun close() {
         searchJob?.cancel()
+        loadJob?.cancel()
         mutable.update { it.copy(status = BuilderStatus.CLOSED, confirmDiscard = false, picker = null) }
     }
 

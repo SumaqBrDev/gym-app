@@ -26,12 +26,24 @@ class FakeProgramsRepository : ProgramsRepository {
 
     var searchGate: CompletableDeferred<Unit>? = null
 
+    /** When set, [list] answers with what was scripted when it was called, but only once this completes. */
+    var listGate: CompletableDeferred<Unit>? = null
+
+    /** When set, [get] answers with what was scripted when it was called, but only once this completes. */
+    var getGate: CompletableDeferred<Unit>? = null
+
     override suspend fun list(memberId: String): DataResult<List<Program>> {
         listCalls++
-        return list
+        val answer = list
+        listGate?.await()
+        return answer
     }
 
-    override suspend fun get(memberId: String, programId: String) = get
+    override suspend fun get(memberId: String, programId: String): DataResult<Program> {
+        val answer = get
+        getGate?.await()
+        return answer
+    }
 
     override suspend fun create(memberId: String, draft: ProgramDraft): DataResult<Program> {
         created += draft
