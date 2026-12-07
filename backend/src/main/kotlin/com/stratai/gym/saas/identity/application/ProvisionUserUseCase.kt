@@ -72,7 +72,7 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
  * Mirrors `tenancy.domain.Username` (design D11), which this module cannot import until tenancy exposes it.
  * A test compares the two patterns, so a change on one side fails the build until the other follows.
  */
-internal val USERNAME_FORMAT = Regex("^[a-z0-9.]{3,30}$")
+internal val USERNAME_FORMAT = Regex("^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
 
 /**
  * SHA-256 of what identifies a request apart from its key. Fields are length-prefixed, not joined with a
@@ -153,7 +153,7 @@ class ProvisionUserUseCase(
     private fun provisionValidated(command: ProvisionUserCommand): ProvisionResult {
         val username = command.username.trim().lowercase()
         if (command.role !in PROVISIONABLE_ROLES) throw ProvisioningException.Invalid("Role ${command.role} cannot be provisioned")
-        if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or dots")
+        if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or hyphens, not starting or ending with a hyphen")
         if (command.displayName.isBlank()) throw ProvisioningException.Invalid("A display name is required")
         if (command.role == Role.MEMBER && command.membershipValidUntil == null) {
             throw ProvisioningException.Invalid("A member needs a membership end date")

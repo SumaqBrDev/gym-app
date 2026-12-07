@@ -1777,8 +1777,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -1796,8 +1798,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1

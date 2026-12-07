@@ -662,6 +662,8 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(role = Role.SUPERADMIN)) }
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(role = Role.SYSTEM)) }
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "a b", membershipValidUntil = LocalDate.now())) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "ana.silva", membershipValidUntil = LocalDate.now())) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "-ana", membershipValidUntil = LocalDate.now())) }
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(displayName = "  ", membershipValidUntil = LocalDate.now())) }
     }
 }
