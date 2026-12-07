@@ -2,8 +2,10 @@ package com.stratai.gym.saas.identity.application
 
 import com.stratai.gym.saas.identity.api.ActiveProgramChoice
 import com.stratai.gym.saas.identity.api.ActiveProgramLink
+import com.stratai.gym.saas.identity.api.AssignedMember
 import com.stratai.gym.saas.identity.api.MemberAccess
 import com.stratai.gym.saas.identity.api.MemberAccessReader
+import com.stratai.gym.saas.identity.api.TrainerRoster
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContextHolder
@@ -22,13 +24,19 @@ class MemberDirectoryService(
     private val users: AppUserRepository,
     private val gyms: GymBrandingReader,
     private val clock: Clock,
-) : MemberAccessReader, ActiveProgramLink {
+) : MemberAccessReader, ActiveProgramLink, TrainerRoster {
+
+    override fun activeMembersOf(trainerId: UserId, limit: Int): List<AssignedMember> {
+        val gymId = checkNotNull(TenantContextHolder.require().gymId) { "A trainer's members are always listed inside a gym" }
+        return users.findActiveMembersOfTrainer(gymId, trainerId, limit)
+            .map { AssignedMember(it.user.id, it.user.username, it.user.displayName, it.activeProgramId) }
+    }
 
     override fun find(memberId: UserId): MemberAccess? {
         val detail = users.findDetail(memberId) ?: return null
         val gymId = detail.user.gymId ?: return null
         if (detail.user.role != Role.MEMBER) return null
-        return MemberAccess(memberId, gymId, detail.trainerId, detail.activeProgramId)
+        return MemberAccess(memberId, gymId, detail.trainerId, detail.activeProgramId, detail.activeProgramSince)
     }
 
     override fun clearIfActive(memberId: UserId, programId: UUID) {

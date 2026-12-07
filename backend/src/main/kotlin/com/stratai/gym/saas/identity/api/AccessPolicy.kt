@@ -11,9 +11,18 @@ import org.springframework.modulith.NamedInterface
 @NamedInterface("api")
 data class AccessPrincipal(val userId: UserId, val gymId: GymId?, val role: Role)
 
-/** The member whose data is being read, who is assigned to train them, and the program they follow, if any. */
+/**
+ * The member whose data is being read, who is assigned to train them, and the program they follow, if any, with the first
+ * day it counts for.
+ */
 @NamedInterface("api")
-data class MemberAccess(val memberId: UserId, val gymId: GymId, val trainerId: UserId?, val activeProgramId: UUID? = null)
+data class MemberAccess(
+    val memberId: UserId,
+    val gymId: GymId,
+    val trainerId: UserId?,
+    val activeProgramId: UUID? = null,
+    val activeProgramSince: LocalDate? = null,
+)
 
 /** Cross-cutting authorization rules other modules apply before reading member data (identity-access: Roles). */
 @NamedInterface("api")
@@ -42,6 +51,14 @@ object AccessPolicy {
 
     /** Which of their programs a member follows is their own choice; the staff assigns programs but never picks for them. */
     fun canChooseActiveProgram(principal: AccessPrincipal, member: MemberAccess): Boolean =
+        principal.role == Role.MEMBER && canReadMember(principal, member)
+
+    /** Only the member records what they did (workout-tracking: Read-only and tenancy); the staff reads their logs but never writes them. */
+    fun canLogWorkouts(principal: AccessPrincipal, member: MemberAccess): Boolean =
+        principal.role == Role.MEMBER && canReadMember(principal, member)
+
+    /** Body data and progress photos are the member's own to write (body-tracking: Privacy and access); the staff reads them and never writes. */
+    fun canWriteMemberBody(principal: AccessPrincipal, member: MemberAccess): Boolean =
         principal.role == Role.MEMBER && canReadMember(principal, member)
 
     /**
@@ -95,6 +112,27 @@ interface GymLanguageReader {
 interface MemberAccessReader {
     /** The MEMBER [memberId], or null when there is no such member in a gym the caller can see. */
     fun find(memberId: UserId): MemberAccess?
+}
+
+/** A member as a trainer sees them in their list: who they are and the program they follow, if any. */
+@NamedInterface("api")
+data class AssignedMember(val memberId: UserId, val username: String, val displayName: String, val activeProgramId: UUID?)
+
+/** The members a trainer is assigned to, read in one query whatever their number; joins the caller's transaction. */
+@NamedInterface("api")
+interface TrainerRoster {
+    /**
+     * The ACTIVE members of the caller's gym assigned to [trainerId], ordered by display name, then username, at most [limit].
+     * Members that cannot sign in (disabled or not yet provisioned) are not part of it.
+     */
+    fun activeMembersOf(trainerId: UserId, limit: Int): List<AssignedMember>
+}
+
+/** The calendar of a gym: what day it is there now, which is what "today" means to everything its members do. */
+@NamedInterface("api")
+interface GymCalendar {
+    /** The date it is now in [gymId]'s timezone, or null when the gym is not visible to the caller. */
+    fun today(gymId: GymId): LocalDate?
 }
 
 /** The program a member follows and the first day it counts for, a date on the calendar of their gym; both null when there is none. */

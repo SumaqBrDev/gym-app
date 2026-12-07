@@ -70,7 +70,8 @@
       "tooShort": "The new password must have at least 8 characters.",
       "tooLong": "The new password must have at most 128 characters.",
       "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
-      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches."
+      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches.",
+      "TOO_MANY_PASSWORD_ATTEMPTS": "Too many attempts. Wait a few minutes and try again."
     }
   },
   "platform": {
@@ -159,11 +160,11 @@
       "title": "Create gym admin",
       "intro": "Creates the administrator account of {{name}}. A one-time password is generated.",
       "username": "Username",
-      "usernameHint": "3 to 30 lowercase letters, digits or dots.",
+      "usernameHint": "3 to 30 lowercase letters, digits or hyphens; no hyphen at the start or end.",
       "displayName": "Display name",
       "submit": "Create admin",
       "submitting": "Creating...",
-      "usernameInvalid": "Use 3 to 30 lowercase letters, digits or dots.",
+      "usernameInvalid": "Use 3 to 30 lowercase letters, digits or hyphens, not starting or ending with a hyphen.",
       "displayNameRequired": "Enter a display name.",
       "createdTitle": "Admin created",
       "resetTitle": "New password generated",
@@ -308,8 +309,8 @@
       },
       "create": {
         "username": "Username",
-        "usernameHint": "3 to 30 lowercase letters, digits or dots.",
-        "usernameInvalid": "Use 3 to 30 lowercase letters, digits or dots.",
+        "usernameHint": "3 to 30 lowercase letters, digits or hyphens; no hyphen at the start or end.",
+        "usernameInvalid": "Use 3 to 30 lowercase letters, digits or hyphens, not starting or ending with a hyphen.",
         "displayName": "Display name",
         "displayNameRequired": "Enter a display name.",
         "membershipValidUntil": "Membership valid until",
@@ -412,6 +413,82 @@
         "confirm": "Delete exercise",
         "confirming": "Deleting..."
       }
+    },
+    "programs": {
+      "title": "Programs",
+      "empty": "This member has no programs yet.",
+      "active": "Active",
+      "source": {
+        "TRAINER": "Trainer",
+        "SELF": "Self"
+      },
+      "weekday": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "view": {
+        "back": "Back to member",
+        "readOnly": "The member made this program, so it cannot be changed here.",
+        "removed": "Removed from the catalog",
+        "unnamed": "Unnamed exercise",
+        "edit": "Edit"
+      },
+      "new": "New program",
+      "builder": {
+        "createTitle": "New program",
+        "create": "Create program",
+        "saving": "Saving...",
+        "name": "Program name",
+        "weekdayToAdd": "Weekday to add",
+        "addDay": "Add day",
+        "dayLabel": "{{day}} label",
+        "remove": "Remove",
+        "removeDay": "Remove {{day}}",
+        "addExercise": "Add exercise to {{day}}",
+        "search": "Search exercises",
+        "pick": "Add {{name}}",
+        "noExercises": "No exercises match your search.",
+        "closeSearch": "Close search",
+        "sets": "Sets for {{name}}",
+        "reps": "Reps for {{name}}",
+        "moveUp": "Move {{name}} up",
+        "moveDown": "Move {{name}} down",
+        "removeExercise": "Remove {{name}}",
+        "errors": {
+          "nameRequired": "Enter a program name.",
+          "nameTooLong": "The name can have at most 100 characters.",
+          "daysRequired": "Add at least one day.",
+          "labelRequired": "Enter a label for this day.",
+          "labelTooLong": "The label can have at most 50 characters.",
+          "exercisesRequired": "Add at least one exercise to this day.",
+          "exercisesTooMany": "A day can have at most 30 exercises.",
+          "setsInvalid": "Sets must be a whole number from 1 to 20.",
+          "repsInvalid": "Reps must be a whole number from 1 to 100."
+        },
+        "maybeCreated": "We lost the connection before confirming, so the program may have been created. Check the member's programs before trying again.",
+        "checkPrograms": "Check the member's programs",
+        "editTitle": "Edit program",
+        "save": "Save changes",
+        "staleNotice": "This program was updated elsewhere. Reload to see the latest version; your unsaved changes will be lost.",
+        "reload": "Reload",
+        "saveBlocked": "Saving is disabled until you reload the latest version, because saving replaces the whole program.",
+        "maybeNotSaved": "The program was not saved. Saving replaces the whole program, so it is safe to try again.",
+        "deletedNotice": "This program was deleted elsewhere, so it can no longer be saved. Go back to the member."
+      },
+      "delete": {
+        "button": "Delete program",
+        "title": "Delete program",
+        "intro": "Delete \"{{name}}\"? It will disappear from the member's programs. Its history is kept.",
+        "activeWarning": "The member follows this program, so they will have no active program after it is deleted.",
+        "confirm": "Delete",
+        "confirming": "Deleting...",
+        "gone": "This program was already deleted."
+      }
     }
   },
   "errors": {
@@ -424,8 +501,11 @@
     "NETWORK": "We could not connect. Check your connection and try again.",
     "UNKNOWN": "Something went wrong. Please try again later.",
     "USERNAME_TAKEN": "This username is already taken in this gym.",
+    "USERNAME_REJECTED": "The identity service does not accept this username. Choose a different one.",
     "IDEMPOTENCY_KEY_REUSED": "This request key was already used with different data. Close this dialog and try again.",
-    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment."
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment.",
+    "TOO_MANY_PROGRAMS": "This member already has the maximum number of programs from trainers. Delete one first.",
+    "MEMBERSHIP_EXPIRED": "This member's membership has expired, so their programs cannot be changed."
   },
   "media": {
     "errors": {
