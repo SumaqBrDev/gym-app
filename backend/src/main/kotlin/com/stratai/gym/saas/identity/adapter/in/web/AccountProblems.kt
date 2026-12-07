@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.identity.adapter.`in`.web
 
 import com.stratai.gym.saas.identity.adapter.`in`.security.ProblemResponses
+import com.stratai.gym.saas.identity.application.ManageUserException
 import com.stratai.gym.saas.identity.application.PasswordException
 import com.stratai.gym.saas.identity.application.ProvisioningException
 import org.springframework.http.CacheControl
@@ -20,14 +21,24 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Details are fixed strings or messages the use cases wrote for callers: nothing of the request body (which can
  * hold a password) or of an exception is echoed back.
  */
-@RestControllerAdvice(assignableTypes = [UserController::class, MeController::class, PlatformUserController::class])
+@RestControllerAdvice(assignableTypes = [UserController::class, MeController::class, PlatformUserController::class, UserAdminController::class, MemberAdminController::class])
 class AccountProblems {
 
-    @ExceptionHandler(AccessDeniedException::class, PasswordException.NotAllowed::class, ProvisioningException.NotAllowed::class)
+    @ExceptionHandler(
+        AccessDeniedException::class, PasswordException.NotAllowed::class, ProvisioningException.NotAllowed::class,
+        ManageUserException.NotAllowed::class,
+    )
     fun forbidden() = problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden")
 
-    @ExceptionHandler(PasswordException.UserNotFound::class, ProvisioningException.GymNotFound::class)
+    @ExceptionHandler(PasswordException.UserNotFound::class, ProvisioningException.GymNotFound::class, ManageUserException.NotFound::class)
     fun notFound() = problem(HttpStatus.NOT_FOUND, "NOT_FOUND", "Not found")
+
+    @ExceptionHandler(ManageUserException.Invalid::class)
+    fun invalidUser(failure: ManageUserException.Invalid) =
+        problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", failure.message)
+
+    @ExceptionHandler(ManageUserException.Conflict::class)
+    fun userConflict(failure: ManageUserException.Conflict) = problem(HttpStatus.CONFLICT, "CONFLICT", "Conflict", failure.message)
 
     @ExceptionHandler(MissingRequestHeaderException::class, HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class)
     fun malformed() = problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", "The request is malformed")
@@ -38,6 +49,10 @@ class AccountProblems {
 
     @ExceptionHandler(ProvisioningException.UsernameTaken::class)
     fun usernameTaken() = problem(HttpStatus.CONFLICT, "USERNAME_TAKEN", "Username already taken")
+
+    @ExceptionHandler(ProvisioningException.UsernameRejected::class)
+    fun usernameRejected(failure: ProvisioningException.UsernameRejected) =
+        problem(HttpStatus.UNPROCESSABLE_CONTENT, "USERNAME_REJECTED", "Username rejected", failure.message)
 
     @ExceptionHandler(ProvisioningException.IdempotencyKeyReused::class)
     fun keyReused() = problem(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "Idempotency key reused", "The key was used for a different request")
@@ -56,10 +71,15 @@ class AccountProblems {
     fun currentPasswordInvalid(failure: PasswordException.CurrentPasswordInvalid) =
         problem(HttpStatus.UNPROCESSABLE_CONTENT, "CURRENT_PASSWORD_INVALID", "Current password invalid", failure.message)
 
+    @ExceptionHandler(PasswordException.TooManyAttempts::class)
+    fun tooManyAttempts(failure: PasswordException.TooManyAttempts): ResponseEntity<ProblemDetail> =
+        problem(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_PASSWORD_ATTEMPTS", "Too many password attempts", failure.message)
+            .also { it.headers.set(HttpHeaders.RETRY_AFTER, failure.retryAfterSeconds.toString()) }
+
     @ExceptionHandler(ProvisioningException.GymMismatch::class)
     fun gymMismatch() = problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden")
 
-    @ExceptionHandler(ProvisioningException.Unavailable::class, PasswordException.Unavailable::class)
+    @ExceptionHandler(ProvisioningException.Unavailable::class, PasswordException.Unavailable::class, ManageUserException.Unavailable::class)
     fun unavailable(): ResponseEntity<ProblemDetail> =
         problem(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", "Service Unavailable", "A dependency is unavailable; retry")
             .also { it.headers.set(HttpHeaders.RETRY_AFTER, ProblemResponses.RETRY_AFTER_SECONDS) }

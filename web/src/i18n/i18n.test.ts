@@ -16,6 +16,10 @@ function flatten(tree: Tree, prefix = ""): Record<string, string> {
 const locales = { es: flatten(es), en: flatten(en), "pt-BR": flatten(ptBR) };
 
 describe("translation completeness", () => {
+  it("has at least one key (guards against an empty-vs-empty pass)", () => {
+    expect(Object.keys(locales.en).length).toBeGreaterThan(0);
+  });
+
   it.each(["es", "pt-BR"] as const)("%s has exactly the same keys as en", (locale) => {
     expect(Object.keys(locales[locale]).sort()).toEqual(Object.keys(locales.en).sort());
   });

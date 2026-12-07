@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.adapter.`in`.web
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.stratai.gym.saas.TestJwts
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.FakeIdentityProvider
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCaseTest
 import com.stratai.gym.saas.shared.Role
@@ -27,6 +28,7 @@ import org.springframework.test.context.event.ApplicationEvents
 import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -175,6 +177,25 @@ class PlatformUserEndpointsTest @Autowired constructor(
     }
 
     @Test
+    fun `a username the identity provider refuses is a 422 with its own code`() {
+        val gym = seedGym()
+        val username = unique("a")
+        val key = UUID.randomUUID().toString()
+        clerk.script += { CreateUserResult.UsernameRejected }
+        clerk.script += { CreateUserResult.UsernameRejected }
+
+        createAdmin(superadmin, gym.id, adminBody(username), key)
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
+
+        assertEquals(0, asSystem { jdbc.queryForObject("select count(*) from app_user where username = ?", Int::class.java, username) })
+        createAdmin(superadmin, gym.id, adminBody(username), key)
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
+        assertEquals(2, clerk.created.size)
+    }
+
+    @Test
     fun `the same username in two gyms does not collide`() {
         val username = unique("a")
 
@@ -229,6 +250,60 @@ class PlatformUserEndpointsTest @Autowired constructor(
         createAdmin(superadmin, gym.id, adminBody(), "x".repeat(247)).andExpect(status().isBadRequest)
         createAdmin(superadmin, gym.id, adminBody(), "has space").andExpect(status().isBadRequest)
         createAdmin(superadmin, gym.id, adminBody(), "x".repeat(246)).andExpect(status().isCreated)
+    }
+
+    // ---- GET /platform/gyms/{id}/admins
+
+    private fun listAdmins(caller: Account, gymId: Any) =
+        mvc.perform(get("/platform/gyms/$gymId/admins").header(HttpHeaders.AUTHORIZATION, bearer(caller)))
+
+    @Test
+    fun `a superadmin lists only the admins of the gym, by local username and without any secret`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val pending = seedUser(gym, "GYM_ADMIN", status = "PENDING")
+        seedUser(gym, "TRAINER")
+        seedUser(gym, "MEMBER")
+        val other = seedUser(seedGym(), "GYM_ADMIN")
+
+        listAdmins(superadmin, gym.id)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.items.length()").value(2))
+            .andExpect(jsonPath("$.items[?(@.id == '${admin.id}')].status").value("ACTIVE"))
+            .andExpect(jsonPath("$.items[?(@.id == '${pending.id}')].status").value("PENDING"))
+            .andExpect(jsonPath("$.items[?(@.id == '${other.id}')]").isEmpty)
+            .andExpect(jsonPath("$.items[0].username").isString)
+            .andExpect(jsonPath("$.items[0].displayName").value("Ana"))
+            .andExpect(jsonPath("$.items[0].mustChangePassword").value(false))
+            .andExpect(jsonPath("$.items[0].role").doesNotExist())
+            .andExpect(jsonPath("$.items[0].clerkUserId").doesNotExist())
+    }
+
+    @Test
+    fun `an admin created through the platform shows up with its local username`() {
+        val gym = seedGym()
+        val username = unique("a")
+        createAdmin(superadmin, gym.id, adminBody(username)).andExpect(status().isCreated)
+
+        listAdmins(superadmin, gym.id)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.items[0].username").value(username))
+            .andExpect(jsonPath("$.items[0].mustChangePassword").value(true))
+    }
+
+    @Test
+    fun `a gym without admins lists nothing and an unknown gym is not found`() {
+        listAdmins(superadmin, seedGym().id).andExpect(status().isOk).andExpect(jsonPath("$.items.length()").value(0))
+        listAdmins(superadmin, UUID.randomUUID()).andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("NOT_FOUND"))
+    }
+
+    @Test
+    fun `a gym admin cannot list admins, not even of their own gym`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+
+        listAdmins(admin, gym.id).andExpect(status().isForbidden)
+        listAdmins(admin, UUID.randomUUID()).andExpect(status().isForbidden)
     }
 
     // ---- POST /platform/users/{id}/password-reset

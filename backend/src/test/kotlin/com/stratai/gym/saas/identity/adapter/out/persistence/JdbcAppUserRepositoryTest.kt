@@ -101,6 +101,23 @@ class JdbcAppUserRepositoryTest @Autowired constructor(
     }
 
     @Test
+    fun `renaming returns the stored row, keeps the version and touches nothing outside the given gym`() {
+        val gymA = seedGym()
+        val gymB = seedGym()
+        val clerk = uniqueName("user_")
+        seedUser(gymA, "TRAINER", clerk)
+        val before = assertNotNull(asContext(system) { repository.findByClerkUserId(clerk) })
+
+        val wrongGym = asContext(system) { repository.updateDisplayName(before.id, gymB, "Hijacked") }
+        val renamed = asContext(system) { repository.updateDisplayName(before.id, gymA, "New Name") }
+
+        assertNull(wrongGym)
+        assertEquals("New Name", renamed?.user?.displayName)
+        assertEquals(before.version, renamed?.user?.version)
+        assertEquals("New Name", asContext(system) { repository.findById(before.id) }?.displayName)
+    }
+
+    @Test
     fun `unknown clerk user id yields nothing`() {
         assertNull(asContext(system) { repository.findByClerkUserId("user_missing") })
     }

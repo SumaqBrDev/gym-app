@@ -16,7 +16,7 @@ export function configureApi(next: Partial<ApiConfig>): void {
   config = { ...config, ...next };
 }
 
-/** Error raised for any non-2xx response; `code` is the stable machine code from the API. */
+/** Error raised for any non-2xx response or network failure (status 0, code NETWORK); `code` is the stable machine code from the API. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -40,7 +40,8 @@ interface ProblemBody {
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
-  const isProblem = (response.headers.get("content-type") ?? "").includes("json");
+  const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+  const isProblem = mediaType === "application/problem+json" || mediaType === "application/json";
   const body: ProblemBody = isProblem ? await response.json().catch(() => ({})) : {};
   return new ApiError({
     status: response.status,
@@ -56,8 +57,15 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
   const headers = new Headers(options.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const response = await fetch(`${config.baseUrl}${url}`, { ...options, headers });
+  let response: Response;
+  try {
+    response = await fetch(`${config.baseUrl}${url}`, { ...options, headers });
+  } catch (error) {
+    // Aborts must reach TanStack Query untouched so cancellation keeps working.
+    if (typeof error === "object" && error !== null && "name" in error && error.name === "AbortError") throw error;
+    throw new ApiError({ status: 0, code: "NETWORK", title: "Network error" });
+  }
   if (!response.ok) throw await toApiError(response);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  const text = await response.text();
+  return (text === "" ? undefined : JSON.parse(text)) as T;
 }

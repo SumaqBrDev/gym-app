@@ -2,6 +2,7 @@ package com.stratai.gym.saas.tenancy.application
 
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.tenancy.domain.Gym
+import java.util.UUID
 
 /** The code is already used by another gym (codes are unique in any casing). */
 class DuplicateGymCodeException : RuntimeException("Gym code already taken")
@@ -18,6 +19,9 @@ interface GymRepository {
 
     fun findById(id: GymId): Gym?
 
-    /** Writes every editable field of [gym]; the code never changes. */
+    /** Writes every editable field of [gym]; the code never changes. Platform use only. */
     fun update(gym: Gym)
+
+    /** Writes only the name, language and logo of the gym and bumps its version: all a gym's own admin may change. */
+    fun updateBranding(id: GymId, name: String, language: String, logoMediaId: UUID?)
 }
