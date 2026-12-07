@@ -1,0 +1,113 @@
+name: e2e
+
+on:
+  pull_request:
+    paths: ["e2e/**", "web/**", "backend/**", "contracts/**", "infra/docker-compose.yml", ".github/workflows/e2e.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time: every run shares the same Clerk development instance.
+concurrency:
+  group: e2e-clerk
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    # Fork pull requests never receive repository secrets, so they do not run this job.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
+    steps:
+      # Secrets cannot be tested in `if`, so the job decides once and every later step follows. Without them it passes
+      # doing nothing: the live flow needs a Clerk development instance.
+      - name: Check the Clerk development keys
+        id: keys
+        run: |
+          if [ -n "$CLERK_SECRET_KEY" ] && [ -n "$CLERK_PUBLISHABLE_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::E2E skipped: E2E_CLERK_SECRET_KEY and E2E_CLERK_PUBLISHABLE_KEY are not set"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.keys.outputs.enabled == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.keys.outputs.enabled == 'true'
+        with:
+          node-version-file: web/.nvmrc
+      - uses: actions/setup-java@v4
+        if: steps.keys.outputs.enabled == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.keys.outputs.enabled == 'true'
+      # Throwaway infrastructure credentials, generated per run and masked.
+      - name: Generate the infrastructure credentials
+        if: steps.keys.outputs.enabled == 'true'
+        run: |
+          for name in DB_OWNER_PASSWORD DB_APP_PASSWORD S3_ACCESS_KEY S3_SECRET_KEY; do
+            value="$(openssl rand -hex 16)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          frontend_api="$(echo "${CLERK_PUBLISHABLE_KEY#pk_*_}" | base64 -d | tr -d '$')"
+          {
+            echo "DB_OWNER_USER=gym_owner"
+            echo "S3_ENDPOINT=http://localhost:8333"
+            echo "S3_BUCKET=gym-media"
+            echo "CLERK_FRONTEND_API=https://${frontend_api}"
+            echo "CLERK_ALLOWED_PARTIES=http://localhost:5173"
+          } >> "$GITHUB_ENV"
+      - name: Start Postgres and SeaweedFS
+        if: steps.keys.outputs.enabled == 'true'
+        run: docker compose -f infra/docker-compose.yml up -d --wait
+      # The password goes to a file, never to the log, and is masked before it is read back.
+      - name: Bootstrap a throwaway superadmin
+        if: steps.keys.outputs.enabled == 'true'
+        working-directory: backend
+        env:
+          SUPERADMIN_BOOTSTRAP_DISPLAY_NAME: E2E Superadmin
+        run: |
+          username="e2e${GITHUB_RUN_ID}"
+          export SUPERADMIN_BOOTSTRAP_USERNAME="$username"
+          if ! ./gradlew bootRun --no-daemon --args=--bootstrap-superadmin > "$RUNNER_TEMP/bootstrap.log" 2>&1; then
+            echo "::error::The superadmin bootstrap failed (output withheld: it may hold a password)"
+            exit 1
+          fi
+          password="$(sed -n 's/^Initial password[^:]*: //p' "$RUNNER_TEMP/bootstrap.log")"
+          test -n "$password"
+          echo "::add-mask::$password"
+          rm "$RUNNER_TEMP/bootstrap.log"
+          {
+            echo "E2E_SUPERADMIN_USERNAME=$username"
+            echo "E2E_SUPERADMIN_PASSWORD=$password"
+            echo "E2E_DELETE_SUPERADMIN=true"
+          } >> "$GITHUB_ENV"
+      - name: Install the web and e2e dependencies
+        if: steps.keys.outputs.enabled == 'true'
+        run: |
+          npm ci --prefix web
+          npm ci --prefix e2e
+          npx --prefix e2e playwright install --with-deps chromium
+      - name: Run the smoke
+        if: steps.keys.outputs.enabled == 'true'
+        working-directory: e2e
+        run: npm test
+      - name: Upload the report
+        if: failure() && steps.keys.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+      - name: Stop the infrastructure
+        if: always() && steps.keys.outputs.enabled == 'true'
+        run: docker compose -f infra/docker-compose.yml down -v

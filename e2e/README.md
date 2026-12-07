@@ -47,3 +47,11 @@ SUPERADMIN_BOOTSTRAP_USERNAME=e2e1 SUPERADMIN_BOOTSTRAP_DISPLAY_NAME="E2E Supera
 ```
 
 It prints the initial password once. Use `e2e1` and that password as the two `E2E_SUPERADMIN_*` variables.
+
+## CI
+
+`.github/workflows/e2e.yml` runs the suite on pull requests that touch the stack and on demand. It needs two repository secrets,
+`E2E_CLERK_SECRET_KEY` and `E2E_CLERK_PUBLISHABLE_KEY` (a Clerk development instance, never production). Without them, and on
+fork pull requests (which never get secrets), the job passes without running anything. It generates throwaway database and
+storage credentials, bootstraps a throwaway superadmin (the password never reaches the log) and deletes it from Clerk at the end.
+Traces are off in CI because they record request bodies, passwords included.

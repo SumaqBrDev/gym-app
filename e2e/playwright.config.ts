@@ -39,6 +39,6 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: WEB_URL, locale: "en-US", trace: "retain-on-failure" },
+  use: { baseURL: WEB_URL, locale: "en-US", trace: process.env.CI ? "off" : "retain-on-failure" },
   webServer,
 });
