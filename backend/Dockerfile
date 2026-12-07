@@ -11,8 +11,11 @@ COPY gradle gradle
 RUN chmod +x gradlew && ./gradlew --no-daemon --console=plain dependencies > /dev/null
 
 COPY src src
+# Version-agnostic: take the single executable jar, never the plain one.
 RUN ./gradlew --no-daemon --console=plain bootJar -x test \
-    && mv build/libs/*-SNAPSHOT.jar /workspace/app.jar
+    && jar="$(ls build/libs/*.jar | grep -v -- '-plain\.jar$')" \
+    && test "$(echo "$jar" | wc -l)" -eq 1 \
+    && mv "$jar" /workspace/app.jar
 
 # ---- Runtime: JRE 21 only, unprivileged user ----
 FROM eclipse-temurin:21-jre-alpine
