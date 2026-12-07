@@ -33,7 +33,7 @@ Secrets and endpoints are Gradle properties (`-P...` or `~/.gradle/gradle.proper
 
 | Property | Debug | Release |
 |----------|-------|---------|
-| `clerkPublishableKey` | empty: the app shows a configuration error screen and does not reach Clerk | **required** (`pk_...`), else `verifyReleaseClerkKey` fails |
+| `clerkPublishableKey` | empty: the app shows a configuration error screen and does not reach Clerk | **required**, must be `pk_live_...` (`pk_test_...` is for debug only), else `verifyReleaseClerkKey` fails |
 | `posthogApiKey` | empty: analytics is a no-op | empty: analytics is a no-op |
 | `posthogHost` | defaults to `https://us.i.posthog.com` | same |
 

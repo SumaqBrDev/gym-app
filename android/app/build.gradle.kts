@@ -69,9 +69,9 @@ val verifyReleaseApiBaseUrl = tasks.register("verifyReleaseApiBaseUrl") {
 val verifyReleaseClerkKey = tasks.register("verifyReleaseClerkKey") {
     val key = clerkPublishableKey.orElse("")
     doFirst {
-        if (!key.get().startsWith("pk_")) {
+        if (!key.get().startsWith("pk_live_")) {
             throw GradleException(
-                "Release builds require -PclerkPublishableKey=pk_... (the Clerk publishable key of the production instance).",
+                "Release builds require -PclerkPublishableKey=pk_live_... (the production Clerk key; pk_test_ keys are for debug only).",
             )
         }
     }
