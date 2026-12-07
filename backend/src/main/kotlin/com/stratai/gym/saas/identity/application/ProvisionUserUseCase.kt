@@ -1,8 +1,11 @@
 package com.stratai.gym.saas.identity.application
 
+import com.stratai.gym.saas.identity.api.AccessPolicy
+import com.stratai.gym.saas.identity.api.AccessPrincipal
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.PasswordGenerator
 import com.stratai.gym.saas.identity.domain.UserStatus
+import com.stratai.gym.saas.shared.CoordinatorUseCase
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContextHolder
@@ -33,7 +36,10 @@ data class ProvisionUserCommand(
 
 sealed interface ProvisionResult {
     /** The account was created; [initialPassword] is shown to the caller this once and never stored. */
-    data class Created(val user: AppUser, val initialPassword: String) : ProvisionResult
+    data class Created(val user: AppUser, val initialPassword: String) : ProvisionResult {
+        /** A data class would print the password; nothing that logs a result may ever see it. */
+        override fun toString() = "Created(user=${user.id})"
+    }
 
     /** The idempotency key was already used by an equal request; the password is not shown again. */
     data class Replayed(val user: AppUser) : ProvisionResult
@@ -44,10 +50,19 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     /** The username is taken in the gym (locally or in Clerk). Nothing is left behind. */
     class UsernameTaken : ProvisioningException("Username is already taken")
 
+    /** The identity provider refuses the username although it passed our format. The local row is removed on a best-effort basis; a leftover is collected by the reconciler. */
+    class UsernameRejected : ProvisioningException("The identity provider does not accept this username")
+
+    /** The command is malformed; nothing was written. The message is safe to show the caller. */
+    class Invalid(message: String) : ProvisioningException(message)
+
     /** The idempotency key was already used for a different request. */
     class IdempotencyKeyReused : ProvisioningException("Idempotency key was used for a different request")
 
     class GymNotFound : ProvisioningException("Gym not found")
+
+    /** The caller may not create this kind of account. */
+    class NotAllowed : ProvisioningException("Not allowed to create this account")
 
     /** The command targets a gym other than the tenant the request runs for; nothing was written. */
     class GymMismatch : ProvisioningException("The gym does not match the request's tenant")
@@ -60,7 +75,7 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
  * Mirrors `tenancy.domain.Username` (design D11), which this module cannot import until tenancy exposes it.
  * A test compares the two patterns, so a change on one side fails the build until the other follows.
  */
-internal val USERNAME_FORMAT = Regex("^[a-z0-9.]{3,30}$")
+internal val USERNAME_FORMAT = Regex("^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
 
 /**
  * SHA-256 of what identifies a request apart from its key. Fields are length-prefixed, not joined with a
@@ -95,6 +110,7 @@ internal fun requestFingerprint(command: ProvisionUserCommand): String {
  * Runs in the request's tenant context (bound before the first step); passwords are never logged.
  */
 @Service
+@CoordinatorUseCase
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ProvisionUserUseCase(
     private val users: AppUserRepository,
@@ -107,19 +123,57 @@ class ProvisionUserUseCase(
     /** A PENDING user untouched for this long was abandoned (crash, lost failure mark) and may be resumed. */
     @Value("\${identity.provisioning.pending-timeout:PT2M}") private val pendingTimeout: Duration,
 ) {
-    fun provision(command: ProvisionUserCommand): ProvisionResult {
-        val username = command.username.trim().lowercase()
-        require(command.role in PROVISIONABLE_ROLES) { "Role ${command.role} cannot be provisioned" }
-        require(USERNAME_FORMAT.matches(username)) { "Username must be 3-30 lowercase letters, digits or dots" }
-        require(command.role != Role.MEMBER || command.membershipValidUntil != null) {
-            "A member needs a membership end date"
+    /**
+     * The SUPERADMIN creates the GYM_ADMIN of [gymId] (account-provisioning: Who creates whom). The superadmin has no
+     * tenant, so the whole run is bound to the target gym, still as SUPERADMIN: the writes pass row level security as
+     * a privileged role and the gym check of [provision] holds. The caller's role is decided before anything is looked up.
+     *
+     * Keys are scoped per gym, and the gym's own admin keys live in the same scope, so the superadmin's keys are stored
+     * under [PLATFORM_KEY_PREFIX]: the same client key can never collide with, or replay, one of the gym admin's. The
+     * client key is validated first, against the room the prefix leaves in the 255 characters of the column.
+     */
+    fun provisionGymAdmin(gymId: GymId, username: String, displayName: String, idempotencyKey: String): ProvisionResult {
+        val caller = TenantContextHolder.require()
+        if (!AccessPolicy.canCreateGymAdmin(AccessPrincipal(caller.userId ?: throw ProvisioningException.NotAllowed(), caller.gymId, caller.role))) {
+            throw ProvisioningException.NotAllowed()
         }
+        requireValidKey(idempotencyKey, MAX_KEY_LENGTH - PLATFORM_KEY_PREFIX.length)
+        val command = ProvisionUserCommand(gymId, Role.GYM_ADMIN, username, displayName.trim(), null, PLATFORM_KEY_PREFIX + idempotencyKey)
+        return TenantContextHolder.with(caller.copy(gymId = gymId)) { provisionValidated(command) }
+    }
+
+    /**
+     * The gym admin's own path (TRAINER and MEMBER accounts). Its keys may never start with [PLATFORM_KEY_PREFIX]:
+     * that namespace belongs to the superadmin's keys of the same gym, so a client key there could replay or collide with one.
+     */
+    fun provision(command: ProvisionUserCommand): ProvisionResult {
+        if (command.idempotencyKey.startsWith(PLATFORM_KEY_PREFIX)) {
+            throw ProvisioningException.Invalid("The idempotency key must not start with \"$PLATFORM_KEY_PREFIX\"")
+        }
+        return provisionValidated(command)
+    }
+
+    private fun provisionValidated(command: ProvisionUserCommand): ProvisionResult {
+        val username = command.username.trim().lowercase()
+        if (command.role !in PROVISIONABLE_ROLES) throw ProvisioningException.Invalid("Role ${command.role} cannot be provisioned")
+        if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or hyphens, not starting or ending with a hyphen")
+        if (command.displayName.isBlank()) throw ProvisioningException.Invalid("A display name is required")
+        if (command.role == Role.MEMBER && command.membershipValidUntil == null) {
+            throw ProvisioningException.Invalid("A member needs a membership end date")
+        }
+        requireValidKey(command.idempotencyKey, MAX_KEY_LENGTH)
         // Row level security would turn a foreign gym into an opaque database error; refuse it explicitly.
         if (TenantContextHolder.get()?.gymId != command.gymId) throw ProvisioningException.GymMismatch()
         val start = checkNotNull(tx.execute { begin(command.copy(username = username)) })
         return when (start) {
             is Start.Existing -> ProvisionResult.Replayed(start.user)
             is Start.Register -> registerWithClerk(start.user, start.gymCode)
+        }
+    }
+
+    private fun requireValidKey(key: String, maxLength: Int) {
+        if (key.length !in 1..maxLength || !key.all { it in PRINTABLE_ASCII }) {
+            throw ProvisioningException.Invalid("The idempotency key must have 1 to $maxLength printable ASCII characters without spaces")
         }
     }
 
@@ -142,7 +196,8 @@ class ProvisionUserUseCase(
         val user = checkNotNull(users.findByIdForUpdate(earlier.userId)) { "Idempotency key points at a missing user" }
         if (!users.resume(user.id, pendingTimeout)) return Start.Existing(user)
         events.publishEvent(UserChanged(user.id))
-        return Start.Register(user.copy(status = UserStatus.PENDING), gym.code)
+        // Re-read so the fence is the version this takeover produced; an older request still holds a smaller one.
+        return Start.Register(checkNotNull(users.findById(user.id)), gym.code)
     }
 
     /** Step 2 and 3: create the Clerk user (retrying rejected passwords), then link it locally. */
@@ -177,32 +232,53 @@ class ProvisionUserUseCase(
             when (result) {
                 is CreateUserResult.Created -> return link(user, result.providerUserId, password)
                 CreateUserResult.PasswordRejected -> Unit
-                CreateUserResult.UsernameTaken -> replaceOwnClerkUser(user)
+                CreateUserResult.UsernameRejected -> {
+                    removeLocal(user)
+                    throw ProvisioningException.UsernameRejected()
+                }
+                CreateUserResult.UsernameTaken -> if (!replaceOwnClerkUser(user)) return supersededReplay(user)
             }
         }
         removeLocal(user)
         throw ProvisioningException.Unavailable("Clerk rejected every generated password")
     }
 
-    /** A Clerk user tagged with our id is a leftover of an answer we never received: its password is unknown. */
-    private fun replaceOwnClerkUser(user: AppUser) {
+    /**
+     * A Clerk user tagged with our id is a leftover of an answer we never received: its password is unknown.
+     * Returns false, deleting nothing, when this request no longer owns the user: that Clerk user then belongs
+     * to the request that took the user over. (The check and the delete are two steps, so a takeover in
+     * between is still possible; the window is the Clerk round trip instead of a whole request.)
+     */
+    private fun replaceOwnClerkUser(user: AppUser): Boolean {
         try {
             val own = identity.findByExternalId(user.id)
             if (own == null) {
                 removeLocal(user)
                 throw ProvisioningException.UsernameTaken()
             }
+            if (!stillOwns(user)) return false
             identity.deleteUser(own)
+            return true
         } catch (e: IdentityProviderUnavailableException) {
             throw failed(user, e)
         }
+    }
+
+    private fun stillOwns(user: AppUser): Boolean =
+        tx.execute { users.findById(user.id) }?.let { it.version == user.version && it.status == UserStatus.PENDING } == true
+
+    /** Another request took the user over; its state is the winner's, so this one only reports it. */
+    private fun supersededReplay(user: AppUser): ProvisionResult {
+        val current = tx.execute { users.findById(user.id) }
+            ?: throw ProvisioningException.Unavailable("Provisioning was superseded by another request")
+        return ProvisionResult.Replayed(current)
     }
 
     private fun link(user: AppUser, providerUserId: String, password: String): ProvisionResult {
         var linked = false
         try {
             tx.executeWithoutResult {
-                linked = users.activate(user.id, providerUserId)
+                linked = users.activate(user.id, providerUserId, user.version)
                 if (linked) events.publishEvent(UserChanged(user.id))
             }
         } catch (e: RuntimeException) {
@@ -238,36 +314,33 @@ class ProvisionUserUseCase(
     private fun lostRace(user: AppUser, ourProviderUserId: String): ProvisionResult {
         runCatching { identity.deleteUser(ourProviderUserId) }
             .onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
-        val current = tx.execute { users.findById(user.id) }
-            ?: throw ProvisioningException.Unavailable("Provisioning was superseded by another request")
-        return ProvisionResult.Replayed(current)
+        return supersededReplay(user)
     }
 
     /** Marks the user FAILED for the reconciler and returns the retryable error to throw. */
     private fun failed(user: AppUser, cause: Exception): ProvisioningException.Unavailable {
+        if (cause is IdentityProviderMisconfiguredException) logger.error("Provisioning of user {} failed: {}", user.id, cause.message)
         logger.warn("Provisioning of user {} failed: {}", user.id, cause.javaClass.simpleName)
         markFailedBestEffort(user)
         return ProvisioningException.Unavailable("Identity provider unavailable")
     }
 
     private fun markFailedBestEffort(user: AppUser) {
-        runCatching { changeStatus(user.id, UserStatus.FAILED) }
-            .onFailure { logger.warn("Could not mark user {} FAILED: {}", user.id, it.javaClass.simpleName) }
+        runCatching {
+            tx.executeWithoutResult {
+                // Fenced: a user that another request took over is no longer ours to fail.
+                if (users.setStatus(user.id, UserStatus.FAILED, user.version)) events.publishEvent(UserChanged(user.id))
+            }
+        }.onFailure { logger.warn("Could not mark user {} FAILED: {}", user.id, it.javaClass.simpleName) }
     }
 
-    /** Compensation for a definitive failure: nothing of this request may remain. */
+    /** Compensation for a definitive failure: nothing of this request may remain (fenced, like every state change). */
     private fun removeLocal(user: AppUser) {
         runCatching {
             tx.executeWithoutResult {
-                users.delete(user.id)
-                events.publishEvent(UserChanged(user.id))
+                if (users.delete(user.id, user.version)) events.publishEvent(UserChanged(user.id))
             }
         }.onFailure { logger.warn("Could not remove user {}: {}", user.id, it.javaClass.simpleName) }
-    }
-
-    private fun changeStatus(id: UserId, status: UserStatus) = tx.executeWithoutResult {
-        users.setStatus(id, status)
-        events.publishEvent(UserChanged(id))
     }
 
     private fun fingerprint(command: ProvisionUserCommand) = requestFingerprint(command)
@@ -279,6 +352,15 @@ class ProvisionUserUseCase(
 
     private companion object {
         const val MAX_ATTEMPTS = 3
+
+        /** Mirrors the `idempotency_key_length` check of the table. */
+        const val MAX_KEY_LENGTH = 255
+
+        /** Namespace of the superadmin's keys within a gym; printable ASCII, so a prefixed key stays a valid key. */
+        const val PLATFORM_KEY_PREFIX = "platform:"
+
+        /** Visible ASCII only: no whitespace, control or non-ASCII characters, so a key is safe in headers, logs and storage. */
+        val PRINTABLE_ASCII = '!'..'~'
         val PROVISIONABLE_ROLES = setOf(Role.MEMBER, Role.TRAINER, Role.GYM_ADMIN)
         val logger = LoggerFactory.getLogger(ProvisionUserUseCase::class.java)
     }

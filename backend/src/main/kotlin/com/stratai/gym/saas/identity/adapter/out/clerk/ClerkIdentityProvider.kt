@@ -1,8 +1,12 @@
 package com.stratai.gym.saas.identity.adapter.out.clerk
 
+import com.stratai.gym.saas.identity.application.BanResult
 import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.IdentityProvider
+import com.stratai.gym.saas.identity.application.IdentityProviderMisconfiguredException
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
+import com.stratai.gym.saas.identity.application.ProviderUser
+import com.stratai.gym.saas.identity.application.UpdatePasswordResult
 import com.stratai.gym.saas.shared.UserId
 import java.net.http.HttpClient
 import org.springframework.http.HttpHeaders
@@ -54,7 +58,20 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
                 .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
         }
         if (!response.status.is2xxSuccessful) unexpected("find user", response.status)
-        return parse(response.body, "find user").firstOrNull()?.stringField("id")
+        // Clerk ignores a filter it does not understand and answers with unrelated users, so the answer is checked.
+        return parse(response.body, "find user").toList()
+            .firstOrNull { it.stringField("external_id") == externalId.toString() }?.stringField("id")
+    }
+
+    override fun findByUsername(username: String): ProviderUser? {
+        val response = call("find user") {
+            client.get().uri("/v1/users?username={username}", username)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        if (!response.status.is2xxSuccessful) unexpected("find user", response.status)
+        return parse(response.body, "find user").toList()
+            .firstOrNull { it.stringField("username") == username }
+            ?.let { user -> user.stringField("id")?.let { ProviderUser(it, user.stringField("external_id")) } }
     }
 
     override fun deleteUser(providerUserId: String) {
@@ -65,17 +82,75 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         if (!response.status.is2xxSuccessful && response.status.value() != NOT_FOUND) unexpected("delete user", response.status)
     }
 
-    /** Clerk reports 422 with a list of field errors; only the two known causes are actionable. */
-    private fun classifyRejection(body: String): CreateUserResult {
-        // toList() first: JsonNode declares its own `map`, which would shadow the Kotlin one.
-        val errors = parse(body, "create user").path("errors").toList()
-        val codes = errors.map { it.stringField("code").orEmpty() }
-        val params = errors.map { it.path("meta").stringField("param_name").orEmpty() }
+    override fun banUser(providerUserId: String): BanResult {
+        val response = call("ban user") {
+            client.post().uri("/v1/users/{id}/ban", providerUserId)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
         return when {
-            "form_identifier_exists" in codes -> CreateUserResult.UsernameTaken
-            "password" in params -> CreateUserResult.PasswordRejected
+            response.status.is2xxSuccessful || response.status.value() == NOT_FOUND -> BanResult.Banned
+            // Clerk answers 402 when the instance's plan does not include banning.
+            response.status.value() == PAYMENT_REQUIRED -> BanResult.NotAvailable
+            else -> unexpected("ban user", response.status)
+        }
+    }
+
+    override fun verifyPassword(providerUserId: String, password: String): Boolean {
+        val body = json.writeValueAsString(mapOf("password" to password))
+        val response = call("verify password") {
+            client.post().uri("/v1/users/{id}/verify_password", providerUserId).contentType(MediaType.APPLICATION_JSON).body(body)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        return when {
+            response.status.is2xxSuccessful ->
+                parse(response.body, "verify password").path("verified").takeIf { it.isBoolean }?.asBoolean() ?: unusable("verify password")
+            // Clerk answers a wrong password with a client error; every other status is an operational failure.
+            response.status.value() == BAD_REQUEST || response.status.value() == UNPROCESSABLE -> false
+            else -> unexpected("verify password", response.status)
+        }
+    }
+
+    override fun updatePassword(providerUserId: String, password: String): UpdatePasswordResult {
+        val body = json.writeValueAsString(mapOf("password" to password, "skip_password_checks" to false, "sign_out_of_other_sessions" to true))
+        val response = call("update password") {
+            client.patch().uri("/v1/users/{id}", providerUserId).contentType(MediaType.APPLICATION_JSON).body(body)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        return when {
+            response.status.is2xxSuccessful -> UpdatePasswordResult.Updated
+            response.status.value() == UNPROCESSABLE && fieldErrors(response.body, "update password").params.contains("password") ->
+                UpdatePasswordResult.Rejected
+            else -> unexpected("update password", response.status)
+        }
+    }
+
+    /** Clerk reports 422 with a list of field errors; only the known causes are actionable. */
+    private fun classifyRejection(body: String): CreateUserResult {
+        val errors = fieldErrors(body, "create user")
+        return when {
+            "form_identifier_exists" in errors.codes -> CreateUserResult.UsernameTaken
+            "password" in errors.params -> CreateUserResult.PasswordRejected
+            "form_data_missing" in errors.codes -> throw IdentityProviderMisconfiguredException(
+                "Clerk instance requires fields the platform does not send: ${errors.missing.joinToString()}. " +
+                    "Configure Clerk: username sign-in on, email/phone not required",
+            )
+            // form_username_invalid_character (a dot, for one), form_username_invalid_length, ...
+            errors.codes.any { it.startsWith("form_username_") } -> CreateUserResult.UsernameRejected
             else -> throw IdentityProviderUnavailableException("Clerk rejected create user with an unrecognised 422")
         }
+    }
+
+    private class FieldErrors(val codes: List<String>, val params: List<String>, val missing: List<String> = emptyList())
+
+    private fun fieldErrors(body: String, operation: String): FieldErrors {
+        // toList() first: JsonNode declares its own `map`, which would shadow the Kotlin one.
+        val errors = parse(body, operation).path("errors").toList()
+        return FieldErrors(
+            codes = errors.map { it.stringField("code").orEmpty() },
+            params = errors.map { it.path("meta").stringField("param_name").orEmpty() },
+            // form_data_missing lists the fields the instance requires in meta.param_names.
+            missing = errors.flatMap { error -> error.path("meta").path("param_names").toList().mapNotNull { name -> name.takeIf { it.isString }?.asString() } },
+        )
     }
 
     private fun parse(body: String, operation: String): JsonNode =
@@ -102,5 +177,7 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
     private companion object {
         const val UNPROCESSABLE = 422
         const val NOT_FOUND = 404
+        const val BAD_REQUEST = 400
+        const val PAYMENT_REQUIRED = 402
     }
 }

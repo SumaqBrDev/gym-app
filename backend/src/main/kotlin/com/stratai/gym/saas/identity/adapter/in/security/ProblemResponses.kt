@@ -47,7 +47,7 @@ object ProblemResponses {
     private const val BEARER_CHALLENGE = "Bearer"
 
     /** The smallest refetch interval production accepts, so a client retrying after this waits for a fresh window at worst once. */
-    private const val RETRY_AFTER_SECONDS = "5"
+    const val RETRY_AFTER_SECONDS = "5"
 
     private inline fun <reified T : Throwable> Throwable?.causedBy(): Boolean =
         generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is T }

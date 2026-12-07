@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.architecture.fixtures.violating.application
 
+import com.stratai.gym.saas.shared.CoordinatorUseCase
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -57,6 +58,28 @@ class MandatoryUseCase {
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun notSupported(): String = "notSupported"
+}
+
+/** The coordinator marker excuses only `NOT_SUPPORTED`; any other propagation that opens no transaction still fails. */
+@Service
+@CoordinatorUseCase
+@Transactional(propagation = Propagation.MANDATORY)
+class MarkedMandatoryUseCase {
+    fun run(): String = "marked but mandatory"
+}
+
+/** A marker is not a transaction: without `NOT_SUPPORTED` stated explicitly the use case is just unprotected. */
+@Service
+@CoordinatorUseCase
+class MarkedWithoutTransactionUseCase {
+    fun run(): String = "marked but unannotated"
+}
+
+/** `NOT_SUPPORTED` without the marker is an undeclared opt-out. */
+@Service
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class UnmarkedCoordinatorUseCase {
+    fun run(): String = "unmarked"
 }
 
 /** Marked as a use case port but no implementation exists in the analysed classes. */

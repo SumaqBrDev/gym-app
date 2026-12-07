@@ -2,21 +2,30 @@ package com.stratai.gym.saas.identity.adapter.`in`.security
 
 import com.stratai.gym.saas.identity.application.PrincipalDirectory
 import com.stratai.gym.saas.identity.domain.AccessGuard
+import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContextHolder
 import java.time.Clock
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpHeaders
+import org.springframework.security.authorization.AuthorizationDecision
+import org.springframework.security.authorization.AuthorizationManager
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
 private const val CORS_PREFLIGHT_MAX_AGE_SECONDS = 3600L
+
+private val superadminOnly = AuthorizationManager<RequestAuthorizationContext> { _, _ ->
+    AuthorizationDecision(TenantContextHolder.get()?.role == Role.SUPERADMIN)
+}
 
 /**
  * Stateless JWT resource server for Clerk session tokens (design D5). Every endpoint requires a
@@ -39,7 +48,7 @@ class SecurityConfig {
         val configuration = CorsConfiguration().apply {
             allowedOrigins = clerk.parties.toList()
             allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-            allowedHeaders = listOf(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT_LANGUAGE)
+            allowedHeaders = listOf(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT_LANGUAGE, "Idempotency-Key")
             allowCredentials = false
             maxAge = CORS_PREFLIGHT_MAX_AGE_SECONDS
         }
@@ -53,7 +62,14 @@ class SecurityConfig {
             .cors { }
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
-            .authorizeHttpRequests { it.anyRequest().authenticated() }
+            .authorizeHttpRequests {
+                // Runs after the principal filter bound the context, so only the SUPERADMIN gets through, and the
+                // refusal is decided before any body is parsed or any id looked up.
+                it.requestMatchers("/platform/**").access(superadminOnly)
+                // Container and proxy probes carry no token. Only health is exposed (application.yml), and bare.
+                it.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                it.anyRequest().authenticated()
+            }
             .oauth2ResourceServer { resourceServer ->
                 resourceServer
                     .jwt { }
