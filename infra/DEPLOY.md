@@ -64,7 +64,21 @@ git clone <repository> gym-app && cd gym-app
 cp infra/.env.example infra/.env.prod && chmod 600 infra/.env.prod   # then edit; never commit it
 ```
 
-`infra/.env.prod` holds every value below. Compose refuses to start when a required one is missing.
+`infra/.env.example` is the starting point and may not list everything: `infra/.env.prod` must define **every
+variable marked "yes" below**, whether or not the template has it. Compose refuses to start when a required one is
+unset or empty, but it accepts any non-empty value, so **every `change-me...` placeholder inherited from the template
+must be replaced** by a real value.
+
+Generate secrets (passwords, the superuser and owner credentials, `DB_APP_PASSWORD`) with:
+
+```bash
+openssl rand -hex 32
+```
+
+Secrets must use only `[A-Za-z0-9_-]`, which hex satisfies. Compose interpolates the env file, so a `$` (expanded as
+a variable) or a `#` (starts a comment) inside a value is silently mangled, and quotes or backslashes are fragile.
+This applies to `POSTGRES_SUPERUSER_PASSWORD`, `DB_OWNER_PASSWORD` and `DB_APP_PASSWORD`; provider-issued values
+(Clerk and R2 keys) are plain alphanumerics already.
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
@@ -74,8 +88,7 @@ cp infra/.env.example infra/.env.prod && chmod 600 infra/.env.prod   # then edit
 | `POSTGRES_SUPERUSER_PASSWORD` | yes | Password of the `postgres` bootstrap superuser; only the database container uses it |
 | `DB_OWNER_USER` | yes | Migration owner, created by `infra/postgres/init-roles.sh` (LOGIN, CREATEROLE, not superuser); Flyway runs as it |
 | `DB_OWNER_PASSWORD` | yes | Its password |
-| `DB_APP_USER` | no (`gym_app`) | Runtime role the application connects as (created by migration V1, subject to row level security) |
-| `DB_APP_PASSWORD` | yes | Its password: printable ASCII only. The backend applies it to the role after every migration run (see below) |
+| `DB_APP_PASSWORD` | yes | Password of the runtime role `gym_app` (name fixed by migration V1, not configurable here; subject to row level security). The backend applies it after every migration run (see below) |
 | `S3_ENDPOINT` | yes | R2 S3 API endpoint, `https://<account-id>.r2.cloudflarestorage.com` |
 | `S3_BUCKET` | yes | R2 bucket name |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | yes | R2 API token credentials scoped to that bucket |
@@ -207,46 +220,87 @@ guide and adjust the single `Content-Security-Policy` line. The API host serves 
 ## 7. Backups
 
 The database is the only state on the VM (plus the Caddy certificates in the `caddy-data` volume, which can be
-re-issued). Daily logical backup with a 14 day retention, as root:
+re-issued). One backup script serves the daily cron and the pre-upgrade backup. It writes to a temporary file, checks
+that it is not empty, moves it into place and only then prunes dumps older than 14 days (`pre-upgrade-*` dumps are
+never pruned). It uses `$POSTGRES_DB` from the database container, so it follows a non-default database name.
 
 ```bash
 sudo install -d -m 700 /var/backups/gym
-sudo tee /etc/cron.d/gym-backup > /dev/null <<'CRON'
-15 3 * * * root cd /srv/gym-app && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml exec -T postgres pg_dump -U postgres -Fc gym > /var/backups/gym/gym-$(date +\%F).dump && find /var/backups/gym -name 'gym-*.dump' -mtime +14 -delete
-CRON
+sudo tee /usr/local/sbin/gym-backup > /dev/null <<'SCRIPT'
+#!/bin/bash
+# Usage: gym-backup [prefix]   (default prefix: gym). Run as root.
+set -euo pipefail
+repo=/srv/gym-app            # adjust: path of the clone
+dir=/var/backups/gym
+name="${1:-gym}-$(date +%F-%H%M).dump"
+tmp="$dir/.$name.tmp"
+trap 'rm -f "$tmp"' EXIT
+cd "$repo"
+docker compose --env-file infra/.env.prod -f infra/compose.prod.yml exec -T postgres \
+  sh -c 'pg_dump -U postgres -Fc "$POSTGRES_DB"' > "$tmp"
+test -s "$tmp"
+mv "$tmp" "$dir/$name"
+find "$dir" -name 'gym-*.dump' -mtime +14 -delete
+SCRIPT
+sudo chmod 750 /usr/local/sbin/gym-backup
+echo '15 3 * * * root /usr/local/sbin/gym-backup' | sudo tee /etc/cron.d/gym-backup > /dev/null
 ```
 
-Adjust the path of the clone. Copy the dumps off the VM (for example `rclone` to another R2 bucket) and test a
-restore regularly:
+A failed or empty dump makes the script exit non-zero (cron mails it if mail is configured; check
+`sudo /usr/local/sbin/gym-backup && ls -l /var/backups/gym` once by hand). Copy the dumps off the VM (for example
+`rclone` to another R2 bucket) and test a restore regularly.
+
+**Restore** into a fresh `postgres-data` volume (`up -d postgres` only; `init-roles.sh` creates the owner and the
+database). A dump holds neither roles nor the `gym_app` role that V1 created, so create it first, then restore as the
+superuser acting as the owner, so every object belongs to `gym_owner` (Flyway needs that, a restore that leaves
+objects owned by `postgres` makes the next migration fail with "must be owner"):
 
 ```bash
-docker compose --env-file infra/.env.prod -f infra/compose.prod.yml exec -T postgres \
-  pg_restore -U postgres -d gym --clean --if-exists --no-owner < /var/backups/gym/gym-YYYY-MM-DD.dump
+c="docker compose --env-file infra/.env.prod -f infra/compose.prod.yml"
+$c up -d postgres
+$c exec -T postgres sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "create role gym_app login nosuperuser nocreatedb nocreaterole noinherit nobypassrls"'
+sudo cat /var/backups/gym/gym-YYYY-MM-DD-HHMM.dump | $c exec -T postgres \
+  sh -c 'pg_restore -U postgres -d "$POSTGRES_DB" --role="$DB_OWNER_USER" --no-owner --exit-on-error'
+$c up -d    # the backend sets the gym_app password again on start
 ```
 
-`--no-owner` keeps the objects owned by the connecting role; restore into an empty database created by
-`init-roles.sh` (or a fresh volume) and let the backend restart to re-apply grants.
+`--role` runs the restore as `gym_owner` (ownership), `--no-owner` skips the dump's `ALTER OWNER`; the grants to
+`gym_app` and the default privileges come back from the dump. The backend's `gym_app` password is set at start (the
+role was just created without one); `gym_owner` itself comes from `init-roles.sh`. Run the restore on a spare VM or
+volume first to prove the dumps work.
 
 ## 8. Upgrades and rollback
 
-Upgrade:
+Upgrade. The backup runs first and the `&&` aborts the upgrade if it fails:
 
 ```bash
 cd gym-app && git fetch --tags && git checkout <release-tag>
-# 1. back up first: migrations are forward-only
-docker compose --env-file infra/.env.prod -f infra/compose.prod.yml exec -T postgres pg_dump -U postgres -Fc gym > /var/backups/gym/pre-upgrade-$(date +%F-%H%M).dump
-# 2. rebuild and restart only what changed
-docker compose --env-file infra/.env.prod -f infra/compose.prod.yml up -d --build
-docker compose --env-file infra/.env.prod -f infra/compose.prod.yml ps
+# migrations are forward-only: back up first, upgrade only if the backup succeeded
+sudo /usr/local/sbin/gym-backup pre-upgrade \
+  && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml up -d --build \
+  && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml ps
 ```
 
 Rollback:
 
 - **No migration in the release**: `git checkout <previous-tag>` and run the same `up -d --build`.
-- **The release added migrations**: Flyway does not undo them. Stop the backend, restore the `pre-upgrade` dump into a
-  fresh database (drop and recreate `gym`, or use a new volume), check out the previous tag and start. Anything written
-  since the upgrade is lost, so decide quickly and prefer a fix-forward release when the data matters.
+- **The release added migrations**: Flyway does not undo them. Stop the backend, restore the `pre-upgrade-*` dump into
+  a fresh volume with the restore procedure above, check out the previous tag and start. Anything written since the
+  upgrade is lost, so decide quickly and prefer a fix-forward release when the data matters.
 - Caddy or compose changes only: revert the file and `up -d`.
 
 Useful: `docker compose ... logs -f backend`, `docker compose ... restart backend`, `docker system df` (prune old images
 with `docker image prune` after an upgrade).
+
+## 9. Before launch and hardening backlog
+
+HSTS is sent with `includeSubDomains` (and no `preload`) by both sites. Before launch, check that the apex domain and
+every sibling subdomain (including `clerk.`, `accounts.` and any mail or admin host) serve HTTPS correctly: browsers
+that saw the header refuse plain HTTP for all of them for a year. Drop `includeSubDomains` in `infra/Caddyfile` if
+some cannot.
+
+Hardening backlog (not done in this change):
+
+- Pin base images by digest (`postgres`, `caddy`, `eclipse-temurin`, `node`) and update them deliberately.
+- Container hardening: `cap_drop: [ALL]` (adding back only what Caddy needs), `read_only: true` with tmpfs for the
+  backend, memory and CPU limits per service, and running Caddy as a non-root user.
