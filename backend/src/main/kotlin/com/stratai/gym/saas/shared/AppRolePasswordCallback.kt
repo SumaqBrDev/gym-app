@@ -20,8 +20,8 @@ import org.slf4j.LoggerFactory
  *
  * - Idempotent: it runs on every start, so a rotated secret takes effect on the next restart.
  * - Never sends the plaintext: the server receives a SCRAM-SHA-256 verifier, so neither the statement log nor the
- *   catalog ever holds the password. The verifier travels through a session setting and a constant `DO` block that
- *   quotes it with `format('%L')`, so no secret is ever spliced into SQL text by hand.
+ *   catalog ever holds the password. The statement is composed by the server with `format('%I ... %L')`, so no value
+ *   is ever spliced into SQL text by hand.
  * - Never logs the secret, and no failure message carries it.
  * - A role the owner may not alter (created by someone else, password managed by ops) is left untouched with a warning.
  *
@@ -48,58 +48,34 @@ class AppRolePasswordCallback(private val role: String, password: String) : Call
     override fun handle(event: Event, context: Context) {
         val connection = context.connection
         try {
-            connection.prepareStatement("select set_config(?, ?, false), set_config(?, ?, false)").use {
-                it.setString(1, VERIFIER_SETTING)
+            // The server builds the statement: format() quotes the identifier (%I) and the literal (%L), so nothing
+            // is ever spliced into SQL by hand. The text it returns holds the verifier, never the password.
+            val statement = connection.prepareStatement("select format('alter role %I password %L', ?, ?)").use {
+                it.setString(1, role)
                 it.setString(2, verifier)
-                it.setString(3, ROLE_SETTING)
-                it.setString(4, role)
-                it.execute()
+                it.executeQuery().use { rs -> rs.next(); rs.getString(1) }
             }
-            connection.createStatement().use { it.execute(ALTER_ROLE) }
+            connection.createStatement().use { it.execute(statement) }
             log.info("Provisioned the login password of role {}", role)
         } catch (e: SQLException) {
             if (e.sqlState == INSUFFICIENT_PRIVILEGE) {
                 log.warn("Role {} is not administered by the migration owner; its password was left untouched", role)
             } else {
-                // Class and SQL state only: the driver message is not guaranteed free of statement parameters.
+                // SQL state only: the driver message is not guaranteed free of statement text.
                 throw IllegalStateException("Could not provision the application role password (SQL state ${e.sqlState})")
             }
-        } finally {
-            clear(connection)
         }
     }
 
     override fun getCallbackName(): String = "AppRolePasswordCallback"
 
-    private fun clear(connection: java.sql.Connection) {
-        try {
-            connection.prepareStatement("select set_config(?, '', false), set_config(?, '', false)").use {
-                it.setString(1, VERIFIER_SETTING)
-                it.setString(2, ROLE_SETTING)
-                it.execute()
-            }
-        } catch (e: SQLException) {
-            log.warn("Could not clear the session settings used to provision role {} (SQL state {})", role, e.sqlState)
-        }
-    }
-
     private companion object {
-        const val VERIFIER_SETTING = "gym.app_role_verifier"
-        const val ROLE_SETTING = "gym.app_role_name"
         const val INSUFFICIENT_PRIVILEGE = "42501"
         val PRINTABLE_ASCII = 0x20..0x7E
         const val SCRAM_ITERATIONS = 4096
         const val SALT_BYTES = 16
         const val KEY_BITS = 256
 
-        /** Constant text: the only inputs are the two session settings, quoted by the server. */
-        const val ALTER_ROLE = """
-            do ${'$'}${'$'}
-            begin
-                execute format('alter role %I password %L', current_setting('$ROLE_SETTING'), current_setting('$VERIFIER_SETTING'));
-            end
-            ${'$'}${'$'}
-        """
 
         val log = LoggerFactory.getLogger(AppRolePasswordCallback::class.java)
 

@@ -107,20 +107,6 @@ class AppRolePasswordCallbackTest {
     }
 
     @Test
-    fun `the session setting that carries the verifier does not outlive the callback`() {
-        migrate("some-password")
-
-        DriverManager.getConnection(container.jdbcUrl, OWNER_USER, OWNER_PASSWORD).use { conn ->
-            conn.createStatement().use { st ->
-                st.executeQuery("select current_setting('gym.app_role_verifier', true)").use { rs ->
-                    rs.next()
-                    assertTrue(rs.getString(1).isNullOrEmpty())
-                }
-            }
-        }
-    }
-
-    @Test
     fun `a role the owner cannot alter is left alone and the migration still succeeds`() {
         TestRoles.provisionApp(container)
 
