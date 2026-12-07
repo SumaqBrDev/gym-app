@@ -226,6 +226,12 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun dismissMessage() = mutable.update { it.copy(message = null) }
 
+    /** The screen saw the builder close and left: forget the draft, so the next visit never meets a stale closed state. */
+    fun reset() {
+        searchJob?.cancel()
+        mutable.update { BuilderState(readOnly = it.readOnly) }
+    }
+
     private fun close() {
         searchJob?.cancel()
         mutable.update { it.copy(status = BuilderStatus.CLOSED, confirmDiscard = false, picker = null) }

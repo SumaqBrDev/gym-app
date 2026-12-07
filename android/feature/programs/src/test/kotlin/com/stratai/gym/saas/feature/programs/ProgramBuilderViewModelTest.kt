@@ -285,6 +285,18 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
+    fun `resetting after the screen left forgets the draft and the closed state`() {
+        val viewModel = filled()
+        viewModel.back()
+        viewModel.discard()
+
+        viewModel.reset()
+
+        assertEquals(BuilderStatus.IDLE, viewModel.state.value.status)
+        assertEquals("", viewModel.state.value.draft.name)
+    }
+
+    @Test
     fun `the picker searches after the typing pauses and only for the last text`() {
         repository.catalog = DataResult.Success(listOf(row, squat))
         val viewModel = viewModel()
