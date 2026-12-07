@@ -14,6 +14,11 @@ SUPERADMIN MUST create GYM_ADMIN accounts (during gym creation or afterwards). G
 - THEN a Clerk user `fitcentral_ana` and a local MEMBER user in that gym are created
 - AND `must_change_password = true`
 
+#### Scenario: Admin created before the gym is activated
+- GIVEN a gym that is INACTIVE (set up but not yet activated)
+- WHEN the SUPERADMIN creates its GYM_ADMIN
+- THEN the account is created (intended: the gym is prepared before activation; the admin stays blocked with `GYM_INACTIVE` until the gym is activated)
+
 #### Scenario: Trainer cannot create accounts
 - WHEN a TRAINER calls the create-user endpoint
 - THEN the response is 403
@@ -37,8 +42,13 @@ Usernames MUST be unique within a gym (case-insensitive). The same username MAY 
 - THEN it succeeds and Clerk holds both `fitcentral_ana` and `otherfit_ana`
 
 #### Scenario: Invalid username
-- WHEN a username contains spaces, `@`, or characters outside the allowed set, or is outside the length bounds
+- WHEN a username contains spaces, `@`, a dot, an underscore, or characters outside the allowed set (lowercase letters, digits and hyphen), starts or ends with a hyphen, or is outside the length bounds (3 to 30)
 - THEN the request is rejected with a validation error
+
+#### Scenario: Username refused by Clerk
+- GIVEN a username that passes our format but that Clerk refuses (`form_username_*`)
+- WHEN the account is provisioned
+- THEN the request is rejected with `422` `USERNAME_REJECTED`, nothing is left behind and Clerk is not asked again
 
 ### Requirement: Generated password
 
@@ -82,6 +92,7 @@ A GYM_ADMIN MUST be able to regenerate the password of TRAINER and MEMBER users 
 - GIVEN member `ana` in gym A
 - WHEN the GYM_ADMIN of gym A regenerates her password
 - THEN a new password is shown once and the old one stops working
+- AND every active session of the user is signed out, in the same identity provider call that sets the password
 - AND `must_change_password = true`
 
 #### Scenario: Cross-gym reset blocked
@@ -94,7 +105,7 @@ A GYM_ADMIN MUST be able to regenerate the password of TRAINER and MEMBER users 
 
 ### Requirement: Forced password change
 
-While `must_change_password = true`, every API request except change-password and read-own-profile MUST be rejected with a distinct error (e.g. 403 `PASSWORD_CHANGE_REQUIRED`). After a successful change the flag MUST be cleared. The new password MUST satisfy Clerk constraints (min 8, not breached).
+While `must_change_password = true`, every API request except change-password and read-own-profile MUST be rejected with a distinct error (e.g. 403 `PASSWORD_CHANGE_REQUIRED`). The caller MUST send their current password, which MUST be verified before the password is changed. After a successful change the flag MUST be cleared and every active session of the user MUST be signed out (in the same identity provider call that sets the password). The new password MUST satisfy Clerk constraints (min 8, not breached); both passwords are limited to 128 characters and the request body to 4 KB.
 
 #### Scenario: First login
 - GIVEN a newly created member with `must_change_password = true`
@@ -103,8 +114,16 @@ While `must_change_password = true`, every API request except change-password an
 - AND clients route to the change-password screen
 
 #### Scenario: Change succeeds
-- WHEN the member sets a compliant new password
-- THEN the flag is cleared and normal access resumes
+- WHEN the member sends the correct current password and a compliant new password
+- THEN the flag is cleared, all sessions are signed out and the member signs in again with the new password
+
+#### Scenario: Wrong current password
+- WHEN the member sends a current password that does not match
+- THEN the change is rejected with 422 `CURRENT_PASSWORD_INVALID`, nothing changes and the flag remains set
+
+#### Scenario: Change races an admin reset
+- GIVEN an administrator resets the member's password while the member's own change is in flight
+- THEN `must_change_password` stays set and the member's request fails with 409 `CONFLICT`, so the member changes the password again
 
 #### Scenario: Weak or breached new password
 - WHEN the member submits a password below 8 chars or known breached
