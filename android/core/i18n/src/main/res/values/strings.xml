@@ -7,7 +7,6 @@
     <string name="password_show">Show</string>
     <string name="password_hide">Hide</string>
     <string name="gym_logo_description">Gym logo</string>
-    <string name="home_placeholder">You are signed in.</string>
 
     <string name="sign_in_title">Sign in</string>
     <string name="sign_in_gym_code">Gym code</string>
@@ -31,6 +30,7 @@
     <string name="change_password_error_current_invalid">The current password is not correct.</string>
     <string name="change_password_error_rejected">That password is not accepted. Choose a different one.</string>
     <string name="change_password_error_conflict">Your password was reset by an administrator. Use the new temporary password as the current one.</string>
+    <string name="change_password_error_too_many_attempts">Too many attempts. Wait a few minutes and try again.</string>
     <string name="change_password_error_unavailable">We could not change the password. Try again.</string>
 
     <string name="blocked_title">Access unavailable</string>
@@ -173,4 +173,39 @@
     <string name="builder_message_save_failed">The program could not be saved. Try again.</string>
     <string name="builder_message_too_many">You already have 20 programs of your own. Delete one to create another.</string>
     <string name="builder_message_maybe_created">There was no answer, so the program may have been created already. Check My programs before trying again.</string>
+    <string name="builder_message_member_too_many">This member already has 20 programs from trainers. Delete one to create another.</string>
+    <string name="builder_message_member_maybe_created">There was no answer, so the program may have been created already. Check the member\'s programs before trying again.</string>
+
+    <string name="trainer_members_title">My members</string>
+    <string name="trainer_search">Search members</string>
+    <string name="trainer_refresh">Refresh</string>
+    <string name="trainer_empty">You have no assigned members yet.</string>
+    <string name="trainer_no_match">No member matches your search.</string>
+    <string name="trainer_error_title">We could not load your members</string>
+    <string name="trainer_refresh_failed">The list could not be refreshed. Showing the last data.</string>
+    <string name="trainer_member_percent">%1$d%% this month</string>
+    <string name="trainer_state_no_program">No active program</string>
+    <string name="trainer_state_no_plan">Nothing planned this month</string>
+    <string name="trainer_state_no_data">No data yet</string>
+    <string name="trainer_detail_back">Back to members</string>
+    <string name="trainer_section_progress">Progress</string>
+    <string name="trainer_progress_percent">%1$d%% of the plan</string>
+    <string name="trainer_progress_no_plan">This member\'s program has no training days in this period.</string>
+    <string name="trainer_progress_no_program">This member has no active program.</string>
+    <string name="trainer_section_today">Today\'s workout</string>
+    <string name="trainer_today_rest">Rest day today.</string>
+    <string name="trainer_today_no_program">No active program.</string>
+    <string name="trainer_today_makeup">Unfinished from %1$s</string>
+    <string name="trainer_today_attended">Attended</string>
+    <string name="trainer_today_not_attended">Not attended</string>
+    <string name="trainer_exercise_line">%1$s - %2$d x %3$d</string>
+    <string name="trainer_exercise_done">Done</string>
+    <string name="trainer_exercise_pending">Pending</string>
+    <string name="trainer_section_programs">Programs</string>
+    <string name="trainer_programs_empty">This member has no programs yet.</string>
+    <string name="trainer_programs_assign">Assign a program</string>
+    <string name="trainer_programs_note">Only the member chooses which program is active.</string>
+    <string name="trainer_section_failed">This section could not be loaded.</string>
+    <string name="trainer_delete_body">%1$s will be removed from this member\'s programs. Their history stays.</string>
+    <string name="trainer_message_delete_failed">That program could not be deleted. Try again.</string>
 </resources>

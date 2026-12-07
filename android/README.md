@@ -1,7 +1,7 @@
 # Android app
 
 Multi-module Android project (`:app`, `:core:network`, `:core:auth`, `:core:designsystem`, `:core:i18n`,
-`:core:analytics`, `:core:data`, `:feature:home`, `:feature:training`, `:feature:progress`, `:feature:body`, `:feature:programs`). The API client is generated from `contracts/openapi/openapi.yaml` at build time and is not
+`:core:analytics`, `:core:data`, `:feature:home`, `:feature:training`, `:feature:progress`, `:feature:body`, `:feature:programs`, `:feature:trainer`). The API client is generated from `contracts/openapi/openapi.yaml` at build time and is not
 committed.
 
 ## Build
@@ -62,6 +62,15 @@ user id and the gym id, never a name or username. The app language comes from th
   failure the builder warns that the program may exist already instead of retrying silently. Editing keeps the `id`
   of every untouched exercise; a day is identified by its weekday, and moving an exercise to another day is a removal
   plus a new row.
+- Trainer (`:feature:trainer`, the whole app of a TRAINER session): the members assigned to the trainer with this
+  month's progress (OK percent, NO_PROGRAM, NO_PLAN; search on the phone, refresh button), and a read-only detail per
+  member: progress for the week or the month, today's workout, and the programs. A trainer creates, edits and deletes
+  only programs of source TRAINER, through the same builder as the member (`ProgramBuilderViewModel.start(id, BuilderTarget)`);
+  the member's own programs are read-only and only the member sets the active program. Body data and photos are not shown
+  to trainers yet. View models live in the same per-user store as the member's (`MemberScope`, keyed by the user id), so
+  signing out or switching account destroys them and wipes the image caches.
+- Enum parameters of the generated client are sent by their wire value (`WireEnumConverterFactory`): Retrofit would send
+  the constant name (`MONTHLY_PROGRESS`), which the server rejects.
 
 ## Shrinking (R8)
 

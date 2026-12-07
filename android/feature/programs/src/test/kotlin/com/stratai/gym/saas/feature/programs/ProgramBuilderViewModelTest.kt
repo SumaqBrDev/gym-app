@@ -158,6 +158,8 @@ class ProgramBuilderViewModelTest {
     fun `an expired membership keeps the draft and shows the banner`() {
         val viewModel = filled()
         repository.create = DataResult.Failure(FailureReason.MEMBERSHIP_EXPIRED)
+        // The repository marks the flag on a refused member write (RetrofitProgramsRepository, tested there).
+        membership.markExpired(member)
 
         viewModel.save()
 

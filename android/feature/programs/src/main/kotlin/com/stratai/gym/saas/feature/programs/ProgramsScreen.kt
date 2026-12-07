@@ -20,7 +20,7 @@ fun ProgramsScreen(onBack: () -> Unit, builder: ProgramBuilderViewModel = viewMo
         MyProgramsScreen(
             onBack = onBack,
             onCreate = { builder.start(null) },
-            onEdit = builder::start,
+            onEdit = { builder.start(it) },
         )
     }
 }

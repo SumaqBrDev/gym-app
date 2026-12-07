@@ -7,7 +7,6 @@
     <string name="password_show">Mostrar</string>
     <string name="password_hide">Ocultar</string>
     <string name="gym_logo_description">Logotipo da academia</string>
-    <string name="home_placeholder">Você está conectado.</string>
 
     <string name="sign_in_title">Entrar</string>
     <string name="sign_in_gym_code">Código da academia</string>
@@ -31,6 +30,7 @@
     <string name="change_password_error_current_invalid">A senha atual não está correta.</string>
     <string name="change_password_error_rejected">Essa senha não é aceita. Escolha outra.</string>
     <string name="change_password_error_conflict">Um administrador redefiniu sua senha. Use a nova senha temporária como senha atual.</string>
+    <string name="change_password_error_too_many_attempts">Muitas tentativas. Aguarde alguns minutos e tente novamente.</string>
     <string name="change_password_error_unavailable">Não foi possível trocar a senha. Tente novamente.</string>
 
     <string name="blocked_title">Acesso indisponível</string>
@@ -173,4 +173,39 @@
     <string name="builder_message_save_failed">Não foi possível salvar o programa. Tente novamente.</string>
     <string name="builder_message_too_many">Você já tem 20 programas próprios. Exclua um para criar outro.</string>
     <string name="builder_message_maybe_created">Não houve resposta, então o programa pode já ter sido criado. Confira Meus programas antes de tentar novamente.</string>
+    <string name="builder_message_member_too_many">Este aluno já tem 20 programas de treinadores. Exclua um para criar outro.</string>
+    <string name="builder_message_member_maybe_created">Não houve resposta, então o programa pode já ter sido criado. Confira os programas do aluno antes de tentar novamente.</string>
+
+    <string name="trainer_members_title">Meus alunos</string>
+    <string name="trainer_search">Buscar alunos</string>
+    <string name="trainer_refresh">Atualizar</string>
+    <string name="trainer_empty">Você ainda não tem alunos atribuídos.</string>
+    <string name="trainer_no_match">Nenhum aluno corresponde à sua busca.</string>
+    <string name="trainer_error_title">Não foi possível carregar seus alunos</string>
+    <string name="trainer_refresh_failed">Não foi possível atualizar a lista. Mostrando os últimos dados.</string>
+    <string name="trainer_member_percent">%1$d%% neste mês</string>
+    <string name="trainer_state_no_program">Sem programa ativo</string>
+    <string name="trainer_state_no_plan">Nada planejado neste mês</string>
+    <string name="trainer_state_no_data">Ainda sem dados</string>
+    <string name="trainer_detail_back">Voltar para alunos</string>
+    <string name="trainer_section_progress">Progresso</string>
+    <string name="trainer_progress_percent">%1$d%% do plano</string>
+    <string name="trainer_progress_no_plan">O programa deste aluno não tem dias de treino neste período.</string>
+    <string name="trainer_progress_no_program">Este aluno não tem um programa ativo.</string>
+    <string name="trainer_section_today">Treino de hoje</string>
+    <string name="trainer_today_rest">Hoje é dia de descanso.</string>
+    <string name="trainer_today_no_program">Sem programa ativo.</string>
+    <string name="trainer_today_makeup">Pendente de %1$s</string>
+    <string name="trainer_today_attended">Compareceu</string>
+    <string name="trainer_today_not_attended">Não compareceu</string>
+    <string name="trainer_exercise_line">%1$s - %2$d x %3$d</string>
+    <string name="trainer_exercise_done">Feito</string>
+    <string name="trainer_exercise_pending">Pendente</string>
+    <string name="trainer_section_programs">Programas</string>
+    <string name="trainer_programs_empty">Este aluno ainda não tem programas.</string>
+    <string name="trainer_programs_assign">Atribuir um programa</string>
+    <string name="trainer_programs_note">Somente o aluno escolhe qual programa fica ativo.</string>
+    <string name="trainer_section_failed">Não foi possível carregar esta seção.</string>
+    <string name="trainer_delete_body">%1$s será removido dos programas deste aluno. O histórico permanece.</string>
+    <string name="trainer_message_delete_failed">Não foi possível excluir o programa. Tente novamente.</string>
 </resources>

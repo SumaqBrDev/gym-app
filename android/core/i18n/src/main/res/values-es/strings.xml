@@ -7,7 +7,6 @@
     <string name="password_show">Mostrar</string>
     <string name="password_hide">Ocultar</string>
     <string name="gym_logo_description">Logotipo del gimnasio</string>
-    <string name="home_placeholder">Has iniciado sesión.</string>
 
     <string name="sign_in_title">Iniciar sesión</string>
     <string name="sign_in_gym_code">Código del gimnasio</string>
@@ -31,6 +30,7 @@
     <string name="change_password_error_current_invalid">La contraseña actual no es correcta.</string>
     <string name="change_password_error_rejected">Esa contraseña no es aceptada. Elige otra distinta.</string>
     <string name="change_password_error_conflict">Un administrador restableció tu contraseña. Usa la nueva contraseña temporal como contraseña actual.</string>
+    <string name="change_password_error_too_many_attempts">Demasiados intentos. Espere unos minutos e intente de nuevo.</string>
     <string name="change_password_error_unavailable">No pudimos cambiar la contraseña. Inténtalo de nuevo.</string>
 
     <string name="blocked_title">Acceso no disponible</string>
@@ -173,4 +173,39 @@
     <string name="builder_message_save_failed">No se pudo guardar el programa. Inténtalo de nuevo.</string>
     <string name="builder_message_too_many">Ya tienes 20 programas propios. Elimina uno para crear otro.</string>
     <string name="builder_message_maybe_created">No hubo respuesta, así que el programa puede haberse creado ya. Revisa Mis programas antes de intentarlo de nuevo.</string>
+    <string name="builder_message_member_too_many">Este miembro ya tiene 20 programas de entrenadores. Elimina uno para crear otro.</string>
+    <string name="builder_message_member_maybe_created">No hubo respuesta, así que el programa puede haberse creado ya. Revisa los programas del miembro antes de intentarlo de nuevo.</string>
+
+    <string name="trainer_members_title">Mis miembros</string>
+    <string name="trainer_search">Buscar miembros</string>
+    <string name="trainer_refresh">Actualizar</string>
+    <string name="trainer_empty">Aún no tienes miembros asignados.</string>
+    <string name="trainer_no_match">Ningún miembro coincide con tu búsqueda.</string>
+    <string name="trainer_error_title">No pudimos cargar tus miembros</string>
+    <string name="trainer_refresh_failed">No se pudo actualizar la lista. Se muestran los últimos datos.</string>
+    <string name="trainer_member_percent">%1$d%% este mes</string>
+    <string name="trainer_state_no_program">Sin programa activo</string>
+    <string name="trainer_state_no_plan">Nada planificado este mes</string>
+    <string name="trainer_state_no_data">Sin datos todavía</string>
+    <string name="trainer_detail_back">Volver a miembros</string>
+    <string name="trainer_section_progress">Progreso</string>
+    <string name="trainer_progress_percent">%1$d%% del plan</string>
+    <string name="trainer_progress_no_plan">El programa de este miembro no tiene días de entrenamiento en este período.</string>
+    <string name="trainer_progress_no_program">Este miembro no tiene un programa activo.</string>
+    <string name="trainer_section_today">Entrenamiento de hoy</string>
+    <string name="trainer_today_rest">Hoy es día de descanso.</string>
+    <string name="trainer_today_no_program">Sin programa activo.</string>
+    <string name="trainer_today_makeup">Pendiente de %1$s</string>
+    <string name="trainer_today_attended">Asistió</string>
+    <string name="trainer_today_not_attended">No asistió</string>
+    <string name="trainer_exercise_line">%1$s - %2$d x %3$d</string>
+    <string name="trainer_exercise_done">Hecho</string>
+    <string name="trainer_exercise_pending">Pendiente</string>
+    <string name="trainer_section_programs">Programas</string>
+    <string name="trainer_programs_empty">Este miembro aún no tiene programas.</string>
+    <string name="trainer_programs_assign">Asignar un programa</string>
+    <string name="trainer_programs_note">Solo el miembro elige qué programa está activo.</string>
+    <string name="trainer_section_failed">No se pudo cargar esta sección.</string>
+    <string name="trainer_delete_body">%1$s se eliminará de los programas de este miembro. Su historial se conserva.</string>
+    <string name="trainer_message_delete_failed">No se pudo eliminar el programa. Inténtalo de nuevo.</string>
 </resources>
