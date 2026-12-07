@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import { getGetGymQueryKey, getListGymsQueryKey, useGetGym, useUpdateGym } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
-import { errorCodeOf } from "./apiErrors";
+import { errorCodeOf } from "../../shared/api/apiErrors";
+import { CreateGymAdminButton } from "./CreateGymAdminButton";
+import { GymAdminsPanel } from "./GymAdminsPanel";
 import { GymForm } from "./GymForm";
 import { buildGymPatch } from "./gymFormRules";
 
@@ -42,7 +44,10 @@ export function GymEditPage() {
 
   return (
     <section className="flex flex-col gap-gutter-lg">
-      <h1 className="font-headline text-headline-lg text-light-primary">{t("platform.gyms.form.editTitle")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <h1 className="font-headline text-headline-lg text-light-primary">{t("platform.gyms.form.editTitle")}</h1>
+        <CreateGymAdminButton gym={{ id: gym.id, name: gym.name }} />
+      </div>
       <GymForm
         mode="edit"
         initial={{ code: gym.code, name: gym.name, language: gym.language, timezone: gym.timezone, validUntil: gym.validUntil }}
@@ -55,6 +60,7 @@ export function GymEditPage() {
           if (Object.keys(patch).length > 0) mutation.mutate({ id, data: patch });
         }}
       />
+      <GymAdminsPanel key={gym.id} gymId={gym.id} />
     </section>
   );
 }
