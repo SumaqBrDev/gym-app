@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppCompat parent: required by AppCompatActivity, which provides per-app locales before Android 13. -->
+    <style name="Theme.Gym" parent="Theme.AppCompat.DayNight.NoActionBar" />
+</resources>

@@ -124,15 +124,15 @@ class UserAdminEndpointsTest @Autowired constructor(
     fun `an admin lists only the trainers and members of their own gym, with their assignment and validity`() {
         val gym = seedGym()
         val admin = seedUser(gym, "GYM_ADMIN")
-        val trainer = seedUser(gym, "TRAINER", username = "bob.trainer")
+        val trainer = seedUser(gym, "TRAINER", username = "bob-trainer")
         val validUntil = LocalDate.now().plusDays(10)
-        seedUser(gym, "MEMBER", username = "carl.member", trainer = trainer, validUntil = validUntil)
-        seedUser(seedGym(), "MEMBER", username = "other.member")
+        seedUser(gym, "MEMBER", username = "carl-member", trainer = trainer, validUntil = validUntil)
+        seedUser(seedGym(), "MEMBER", username = "other-member")
 
         list(admin)
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.total").value(2))
-            .andExpect(jsonPath("$.items[*].username", contains("bob.trainer", "carl.member")))
+            .andExpect(jsonPath("$.items[*].username", contains("bob-trainer", "carl-member")))
             .andExpect(jsonPath("$.items[0].role").value("TRAINER"))
             .andExpect(jsonPath("$.items[0].membershipValidUntil").doesNotExist())
             .andExpect(jsonPath("$.items[1].trainerId").value(trainer.id.toString()))
@@ -143,17 +143,17 @@ class UserAdminEndpointsTest @Autowired constructor(
     fun `the list filters by role and status and searches the username and the display name`() {
         val gym = seedGym()
         val admin = seedUser(gym, "GYM_ADMIN")
-        seedUser(gym, "TRAINER", username = "bob.trainer", displayName = "Roberto Gomez")
-        seedUser(gym, "MEMBER", username = "ana.silva", displayName = "Ana Silva")
-        seedUser(gym, "MEMBER", username = "zed.off", displayName = "100% Zed", status = "DISABLED")
+        seedUser(gym, "TRAINER", username = "bob-trainer", displayName = "Roberto Gomez")
+        seedUser(gym, "MEMBER", username = "ana-silva", displayName = "Ana Silva")
+        seedUser(gym, "MEMBER", username = "zed-off", displayName = "100% Zed", status = "DISABLED")
 
-        list(admin, "?role=MEMBER").andExpect(jsonPath("$.items[*].username", contains("ana.silva", "zed.off")))
-        list(admin, "?status=DISABLED").andExpect(jsonPath("$.items[*].username", contains("zed.off")))
-        list(admin, "?q=ROBERTO").andExpect(jsonPath("$.items[*].username", contains("bob.trainer")))
-        list(admin, "?q=silva").andExpect(jsonPath("$.items[*].username", contains("ana.silva")))
-        list(admin, "?q=zed.of").andExpect(jsonPath("$.items[*].username", contains("zed.off")))
+        list(admin, "?role=MEMBER").andExpect(jsonPath("$.items[*].username", contains("ana-silva", "zed-off")))
+        list(admin, "?status=DISABLED").andExpect(jsonPath("$.items[*].username", contains("zed-off")))
+        list(admin, "?q=ROBERTO").andExpect(jsonPath("$.items[*].username", contains("bob-trainer")))
+        list(admin, "?q=silva").andExpect(jsonPath("$.items[*].username", contains("ana-silva")))
+        list(admin, "?q=zed-of").andExpect(jsonPath("$.items[*].username", contains("zed-off")))
         // A percent sign is text, not a wildcard: "%" alone matches only the display name that contains it.
-        list(admin, "?q=%").andExpect(jsonPath("$.items[*].username", contains("zed.off")))
+        list(admin, "?q=%").andExpect(jsonPath("$.items[*].username", contains("zed-off")))
         list(admin, "?role=TRAINER&status=DISABLED").andExpect(jsonPath("$.items", hasSize<Any>(0))).andExpect(jsonPath("$.total").value(0))
     }
 
@@ -189,10 +189,10 @@ class UserAdminEndpointsTest @Autowired constructor(
     fun `an admin reads a user of their gym while other gyms, admins and unknown ids are refused`() {
         val gym = seedGym()
         val admin = seedUser(gym, "GYM_ADMIN")
-        val member = seedUser(gym, "MEMBER", username = "ana.silva")
+        val member = seedUser(gym, "MEMBER", username = "ana-silva")
 
         getUser(admin, member.id.toString())
-            .andExpect(status().isOk).andExpect(jsonPath("$.username").value("ana.silva")).andExpect(jsonPath("$.role").value("MEMBER"))
+            .andExpect(status().isOk).andExpect(jsonPath("$.username").value("ana-silva")).andExpect(jsonPath("$.role").value("MEMBER"))
         getUser(admin, seedUser(seedGym(), "MEMBER").id.toString()).andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("NOT_FOUND"))
         getUser(admin, UUID.randomUUID().toString()).andExpect(status().isNotFound)
         getUser(admin, seedUser(gym, "GYM_ADMIN").id.toString()).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("FORBIDDEN"))
@@ -223,7 +223,7 @@ class UserAdminEndpointsTest @Autowired constructor(
     fun `renaming refuses anything but a display name, other gyms and admins and changes nothing`() {
         val gym = seedGym()
         val admin = seedUser(gym, "GYM_ADMIN")
-        val member = seedUser(gym, "MEMBER", username = "ana.silva", displayName = "Ana")
+        val member = seedUser(gym, "MEMBER", username = "ana-silva", displayName = "Ana")
         val foreign = seedUser(seedGym(), "MEMBER", displayName = "Foreign")
         val coAdmin = seedUser(gym, "GYM_ADMIN", displayName = "Co Admin")
 

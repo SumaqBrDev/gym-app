@@ -42,6 +42,9 @@ interface ProgramRepository {
     /** The program [id] unless it was deleted. */
     fun findById(id: UUID): Program?
 
+    /** The programs [ids] that were not deleted, with their structure, read with the same number of queries whatever [ids] holds. */
+    fun findAll(ids: Collection<UUID>): List<Program>
+
     /** How many programs of [source] [memberId] has that were not deleted. */
     fun countOfMember(memberId: UserId, source: ProgramSource): Int
 
