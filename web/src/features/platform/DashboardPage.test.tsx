@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -133,5 +133,18 @@ describe("DashboardPage", () => {
     await renderDashboard();
 
     expect(screen.getByText("Loading...")).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("keeps the create-admin dialog open when a background refetch drops its gym from the expiring list", async () => {
+    returns(dashboard);
+    const { queryClient } = await renderDashboard();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Create admin for Fit Central" }));
+    expect(screen.getByRole("dialog", { name: "Create gym admin" })).toBeInTheDocument();
+
+    returns({ ...dashboard, expiringSoon: dashboard.expiringSoon.slice(1) });
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(screen.queryByText("ana, luis")).not.toBeInTheDocument());
+
+    expect(screen.getByRole("dialog", { name: "Create gym admin" })).toBeInTheDocument();
   });
 });

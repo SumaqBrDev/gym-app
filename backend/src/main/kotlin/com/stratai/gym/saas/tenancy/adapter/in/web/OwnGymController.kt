@@ -6,6 +6,7 @@ import com.stratai.gym.saas.tenancy.application.GymException
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymCommand
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.tenancy.domain.Gym
+import java.util.UUID
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
@@ -13,11 +14,11 @@ import org.springframework.web.bind.annotation.RestController
 /**
  * Body of `PATCH /gym`; mirrors `UpdateOwnGymRequest`. A null property is the same as an absent one. The timezone,
  * the validity, the status and the code belong to the platform, so a gym admin that sends a value for them is
- * refused with 403; any other property that is not a field (the logo belongs to the media endpoints) is a 400. Both
+ * refused with 403; any other property that is not a field is a 400. Both
  * are remembered and the controller refuses the request instead of silently ignoring something the caller believes
  * was applied.
  */
-data class UpdateOwnGymRequest(val name: String? = null, val language: String? = null) {
+data class UpdateOwnGymRequest(val name: String? = null, val language: String? = null, val logoMediaId: UUID? = null) {
     @JsonIgnore
     private var platformProperties = 0
 
@@ -51,8 +52,8 @@ class OwnGymController(private val ownGym: UpdateOwnGymUseCase) {
     @PatchMapping("/gym")
     fun update(@RequestBody request: UpdateOwnGymRequest): GymResponse {
         if (request.hasPlatformProperties()) throw GymException.NotAllowed()
-        if (request.hasUnknownProperties()) throw GymException.Invalid("Only name and language can be updated")
-        return ownGym.update(UpdateOwnGymCommand(request.name, request.language)).toResponse()
+        if (request.hasUnknownProperties()) throw GymException.Invalid("Only name, language and logoMediaId can be updated")
+        return ownGym.update(UpdateOwnGymCommand(request.name, request.language, request.logoMediaId)).toResponse()
     }
 
     private fun Gym.toResponse() = GymResponse(id.value, code.value, name, language, timezone, status, validUntil, logoMediaId)

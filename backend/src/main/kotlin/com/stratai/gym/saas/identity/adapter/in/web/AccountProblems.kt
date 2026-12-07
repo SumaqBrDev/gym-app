@@ -50,6 +50,10 @@ class AccountProblems {
     @ExceptionHandler(ProvisioningException.UsernameTaken::class)
     fun usernameTaken() = problem(HttpStatus.CONFLICT, "USERNAME_TAKEN", "Username already taken")
 
+    @ExceptionHandler(ProvisioningException.UsernameRejected::class)
+    fun usernameRejected(failure: ProvisioningException.UsernameRejected) =
+        problem(HttpStatus.UNPROCESSABLE_CONTENT, "USERNAME_REJECTED", "Username rejected", failure.message)
+
     @ExceptionHandler(ProvisioningException.IdempotencyKeyReused::class)
     fun keyReused() = problem(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "Idempotency key reused", "The key was used for a different request")
 
@@ -66,6 +70,11 @@ class AccountProblems {
     @ExceptionHandler(PasswordException.CurrentPasswordInvalid::class)
     fun currentPasswordInvalid(failure: PasswordException.CurrentPasswordInvalid) =
         problem(HttpStatus.UNPROCESSABLE_CONTENT, "CURRENT_PASSWORD_INVALID", "Current password invalid", failure.message)
+
+    @ExceptionHandler(PasswordException.TooManyAttempts::class)
+    fun tooManyAttempts(failure: PasswordException.TooManyAttempts): ResponseEntity<ProblemDetail> =
+        problem(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_PASSWORD_ATTEMPTS", "Too many password attempts", failure.message)
+            .also { it.headers.set(HttpHeaders.RETRY_AFTER, failure.retryAfterSeconds.toString()) }
 
     @ExceptionHandler(ProvisioningException.GymMismatch::class)
     fun gymMismatch() = problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden")

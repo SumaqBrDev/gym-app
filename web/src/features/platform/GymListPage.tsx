@@ -6,7 +6,7 @@ import type { Gym } from "../../shared/api/generated/model";
 import { getGetGymQueryKey, getListGymsQueryKey, useActivateGym, useDeactivateGym, useListGyms } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
 import { LinkButton } from "../../shared/ui/LinkButton";
-import { errorCodeOf } from "./apiErrors";
+import { errorCodeOf } from "../../shared/api/apiErrors";
 
 /** Formats a calendar day (`YYYY-MM-DD`) for display only; the backend owns every expiry decision. */
 function formatDay(day: string, language: string): string {
