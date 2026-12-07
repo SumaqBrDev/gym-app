@@ -123,8 +123,13 @@ passwords`), so on Neon set `DB_APP_PASSWORD_FORMAT=plaintext`. The backend then
 composed server-side with bound parameters, and Postgres stores it hashed as SCRAM-SHA-256 anyway
 (`password_encryption=scram-sha-256`). Because the plaintext crosses the wire once per start, the connection must use
 `sslmode=require` (`DB_URL=jdbc:postgresql://<host>/<db>?sslmode=require`), so it only travels over TLS. The backend
-enforces this: in `plaintext` mode it asks the server whether the session is TLS (`pg_stat_ssl`) and refuses to send
-the password otherwise, so startup fails instead of leaking it. Prefer `sslmode=verify-full`, which also authenticates
+enforces this on the **client** side: in `plaintext` mode it reads the effective `sslmode` from the JDBC URL and only
+sends the password when it is `require`, `verify-ca` or `verify-full` (or `ssl=true` without a weaker `sslmode`),
+because then the driver refuses to connect without TLS. The server's own view (`pg_stat_ssl`) is deliberately not the
+gate: Neon (like PgBouncer) terminates TLS at its proxy and talks to Postgres without it, so the server reports no TLS
+for a session whose client connection is encrypted. It is only an extra accept path for direct TLS to Postgres. With no
+`sslmode`, or `disable`, `allow` or `prefer`, and no server-side TLS, startup fails instead of leaking the password.
+Set `sslmode` in the URL itself (not through other driver properties). Prefer `sslmode=verify-full`, which also authenticates
 the server. Neon serves certificates from a public CA, and pgjdbc validates against the JDK default trust store when
 no `sslrootcert` is given, so `verify-full` should need no extra files; this was reasoned from the driver and Neon
 documentation, not exercised against Neon, so try it in a preview first and fall back to `require` if the handshake
