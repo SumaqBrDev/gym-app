@@ -12,6 +12,12 @@ enum class FailureReason {
 
     /** The server refused the scheduled date: it is not today or yesterday, or not that exercise's weekday. */
     LOG_DATE_NOT_ALLOWED,
+    /** Too many uploads were announced and never finished: wait for them to expire. */
+    TOO_MANY_PENDING_UPLOADS,
+
+    /** The server refused because of the state it is in (409), e.g. completing an upload whose file never arrived. */
+    CONFLICT,
+
     /** The server answered with a 5xx: not the member's doing, worth retrying later. */
     SERVER,
     OTHER,
@@ -65,3 +71,19 @@ data class Progress(
     val plannedDays: Int,
     val attendedDays: Int,
 )
+
+/** A member's measurements; every number may be unset. [avatarUrl] is signed and short-lived: never use it as a cache key. */
+data class BodyData(
+    val heightCm: java.math.BigDecimal?,
+    val startWeightKg: java.math.BigDecimal?,
+    val currentWeightKg: java.math.BigDecimal?,
+    val targetWeightKg: java.math.BigDecimal?,
+    val avatarMediaId: String?,
+    val avatarUrl: String?,
+)
+
+/** A progress photo. [mediaId] identifies the picture for the cache; [url] is signed and short-lived. */
+data class Photo(val id: String, val mediaId: String, val takenAt: java.time.Instant, val weightKg: java.math.BigDecimal?, val url: String?)
+
+/** The newest photos first; [truncated] says there are older ones the server did not send. */
+data class PhotoList(val items: List<Photo>, val truncated: Boolean)

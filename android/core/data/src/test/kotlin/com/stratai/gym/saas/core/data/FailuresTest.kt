@@ -24,4 +24,11 @@ class FailuresTest {
         assertEquals(FailureReason.OTHER, failureFor(400, "<html>"))
         assertEquals(FailureReason.MEMBERSHIP_EXPIRED, failureFor(403, "{\"code\":\"MEMBERSHIP_EXPIRED\"}"))
     }
+
+    @Test
+    fun `too many pending uploads is its own failure and needs its code`() {
+        assertEquals(FailureReason.TOO_MANY_PENDING_UPLOADS, failureFor(429, """{"code":"TOO_MANY_PENDING_UPLOADS"}"""))
+        assertEquals(FailureReason.OTHER, failureFor(429, null))
+        assertEquals(FailureReason.CONFLICT, failureFor(409, """{"code":"CONFLICT"}"""))
+    }
 }

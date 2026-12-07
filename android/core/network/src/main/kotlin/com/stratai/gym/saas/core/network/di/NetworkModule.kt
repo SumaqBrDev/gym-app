@@ -1,6 +1,8 @@
 package com.stratai.gym.saas.core.network.di
 
+import com.stratai.gym.saas.core.network.api.BodyApi
 import com.stratai.gym.saas.core.network.api.IdentityApi
+import com.stratai.gym.saas.core.network.api.MediaApi
 import com.stratai.gym.saas.core.network.api.ProgramsApi
 import com.stratai.gym.saas.core.network.api.TrainingApi
 import com.stratai.gym.saas.core.network.api.infrastructure.ApiClient
@@ -13,6 +15,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Named
 import javax.inject.Singleton
+import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
 /**
@@ -32,6 +35,20 @@ object NetworkModule {
     fun apiClient(@Named("apiBaseUrl") baseUrl: String, client: OkHttpClient): ApiClient =
         ApiClient(baseUrl = baseUrl, okHttpClientBuilder = client.newBuilder())
 
+    /**
+     * Talks to the storage host with signed URLs, so it has no session interceptor: the session token must never
+     * reach another host. It has no logging either, and long timeouts for photos on a slow connection.
+     */
+    @Provides
+    @Singleton
+    @Named("upload")
+    fun uploadClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(3, TimeUnit.MINUTES)
+        .build()
+
     @Provides
     fun identityApi(apiClient: ApiClient): IdentityApi = apiClient.createService(IdentityApi::class.java)
 
@@ -40,4 +57,10 @@ object NetworkModule {
 
     @Provides
     fun programsApi(apiClient: ApiClient): ProgramsApi = apiClient.createService(ProgramsApi::class.java)
+
+    @Provides
+    fun bodyApi(apiClient: ApiClient): BodyApi = apiClient.createService(BodyApi::class.java)
+
+    @Provides
+    fun mediaApi(apiClient: ApiClient): MediaApi = apiClient.createService(MediaApi::class.java)
 }

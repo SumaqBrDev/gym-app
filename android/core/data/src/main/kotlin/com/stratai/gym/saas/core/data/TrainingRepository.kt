@@ -5,12 +5,9 @@ import com.stratai.gym.saas.core.network.api.TrainingApi
 import com.stratai.gym.saas.core.network.api.model.AttendanceRequest
 import com.stratai.gym.saas.core.network.api.model.ProgressPeriodKind
 import com.stratai.gym.saas.core.network.api.model.WorkoutState
-import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.serialization.SerializationException
-import retrofit2.Response
 import com.stratai.gym.saas.core.network.api.model.MemberProgress as ApiProgress
 import com.stratai.gym.saas.core.network.api.model.ProgressState as ApiProgressState
 import com.stratai.gym.saas.core.network.api.model.Program as ApiProgram
@@ -40,21 +37,21 @@ class RetrofitTrainingRepository @Inject constructor(
 ) : TrainingRepository {
     // Reads never touch the expired flag: the server answers GETs for expired members too, so a read proves nothing.
     override suspend fun today(memberId: String) =
-        send(memberId, write = false) { training.getMemberToday(UUID.fromString(memberId)) }.require { it.toDomain() }
+        membership.send(memberId, write = false) { training.getMemberToday(UUID.fromString(memberId)) }.require { it.toDomain() }
 
     override suspend fun program(memberId: String, programId: String) =
-        send(memberId, write = false) { programs.getMemberProgram(UUID.fromString(memberId), UUID.fromString(programId)) }.require { it.toDomain() }
+        membership.send(memberId, write = false) { programs.getMemberProgram(UUID.fromString(memberId), UUID.fromString(programId)) }.require { it.toDomain() }
 
     override suspend fun progress(memberId: String, period: ProgressPeriod) =
-        send(memberId, write = false) { training.getMemberProgress(UUID.fromString(memberId), period.toApi()) }.require { it.toDomain() }
+        membership.send(memberId, write = false) { training.getMemberProgress(UUID.fromString(memberId), period.toApi()) }.require { it.toDomain() }
 
     override suspend fun setExercise(memberId: String, scheduledDate: LocalDate, exerciseId: String, completed: Boolean): DataResult<Unit> {
         val member = UUID.fromString(memberId)
         val exercise = UUID.fromString(exerciseId)
         val result = if (completed) {
-            send(memberId, write = true) { training.logMemberExercise(member, scheduledDate, exercise) }
+            membership.send(memberId, write = true) { training.logMemberExercise(member, scheduledDate, exercise) }
         } else {
-            send(memberId, write = true) { training.unlogMemberExercise(member, scheduledDate, exercise) }
+            membership.send(memberId, write = true) { training.unlogMemberExercise(member, scheduledDate, exercise) }
         }
         return when (result) {
             is DataResult.Failure -> result
@@ -63,30 +60,9 @@ class RetrofitTrainingRepository @Inject constructor(
     }
 
     override suspend fun setAttendance(memberId: String, scheduledDate: LocalDate, attended: Boolean) =
-        send(memberId, write = true) { training.setMemberAttendance(UUID.fromString(memberId), scheduledDate, AttendanceRequest(attended)) }
+        membership.send(memberId, write = true) { training.setMemberAttendance(UUID.fromString(memberId), scheduledDate, AttendanceRequest(attended)) }
             .require { it.attended }
 
-    /** Runs a call and classifies the answer. A success may carry no body (204), hence the nullable value. */
-    private suspend fun <A> send(memberId: String, write: Boolean, request: suspend () -> Response<A>): DataResult<A?> = try {
-        val response = request()
-        if (response.isSuccessful) {
-            if (write) membership.markActive(memberId)
-            DataResult.Success(response.body())
-        } else {
-            val reason = failureFor(response.code(), response.errorBody()?.string())
-            if (reason == FailureReason.MEMBERSHIP_EXPIRED) membership.markExpired(memberId)
-            DataResult.Failure(reason)
-        }
-    } catch (_: IOException) {
-        DataResult.Failure(FailureReason.NETWORK)
-    } catch (_: SerializationException) {
-        DataResult.Failure(FailureReason.NETWORK)
-    }
-
-    private fun <A, T> DataResult<A?>.require(map: (A) -> T): DataResult<T> = when (this) {
-        is DataResult.Failure -> this
-        is DataResult.Success -> value?.let { DataResult.Success(map(it)) } ?: DataResult.Failure(FailureReason.OTHER)
-    }
 }
 
 private fun ApiToday.toDomain() = Today(

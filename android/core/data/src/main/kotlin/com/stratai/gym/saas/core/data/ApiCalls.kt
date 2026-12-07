@@ -1,0 +1,31 @@
+package com.stratai.gym.saas.core.data
+
+import java.io.IOException
+import kotlinx.serialization.SerializationException
+import retrofit2.Response
+
+/**
+ * Runs a call and classifies the answer. A success may carry no body (204), hence the nullable value. A refused
+ * write marks the member expired; a successful write proves the membership is active, a read proves nothing.
+ */
+internal suspend fun <A> MembershipStatus.send(memberId: String, write: Boolean, request: suspend () -> Response<A>): DataResult<A?> = try {
+    val response = request()
+    if (response.isSuccessful) {
+        if (write) markActive(memberId)
+        DataResult.Success(response.body())
+    } else {
+        val reason = failureFor(response.code(), response.errorBody()?.string())
+        if (reason == FailureReason.MEMBERSHIP_EXPIRED) markExpired(memberId)
+        DataResult.Failure(reason)
+    }
+} catch (_: IOException) {
+    DataResult.Failure(FailureReason.NETWORK)
+} catch (_: SerializationException) {
+    DataResult.Failure(FailureReason.NETWORK)
+}
+
+/** Maps a success that must carry a body; an empty one is a failure. */
+internal fun <A, T> DataResult<A?>.require(map: (A) -> T): DataResult<T> = when (this) {
+    is DataResult.Failure -> this
+    is DataResult.Success -> value?.let { DataResult.Success(map(it)) } ?: DataResult.Failure(FailureReason.OTHER)
+}

@@ -10,4 +10,13 @@ import dagger.hilt.components.SingletonComponent
 abstract class DataModule {
     @Binds
     abstract fun trainingRepository(impl: RetrofitTrainingRepository): TrainingRepository
+
+    @Binds
+    abstract fun bodyRepository(impl: RetrofitBodyRepository): BodyRepository
+
+    @Binds
+    abstract fun mediaUploader(impl: HttpMediaUploader): MediaUploader
+
+    @Binds
+    abstract fun photoPreparer(impl: AndroidPhotoPreparer): PhotoPreparer
 }
