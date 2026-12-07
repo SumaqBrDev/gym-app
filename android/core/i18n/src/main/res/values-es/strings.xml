@@ -46,4 +46,20 @@
 
     <string name="load_failed_title">Algo salió mal</string>
     <string name="load_failed_body">No pudimos cargar tu cuenta. Revisa tu conexión e inténtalo de nuevo.</string>
+
+    <string name="nav_home">Inicio</string>
+    <string name="home_title">Entrenamiento de hoy</string>
+    <string name="home_error_title">No pudimos cargar tu entrenamiento</string>
+    <string name="home_error_body">Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="home_no_program">Aún no tienes un programa activo. Pide a tu entrenador que te asigne uno.</string>
+    <string name="home_rest_day">Hoy es día de descanso. Aprovecha para recuperarte.</string>
+    <string name="home_makeup_title">Termina el entrenamiento de ayer</string>
+    <string name="home_makeup_body">Dejaste ejercicios sin terminar en %1$s. Todavía puedes registrarlos hoy.</string>
+    <string name="home_open_training">Registrar mi entrenamiento</string>
+    <string name="exercise_done">Hecho</string>
+    <string name="exercise_pending">Pendiente</string>
+    <string name="exercise_sets_reps">%1$d series de %2$d repeticiones</string>
+    <string name="exercise_unavailable">Ejercicio ya no disponible</string>
+    <string name="membership_expired_title">Membresía vencida</string>
+    <string name="membership_expired_body">Todavía puedes ver tu plan, pero no puedes registrar entrenamientos. Contacta a tu gimnasio para renovar tu membresía.</string>
 </resources>

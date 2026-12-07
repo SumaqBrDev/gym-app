@@ -46,4 +46,20 @@
 
     <string name="load_failed_title">Something went wrong</string>
     <string name="load_failed_body">We could not load your account. Check your connection and try again.</string>
+
+    <string name="nav_home">Home</string>
+    <string name="home_title">Workout for today</string>
+    <string name="home_error_title">We could not load your workout</string>
+    <string name="home_error_body">Check your connection and try again.</string>
+    <string name="home_no_program">You have no active program yet. Ask your trainer to assign one.</string>
+    <string name="home_rest_day">Today is a rest day. Enjoy the recovery.</string>
+    <string name="home_makeup_title">Finish the workout from yesterday</string>
+    <string name="home_makeup_body">You left exercises unfinished in %1$s. You can still log them today.</string>
+    <string name="home_open_training">Log my workout</string>
+    <string name="exercise_done">Done</string>
+    <string name="exercise_pending">Pending</string>
+    <string name="exercise_sets_reps">%1$d sets of %2$d reps</string>
+    <string name="exercise_unavailable">Exercise no longer available</string>
+    <string name="membership_expired_title">Membership expired</string>
+    <string name="membership_expired_body">You can still see your plan, but you cannot log workouts. Contact your gym to renew your membership.</string>
 </resources>
