@@ -11,6 +11,11 @@ class LoginIdentifierTest {
     }
 
     @Test
+    fun `keeps a hyphen of the username, the only separator it may hold besides the underscore of the identifier`() {
+        assertEquals("fit01_maria-perez", LoginIdentifier.compose("fit01", "Maria-Perez"))
+    }
+
+    @Test
     fun `trims both parts and lowercases the result`() {
         assertEquals("fit01_maria", LoginIdentifier.compose("  FIT01 ", " Maria\t"))
     }

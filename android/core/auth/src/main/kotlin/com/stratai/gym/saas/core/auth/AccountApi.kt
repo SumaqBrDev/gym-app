@@ -6,8 +6,12 @@ import com.stratai.gym.saas.core.network.api.model.Me
 import com.stratai.gym.saas.core.network.api.model.Role
 import com.stratai.gym.saas.core.network.session.ApiProblem
 import java.io.IOException
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.serialization.SerializationException
+
+/** How long a member's membership runs and whether the server judged it over, on the calendar of the gym. */
+data class Membership(val validUntil: LocalDate, val expired: Boolean)
 
 /** The signed-in user's profile and branding, as `/me` reports it. Ids are opaque strings. */
 data class Profile(
@@ -21,6 +25,10 @@ data class Profile(
     /** Signed, short-lived, a credential: never log it and never use it as a cache key. */
     val logoUrl: String?,
     val mustChangePassword: Boolean,
+    /** Only a member has one, and only a server that reports it (`/me` gained it after the first release). */
+    val membership: Membership? = null,
+    /** The program a member follows, as of the last `/me`; the training screen re-checks it against `/today`. */
+    val activeProgramId: String? = null,
 ) {
     /** Only members and trainers use the mobile app; admins work in the web panel. */
     val usesMobileApp: Boolean get() = role == Role.MEMBER || role == Role.TRAINER
@@ -36,6 +44,9 @@ sealed interface PasswordChangeOutcome {
     /** An administrator reset the password while the change ran: the user must change it again. */
     data object Conflict : PasswordChangeOutcome
 
+    /** The per-user attempt limit was reached: the user must wait before trying again. */
+    data object TooManyAttempts : PasswordChangeOutcome
+
     data object Failed : PasswordChangeOutcome
 }
 
@@ -43,6 +54,7 @@ sealed interface PasswordChangeOutcome {
 fun passwordChangeOutcome(status: Int, body: String?): PasswordChangeOutcome = when (status) {
     204 -> PasswordChangeOutcome.Success
     409 -> PasswordChangeOutcome.Conflict
+    429 -> PasswordChangeOutcome.TooManyAttempts
     422 -> when (body?.let(ApiProblem::parse)?.code) {
         "CURRENT_PASSWORD_INVALID" -> PasswordChangeOutcome.CurrentPasswordInvalid
         "PASSWORD_REJECTED" -> PasswordChangeOutcome.PasswordRejected
@@ -76,7 +88,7 @@ class RetrofitAccountApi @Inject constructor(private val identity: IdentityApi) 
     }
 }
 
-private fun Me.toProfile() = Profile(
+internal fun Me.toProfile() = Profile(
     userId = id.toString(),
     role = role,
     locale = locale.value,
@@ -85,4 +97,6 @@ private fun Me.toProfile() = Profile(
     logoMediaId = gym?.logoMediaId?.toString(),
     logoUrl = gym?.logoUrl?.toString(),
     mustChangePassword = flags?.mustChangePassword ?: false,
+    membership = membership?.let { Membership(it.validUntil, it.expired) },
+    activeProgramId = activeProgramId?.toString(),
 )

@@ -2,11 +2,15 @@ package com.stratai.gym.saas.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import com.stratai.gym.saas.core.data.DataResult
 import com.stratai.gym.saas.core.data.DayState
 import com.stratai.gym.saas.core.data.FailureReason
 import com.stratai.gym.saas.core.data.MembershipStatus
 import com.stratai.gym.saas.core.data.Program
+import com.stratai.gym.saas.core.data.Progress
+import com.stratai.gym.saas.core.data.ProgressPeriod
 import com.stratai.gym.saas.core.data.Today
 import com.stratai.gym.saas.core.data.TrainingRepository
 import com.stratai.gym.saas.core.data.WorkoutDay
@@ -20,6 +24,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,13 +48,16 @@ class MemberViewModelStoresTest {
 
         override suspend fun program(memberId: String, programId: String): DataResult<Program> = DataResult.Failure(FailureReason.OTHER)
 
+        override suspend fun progress(memberId: String, period: ProgressPeriod): DataResult<Progress> = DataResult.Failure(FailureReason.OTHER)
+
         override suspend fun setExercise(memberId: String, scheduledDate: LocalDate, exerciseId: String, completed: Boolean) =
             DataResult.Success(Unit)
 
         override suspend fun setAttendance(memberId: String, scheduledDate: LocalDate, attended: Boolean) = DataResult.Success(attended)
     }
 
-    private val stores = MemberViewModelStores()
+    private var cleanings = 0
+    private val stores = MemberViewModelStores(ImageCacheCleaner { cleanings++ })
 
     private fun <T : ViewModel> ViewModelProvider.Factory.of(memberId: String, type: Class<T>): T =
         ViewModelProvider.create(stores.storeFor(memberId), this).get(type)
@@ -68,14 +76,60 @@ class MemberViewModelStoresTest {
     }
 
     @Test
-    fun `another member gets a fresh store and the previous view models are cleared`() {
+    fun `another member gets a fresh store and nothing is destroyed while the screen is being composed`() {
         val forA = probeFactory().of("a", Probe::class.java)
 
         val forB = probeFactory().of("b", Probe::class.java)
 
-        assertTrue(forA.cleared)
         assertNotSame(forA, forB)
+        assertFalse(forA.cleared)
         assertFalse(forB.cleared)
+    }
+
+    @Test
+    fun `once the switch is committed the previous member view models are cleared and the new ones stay`() {
+        val forA = probeFactory().of("a", Probe::class.java)
+        val forB = probeFactory().of("b", Probe::class.java)
+
+        stores.releaseRetired()
+
+        assertTrue(forA.cleared)
+        assertFalse(forB.cleared)
+        assertSame(forB, probeFactory().of("b", Probe::class.java))
+    }
+
+    @Test
+    fun `signing out destroys a store that was retired but not yet released`() {
+        val forA = probeFactory().of("a", Probe::class.java)
+        val forB = probeFactory().of("b", Probe::class.java)
+
+        stores.clear()
+
+        assertTrue(forA.cleared)
+        assertTrue(forB.cleared)
+    }
+
+    @Test
+    fun `releasing with nothing retired is harmless`() {
+        val forA = probeFactory().of("a", Probe::class.java)
+
+        stores.releaseRetired()
+        stores.releaseRetired()
+
+        assertFalse(forA.cleared)
+    }
+
+    @Test
+    fun `the activity must be able to provide the default factory, and the error says so`() {
+        val plain = object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+
+        val missing = assertThrows(IllegalStateException::class.java) { requireFactoryOwner(null) }
+        val unsupported = assertThrows(IllegalStateException::class.java) { requireFactoryOwner(plain) }
+
+        assertTrue(missing.message!!.contains("ViewModelStoreOwner"))
+        assertTrue(unsupported.message!!.contains("HasDefaultViewModelProviderFactory"))
     }
 
     @Test
@@ -126,5 +180,34 @@ class MemberViewModelStoresTest {
         assertNull(homeB.state.value.today)
         assertNull(trainingB.state.value.today)
         assertNull(trainingB.state.value.program)
+    }
+
+    @Test
+    fun `signing out wipes the image caches`() {
+        probeFactory().of("a", Probe::class.java)
+
+        stores.clear()
+
+        assertEquals(1, cleanings)
+    }
+
+    @Test
+    fun `switching member wipes the image caches once the switch is committed, not while composing`() {
+        probeFactory().of("a", Probe::class.java)
+        probeFactory().of("b", Probe::class.java)
+        assertEquals(0, cleanings)
+
+        stores.releaseRetired()
+
+        assertEquals(1, cleanings)
+    }
+
+    @Test
+    fun `releasing with nothing retired leaves the image caches alone`() {
+        probeFactory().of("a", Probe::class.java)
+
+        stores.releaseRetired()
+
+        assertEquals(0, cleanings)
     }
 }

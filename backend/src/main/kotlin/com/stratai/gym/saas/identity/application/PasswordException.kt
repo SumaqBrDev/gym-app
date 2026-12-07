@@ -20,6 +20,9 @@ sealed class PasswordException(message: String) : RuntimeException(message) {
     /** An administrator reset the password while the change ran: the flag stays set and the user must change it again. */
     class ChangeSuperseded : PasswordException("The password was reset by an administrator meanwhile; change it again")
 
+    /** The caller used up the password change attempts of the current window; retry after [retryAfterSeconds]. */
+    class TooManyAttempts(val retryAfterSeconds: Long) : PasswordException("Too many password change attempts; try again later")
+
     /** The identity provider or the local write failed; the request may be retried. */
     class Unavailable(message: String) : PasswordException(message)
 }

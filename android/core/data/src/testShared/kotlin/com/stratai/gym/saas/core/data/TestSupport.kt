@@ -4,6 +4,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -15,7 +16,10 @@ import org.junit.runner.Description
 /** Runs `viewModelScope` work eagerly on the test thread. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainDispatcherRule : TestWatcher() {
-    override fun starting(description: Description) = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** Virtual time of the main dispatcher: advance it to run what a view model delayed. */
+    val scheduler = TestCoroutineScheduler()
+
+    override fun starting(description: Description) = Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
 
     override fun finished(description: Description) = Dispatchers.resetMain()
 }
@@ -28,7 +32,9 @@ class FakeTrainingRepository : TrainingRepository {
     var program: DataResult<Program> = DataResult.Failure(FailureReason.OTHER)
     var exercise: DataResult<Unit> = DataResult.Success(Unit)
     var attendance: DataResult<Boolean>? = null
+    var progress: DataResult<Progress> = DataResult.Failure(FailureReason.OTHER)
     var todayCalls = 0
+    val progressCalls = mutableListOf<ProgressPeriod>()
     val logs = mutableListOf<LogCall>()
     val attendances = mutableListOf<Pair<LocalDate, Boolean>>()
 
@@ -45,7 +51,24 @@ class FakeTrainingRepository : TrainingRepository {
         return answer
     }
 
-    override suspend fun program(memberId: String, programId: String) = program
+    /** The program ids asked for, in order, and the answer for those that have a scripted one (others get [program]). */
+    val programCalls = mutableListOf<String>()
+    val programById = mutableMapOf<String, DataResult<Program>>()
+
+    override suspend fun program(memberId: String, programId: String): DataResult<Program> {
+        programCalls += programId
+        return programById[programId] ?: program
+    }
+
+    /** When set, [progress] answers with what was scripted when it was called, but only once this completes. */
+    var progressGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun progress(memberId: String, period: ProgressPeriod): DataResult<Progress> {
+        progressCalls += period
+        val answer = progress
+        progressGate?.await()
+        return answer
+    }
 
     override suspend fun setExercise(memberId: String, scheduledDate: LocalDate, exerciseId: String, completed: Boolean): DataResult<Unit> {
         logs += LogCall(scheduledDate, exerciseId, completed)

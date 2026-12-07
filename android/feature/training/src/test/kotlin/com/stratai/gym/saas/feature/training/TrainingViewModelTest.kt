@@ -44,7 +44,7 @@ class TrainingViewModelTest {
         repository.program = DataResult.Success(program)
     }
 
-    private fun viewModel() = TrainingViewModel(repository, { member }, membership)
+    private fun viewModel(hint: String? = null) = TrainingViewModel(repository, { member }, membership, { hint })
 
     private fun TrainingViewModel.completed(date: LocalDate) =
         (state.value.let { if (it.today?.scheduledDate == date) it.today else it.makeUp })!!.exercises.map { it.completed }
@@ -340,5 +340,57 @@ class TrainingViewModelTest {
             viewModel.toggleExercise(serverToday, "e-$serverToday-0")
             assertEquals(listOf(true, true), awaitItem().today!!.exercises.map { it.completed })
         }
+    }
+
+    @Test
+    fun `the program the profile names is requested without waiting for today`() {
+        load()
+        val gate = CompletableDeferred<Unit>()
+        repository.todayGate = gate
+
+        viewModel(hint = "p-1")
+
+        assertEquals(listOf("p-1"), repository.programCalls)
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun `when today names the same program it is loaded only once`() {
+        load()
+
+        val state = viewModel(hint = "p-1").state.value
+
+        assertEquals(listOf("p-1"), repository.programCalls)
+        assertEquals("Strength", state.program!!.name)
+    }
+
+    @Test
+    fun `a program the profile no longer names is replaced by the one today names`() {
+        load()
+        repository.programById["p-old"] = DataResult.Success(program.copy(id = "p-old", name = "Old plan"))
+
+        val state = viewModel(hint = "p-old").state.value
+
+        assertEquals(listOf("p-old", "p-1"), repository.programCalls)
+        assertEquals("Strength", state.program!!.name)
+    }
+
+    @Test
+    fun `without a hint the program comes from today`() {
+        load()
+
+        viewModel(hint = null)
+
+        assertEquals(listOf("p-1"), repository.programCalls)
+    }
+
+    @Test
+    fun `a member without a program asks for none even when the profile named a stale one`() {
+        repository.today = DataResult.Success(Today(serverToday, DayState.NO_PROGRAM, null, null, null))
+
+        val state = viewModel(hint = "p-gone").state.value
+
+        assertEquals(TrainingStatus.NO_PROGRAM, state.status)
+        assertNull(state.program)
     }
 }

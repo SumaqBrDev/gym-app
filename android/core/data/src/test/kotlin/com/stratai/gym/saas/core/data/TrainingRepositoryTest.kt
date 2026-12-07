@@ -104,14 +104,21 @@ class TrainingRepositoryTest {
     }
 
     @Test
-    fun `a renewed member is let back in by the next successful today and can write again`() = runTest {
+    fun `a successful today read keeps the expired flag because the server also answers reads for expired members`() = runTest {
         membership.markExpired(member)
         server.enqueue(json(200, """{"date":"2026-12-05","state":"REST_DAY","programId":null,"today":null,"makeUp":null}"""))
-        server.enqueue(json(200, """{"scheduledDate":"2026-12-04","attended":true}"""))
 
         assertTrue(repository().today(member) is DataResult.Success)
-        assertFalse(membership.isExpired(member).first())
+        assertTrue(membership.isExpired(member).first())
+    }
+
+    @Test
+    fun `a renewed member is let back in by the next successful write`() = runTest {
+        membership.markExpired(member)
+        server.enqueue(json(200, """{"scheduledDate":"2026-12-04","attended":true}"""))
+
         assertEquals(DataResult.Success(true), repository().setAttendance(member, date, true))
+        assertFalse(membership.isExpired(member).first())
     }
 
     @Test
@@ -158,5 +165,52 @@ class TrainingRepositoryTest {
         assertEquals("Strength", program.name)
         assertEquals(1, program.days.single().weekday)
         assertTrue(program.days.single().exercises.single().removed)
+    }
+
+    @Test
+    fun `progress asks for the period and maps the counts, including attended days`() = runTest {
+        server.enqueue(
+            json(
+                200,
+                """{"period":{"kind":"MONTH","from":"2026-12-01","to":"2026-12-31"},"programId":"3f2b8c1e-0000-4000-8000-0000000000a1","state":"OK",
+                "planned":12,"executed":9,"percent":75,"plannedDays":4,"attendedDays":3}""",
+            ),
+        )
+
+        val progress = (repository().progress(member, ProgressPeriod.MONTH) as DataResult.Success).value
+
+        val request = server.takeRequest()
+        assertEquals("/members/$member/progress", request.url.encodedPath)
+        assertEquals("MONTH", request.url.queryParameter("period"))
+        assertEquals(ProgressPeriod.MONTH, progress.period)
+        assertEquals(LocalDate.of(2026, 12, 31), progress.to)
+        assertEquals(ProgressState.OK, progress.state)
+        assertEquals(75, progress.percent)
+        assertEquals(9, progress.executed)
+        assertEquals(12, progress.planned)
+        assertEquals(3, progress.attendedDays)
+        assertEquals(4, progress.plannedDays)
+    }
+
+    @Test
+    fun `a member without a program or plan has no percent`() = runTest {
+        server.enqueue(
+            json(200, """{"period":{"kind":"WEEK","from":"2026-11-30","to":"2026-12-06"},"programId":null,"state":"NO_PROGRAM","planned":0,"executed":0,"percent":null,"plannedDays":0,"attendedDays":0}"""),
+        )
+
+        val progress = (repository().progress(member, ProgressPeriod.WEEK) as DataResult.Success).value
+
+        assertEquals("WEEK", server.takeRequest().url.queryParameter("period"))
+        assertEquals(ProgressState.NO_PROGRAM, progress.state)
+        assertEquals(null, progress.percent)
+    }
+
+    @Test
+    fun `progress failures are classified and a read never changes the membership flag`() = runTest {
+        membership.markExpired(member)
+        server.enqueue(json(500, "{}"))
+
+        assertEquals(DataResult.Failure(FailureReason.SERVER), repository().progress(member, ProgressPeriod.WEEK))
+        assertTrue(membership.isExpired(member).first())
     }
 }
