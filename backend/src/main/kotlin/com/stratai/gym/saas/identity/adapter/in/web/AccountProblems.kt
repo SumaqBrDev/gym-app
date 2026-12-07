@@ -67,6 +67,11 @@ class AccountProblems {
     fun currentPasswordInvalid(failure: PasswordException.CurrentPasswordInvalid) =
         problem(HttpStatus.UNPROCESSABLE_CONTENT, "CURRENT_PASSWORD_INVALID", "Current password invalid", failure.message)
 
+    @ExceptionHandler(PasswordException.TooManyAttempts::class)
+    fun tooManyAttempts(failure: PasswordException.TooManyAttempts): ResponseEntity<ProblemDetail> =
+        problem(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_PASSWORD_ATTEMPTS", "Too many password attempts", failure.message)
+            .also { it.headers.set(HttpHeaders.RETRY_AFTER, failure.retryAfterSeconds.toString()) }
+
     @ExceptionHandler(ProvisioningException.GymMismatch::class)
     fun gymMismatch() = problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden")
 

@@ -401,6 +401,38 @@ class AccountEndpointsTest @Autowired constructor(
     }
 
     @Test
+    fun `the attempt past the limit is a 429 TOO_MANY_PASSWORD_ATTEMPTS with Retry-After and Clerk is not asked`() {
+        val member = seedUser(seedGym(), "MEMBER")
+        clerk.currentPassword = "the-real-current-password"
+        val wrong = """{"currentPassword":"the-current-password","newPassword":"a-compliant-password"}"""
+        repeat(5) { changePassword(member, wrong).andExpect(status().isUnprocessableContent) }
+        val verifications = clerk.verifications.size
+
+        changePassword(member, """{"currentPassword":"the-real-current-password","newPassword":"a-compliant-password"}""")
+            .andExpect(status().isTooManyRequests)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+            .andExpect(header().string(HttpHeaders.RETRY_AFTER, org.hamcrest.Matchers.matchesPattern("[1-9][0-9]*")))
+            .andExpect(jsonPath("$.code").value("TOO_MANY_PASSWORD_ATTEMPTS"))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("a-compliant-password"))))
+
+        assertEquals(verifications, clerk.verifications.size)
+        assertTrue(clerk.updates.isEmpty())
+    }
+
+    @Test
+    fun `one principal hitting the limit does not block another`() {
+        val gym = seedGym()
+        val noisy = seedUser(gym, "MEMBER")
+        val other = seedUser(gym, "MEMBER")
+        val body = """{"currentPassword":"the-current-password","newPassword":"a-compliant-password"}"""
+        repeat(5) { changePassword(noisy, body) }
+        changePassword(noisy, body).andExpect(status().isTooManyRequests)
+
+        changePassword(other, body).andExpect(status().isNoContent)
+    }
+
+    @Test
     fun `a wrong current password is a 422 CURRENT_PASSWORD_INVALID and nothing changes`() {
         val member = seedUser(seedGym(), "MEMBER", mustChange = true)
         clerk.currentPassword = "the-real-current-password"
