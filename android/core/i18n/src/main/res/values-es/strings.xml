@@ -62,4 +62,15 @@
     <string name="exercise_unavailable">Ejercicio ya no disponible</string>
     <string name="membership_expired_title">Membresía vencida</string>
     <string name="membership_expired_body">Todavía puedes ver tu plan, pero no puedes registrar entrenamientos. Contacta a tu gimnasio para renovar tu membresía.</string>
+
+    <string name="nav_training">Entrenamiento</string>
+    <string name="training_log_title">Registra tu entrenamiento</string>
+    <string name="training_makeup_title">Recuperación del %1$s</string>
+    <string name="training_attendance">Fui al gimnasio</string>
+    <string name="training_program_title">Programa: %1$s</string>
+    <string name="training_days_per_week">%1$d días por semana</string>
+    <string name="training_exercise_retired">retirado</string>
+    <string name="training_message_log_failed">No se pudo guardar ese cambio y se deshizo. Inténtalo de nuevo.</string>
+    <string name="training_message_date_not_allowed">Ese día ya no se puede registrar. Actualizamos tu plan.</string>
+    <string name="training_message_dismiss">Cerrar</string>
 </resources>
