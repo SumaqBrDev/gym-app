@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.stratai.gym.saas.core.auth.Profile
 import com.stratai.gym.saas.core.i18n.R
+import com.stratai.gym.saas.feature.body.BodyScreen
 import com.stratai.gym.saas.feature.home.HomeScreen
 import com.stratai.gym.saas.feature.progress.ProgressScreen
 import com.stratai.gym.saas.feature.training.TrainingScreen
@@ -24,6 +25,7 @@ enum class MemberTab(val label: Int) {
     HOME(R.string.nav_home),
     TRAINING(R.string.nav_training),
     PROGRESS(R.string.nav_progress),
+    BODY(R.string.nav_body),
 }
 
 /** Gym branding on top, the selected member destination in the middle and the bottom bar below. */
@@ -37,6 +39,7 @@ fun MemberScaffold(profile: Profile, onSignOut: () -> Unit) {
                 MemberTab.HOME -> HomeScreen(onOpenTraining = { tab = MemberTab.TRAINING })
                 MemberTab.TRAINING -> TrainingScreen()
                 MemberTab.PROGRESS -> ProgressScreen()
+                MemberTab.BODY -> BodyScreen()
             }
         }
         NavigationBar {

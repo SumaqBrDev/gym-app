@@ -88,6 +88,7 @@ dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:training"))
     implementation(project(":feature:progress"))
+    implementation(project(":feature:body"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

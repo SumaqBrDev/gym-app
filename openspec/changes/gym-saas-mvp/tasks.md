@@ -201,7 +201,8 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 17: Android member extras (PR 17)
 
-- [ ] 17.1 `:feature:body` body data entry and photo upload/list/delete (cache keyed on `mediaId`)
+- [x] 17.1 `:feature:body` body data entry and photo upload/list/delete (cache keyed on `mediaId`)
+  - Note: fourth bottom-bar tab "Body". Pictures are always re-encoded to JPEG on the phone (EXIF location dropped, size fitted to the 8 MiB / 5 MiB limits); the upload goes straight to the signed URL through a client without the session interceptor. The generated client is patched to send decimals as JSON numbers (the generator quotes them). API gap: the body PATCH cannot clear a value (null means unchanged), so a blank field is left as is.
 - [ ] 17.2 Own programs: create self program and set active
 
 ## Phase 18: Android trainer (PR 18)
