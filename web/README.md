@@ -18,8 +18,12 @@ Set them in a local `.env.local` (never committed).
 
 | Variable | Purpose |
 |----------|---------|
-| `VITE_API_BASE_URL` | Backend base URL, for example `http://localhost:8080`. Empty means same origin. Production builds set it to `https://<API_DOMAIN>`: the API has its own host (see `infra/DEPLOY.md`). |
-| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (required: the app throws a clear error at startup without it). |
+| `VITE_API_BASE_URL` | Backend base URL, for example `http://localhost:8080`. Empty means same origin. Production builds set it to `https://<API_DOMAIN>`: the API has its own host (see `infra/DEPLOY.md`). Required in a Netlify production build. |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (required: the app throws a clear error at startup without it, and a Netlify production build fails without it). |
+
+## Deploy (Netlify)
+
+The app is hosted on Netlify (site `gym-master-app-sumaq`, https://gym-master-app-sumaq.netlify.app), not on the VM. `netlify.toml` holds the build settings (base `web`, `npm run build`, publish `dist`, Node 22), the SPA fallback and the static security headers. `npm run build` runs `postbuild`, which executes `scripts/netlifyHeaders.mjs` to write `dist/_headers` with the Content-Security-Policy: it needs the API origin and the Clerk Frontend API host (decoded from the publishable key), so with `CONTEXT=production` the build fails when `VITE_API_BASE_URL` or `VITE_CLERK_PUBLISHABLE_KEY` is missing. Locally, `npm run build` works without them (the CSP just omits those sources). The Netlify variables, contexts, preview-origin policy and R2 CORS are in `infra/DEPLOY.md`, section 4.
 
 ## API client (orval)
 

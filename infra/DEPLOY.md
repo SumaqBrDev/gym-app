@@ -1,30 +1,35 @@
 # Production deploy (single Ubuntu VM)
 
-Stack (`infra/compose.prod.yml`): `postgres` (16, private), `backend` (Spring Boot, private), `caddy` (TLS, static web,
-API reverse proxy). Object storage is **Cloudflare R2**, outside the VM. Only ports 80/443 are published.
+Stack on the VM (`infra/compose.prod.yml`): `postgres` (16, private), `backend` (Spring Boot, private) and `caddy`
+(TLS and reverse proxy for the API only). The **web app is hosted on Netlify**, not on the VM (section 4), and object
+storage is **Cloudflare R2**. Only ports 80/443 are published.
 
 ```
-browser / Android --https--> caddy --+--> {APP_DOMAIN}  static web build (SPA fallback)
-                                     +--> {API_DOMAIN}  reverse proxy -> backend:8080 -> postgres:5432
-                                                                        \-> Clerk, R2 (outbound)
+browser --https--> Netlify (static web, SPA fallback, CSP)
+                       |  fetch (CORS, Bearer token)
+browser / Android --https--> caddy --> {API_DOMAIN}  reverse proxy -> backend:8080 -> postgres:5432
+                                                                       \-> Clerk, R2 (outbound)
+browser --presigned PUT/GET--> R2
 ```
 
 ## URL layout: API on its own host
 
-The API lives on `https://{API_DOMAIN}` (for example `api.example.com`), the web app on `https://{APP_DOMAIN}`.
+The API lives on `https://{API_DOMAIN}` (for example `api.example.com`), the web app on its Netlify origin
+(`https://gym-master-app-sumaq.netlify.app`).
 A `/api` prefix on one host was rejected: the backend has no path prefix, the generated clients address operations by
 absolute path (`/me`, `/platform/gyms`), and Retrofit discards a path in the base URL for such paths, so the Android
 app would call `https://host/me`. Consequences:
 
-- The web bundle is built with `VITE_API_BASE_URL=https://{API_DOMAIN}` (compose does it from `API_DOMAIN`).
-- The browser calls the API cross-origin, so `CLERK_ALLOWED_PARTIES` **must contain `https://{APP_DOMAIN}`**: the same
-  list drives the backend CORS allow-list and the token `azp` check.
+- The web bundle is built by Netlify with `VITE_API_BASE_URL=https://{API_DOMAIN}` (a Netlify environment variable).
+- The browser calls the API cross-origin, so `CLERK_ALLOWED_PARTIES` **must contain the Netlify origin**
+  (`https://gym-master-app-sumaq.netlify.app`): the same list drives the backend CORS allow-list and the token `azp` check.
 - Android release builds use `-PapiBaseUrl=https://{API_DOMAIN}/` (trailing slash required).
 
 ## 1. Prepare the VM
 
-DNS: `A` records for `{APP_DOMAIN}` and `{API_DOMAIN}` pointing at the VM (and `AAAA` if it has IPv6). Caddy obtains
-and renews the certificates by itself once both resolve; ports 80 and 443 must be reachable from the internet.
+DNS: an `A` record for `{API_DOMAIN}` pointing at the VM (and `AAAA` if it has IPv6). Caddy obtains and renews the
+certificate by itself once it resolves; ports 80 and 443 must be reachable from the internet. The web hostname is
+Netlify's, no record is needed for it unless you add a custom domain there.
 
 Docker Engine and the compose plugin (official repository):
 
@@ -82,7 +87,6 @@ This applies to `POSTGRES_SUPERUSER_PASSWORD`, `DB_OWNER_PASSWORD` and `DB_APP_P
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
-| `APP_DOMAIN` | yes | Host of the web app, for example `gym.example.com` |
 | `API_DOMAIN` | yes | Host of the API, for example `api.example.com` |
 | `POSTGRES_DB` | no (`gym`) | Database name |
 | `POSTGRES_SUPERUSER_PASSWORD` | yes | Password of the `postgres` bootstrap superuser; only the database container uses it |
@@ -93,10 +97,9 @@ This applies to `POSTGRES_SUPERUSER_PASSWORD`, `DB_OWNER_PASSWORD` and `DB_APP_P
 | `S3_BUCKET` | yes | R2 bucket name |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | yes | R2 API token credentials scoped to that bucket |
 | `S3_REGION` | no (`auto`) | `auto` for R2 |
-| `CLERK_FRONTEND_API` | yes | Clerk Frontend API URL of the **production** instance, for example `https://clerk.example.com` (token issuer and JWKS base; also whitelisted in the web CSP) |
-| `CLERK_ALLOWED_PARTIES` | yes | Comma-separated origins allowed in the token `azp` claim and by CORS: `https://{APP_DOMAIN}` |
+| `CLERK_FRONTEND_API` | yes | Clerk Frontend API URL of the **production** instance, for example `https://clerk.example.com` (token issuer and JWKS base). The web build derives the same host from its publishable key for its CSP |
+| `CLERK_ALLOWED_PARTIES` | yes | Comma-separated origins allowed in the token `azp` claim and by CORS: the Netlify origin, `https://gym-master-app-sumaq.netlify.app` (see section 4 for previews) |
 | `CLERK_SECRET_KEY` | yes | `sk_live_...` of the production instance (Backend API: user provisioning) |
-| `VITE_CLERK_PUBLISHABLE_KEY` | yes | `pk_live_...`, baked into the web bundle at build time (not a secret) |
 | `SUPERADMIN_BOOTSTRAP_USERNAME`, `SUPERADMIN_BOOTSTRAP_DISPLAY_NAME` | first run only | Read by the one-off bootstrap command; remove afterwards |
 
 Android build properties (Gradle `-P...` or `~/.gradle/gradle.properties`, never on the VM): `apiBaseUrl`
@@ -134,22 +137,66 @@ Set `SUPERADMIN_BOOTSTRAP_USERNAME` and `SUPERADMIN_BOOTSTRAP_DISPLAY_NAME` in `
 only. Exit code 0 means created or already there; 2 means an earlier run is unsettled, retry later. Then remove both
 variables and clear your terminal history of the password.
 
-Checks: `curl -I https://{APP_DOMAIN}` (200, HSTS, CSP), `curl https://{API_DOMAIN}/me` (401 problem JSON), and
+Checks: `curl https://{API_DOMAIN}/me` (401 problem JSON), and
 `curl -i https://{API_DOMAIN}/actuator/health` (404: the health endpoint is internal to the VM).
 
-## 4. Clerk production instance
+## 4. Web on Netlify
+
+The web app (`web/`) is a static Vite build hosted on Netlify. Site: **gym-master-app-sumaq**,
+**https://gym-master-app-sumaq.netlify.app**, linked to the GitHub repository `SumaqBrDev/gym-app`. The build settings
+are versioned in `web/netlify.toml` (base `web`, command `npm run build`, publish `dist`, `NODE_VERSION=22`, SPA
+fallback `/*` to `/index.html` with status 200, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
+`Permissions-Policy`, `X-Frame-Options`, immutable cache for `/assets/*`, `no-cache` for `index.html`).
+
+The Content-Security-Policy depends on build-time values, so it is generated: the `postbuild` script
+(`web/scripts/netlifyHeaders.mjs`) writes `dist/_headers` with the API origin from `VITE_API_BASE_URL` and the Clerk
+Frontend API host decoded from `VITE_CLERK_PUBLISHABLE_KEY`. In a production context (`CONTEXT=production`) the build
+**fails** when either variable is missing or malformed, so a misconfigured site never ships a policy that blocks the
+API or Clerk.
+
+Environment variables (Netlify: Site configuration > Environment variables):
+
+| Variable | Value | Notes |
+|----------|-------|-------|
+| `VITE_API_BASE_URL` | `https://{API_DOMAIN}` | Required. Baked into the bundle and the CSP |
+| `VITE_CLERK_PUBLISHABLE_KEY` | `pk_live_...` for production | Required, not a secret. Scope a `pk_test_...` key to Deploy Previews if previews should use the Clerk development instance |
+| `NODE_VERSION` | `22` | Also set in `netlify.toml` |
+
+Contexts:
+
+- **Production** deploys build from the `main` branch. The first production build therefore happens when this change
+  chain is merged into `main`; until then only deploy previews exist.
+- **Deploy previews** build every pull request (`CONTEXT=deploy-preview`) on a `deploy-preview-N--gym-master-app-sumaq.netlify.app`
+  origin. A missing variable only warns there and the CSP omits that source, but the app itself needs both values to
+  work.
+
+Preview deploys reach the production API **only if their origin is allowed**. The backend admits exactly the origins in
+`CLERK_ALLOWED_PARTIES`, so choose one:
+
+- **Recommended:** set `CLERK_ALLOWED_PARTIES=https://gym-master-app-sumaq.netlify.app` (the exact production origin
+  only). Previews then cannot call the production API: they are for visual review.
+- If a preview must exercise the API, list its exact URL as an extra comma-separated entry
+  (`https://deploy-preview-12--gym-master-app-sumaq.netlify.app`) and remove it when the PR closes.
+
+Do not use wildcards: they would let any deploy preview, including one built from an untrusted pull request, call the
+production API with a signed-in user's token.
+
+After changing `CLERK_ALLOWED_PARTIES` restart the backend (`docker compose ... up -d backend`). Changing a Netlify
+variable needs a new deploy (Deploys > Trigger deploy), because the values are baked in at build time.
+
+## 5. Clerk production instance
 
 Create the production instance (not a copy of the development one: users do not carry over) and, in the dashboard:
 
 - **Domains**: add the production domain and create the DNS records Clerk lists (Frontend API CNAME such as
   `clerk.<domain>`, account portal, mail). `CLERK_FRONTEND_API` is the resulting `https://clerk.<domain>`.
-- **API keys**: `pk_live_...` goes to `VITE_CLERK_PUBLISHABLE_KEY` and the Android `clerkPublishableKey` (release builds
+- **API keys**: `pk_live_...` goes to the Netlify `VITE_CLERK_PUBLISHABLE_KEY` and the Android `clerkPublishableKey` (release builds
   refuse `pk_test_`); `sk_live_...` goes to `CLERK_SECRET_KEY`.
 - **User & authentication**: username + password only. Turn off email, phone, social connections, passkeys and every
   MFA method: accounts are created by gym admins without an email.
 - **Client Trust / new-device verification: OFF.** It would demand an email or phone code that these users cannot
   receive, locking them out on every new device.
-- **Allowed parties**: `CLERK_ALLOWED_PARTIES=https://{APP_DOMAIN}`. A token without an `azp` claim (Clerk omits it for some
+- **Allowed parties**: `CLERK_ALLOWED_PARTIES=https://gym-master-app-sumaq.netlify.app`. A token without an `azp` claim (Clerk omits it for some
   token types, possibly native clients) passes; one that carries it must be in the list. If Android sign-ins fail with
   an `azp` error on the production instance, add the origin named in the error.
 - **Sessions**: keep the defaults; the backend validates issuer, signature, expiry and `azp` itself.
@@ -179,18 +226,22 @@ creates a user (the backend answers with a provisioning error):
 
 Smoke test: onboard a gym with a 20-character code and create a member with a 30-character username.
 
-## 5. Cloudflare R2 bucket
+## 6. Cloudflare R2 bucket
 
 - Create a **private** bucket (no public access, no custom public domain). Media is read and written only through
   signed URLs the backend issues.
 - **API token**: Object Read & Write scoped to **this bucket only** (not account-wide). Its access key id and secret
   are `S3_ACCESS_KEY` / `S3_SECRET_KEY`. The backend never creates buckets.
-- **CORS** (bucket settings): allow the browser to upload and read directly:
+- **S3 settings** for the backend (`infra/.env.prod`): `S3_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com`,
+  `S3_REGION=auto`, path-style addressing (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com/<bucket>/<key>`), and the access key
+  of the bucket-scoped API token above.
+- **CORS** (bucket settings): the browser uploads (presigned `PUT`) and reads (presigned `GET`) directly from the Netlify
+  origin, so the bucket must allow it. Add every extra origin (a custom domain, a preview that needs media) here too:
 
   ```json
   [
     {
-      "AllowedOrigins": ["https://{APP_DOMAIN}"],
+      "AllowedOrigins": ["https://gym-master-app-sumaq.netlify.app"],
       "AllowedMethods": ["GET", "PUT", "HEAD"],
       "AllowedHeaders": ["Content-Type"],
       "ExposeHeaders": ["ETag"],
@@ -205,19 +256,19 @@ Smoke test: onboard a gym with a 20-character code and create a member with a 30
   uploads that never completed (`media.cleanup.*`), this covers anything the app cannot see.
 - R2 data is not in the database backup: enable bucket versioning or periodic replication if the photos matter.
 - The web CSP allows `https://*.r2.cloudflarestorage.com` for images, media and `connect-src`. If you serve R2 through a
-  custom domain, add it to the CSP in `infra/Caddyfile`.
+  custom domain, add it to the CSP in `web/scripts/netlifyHeaders.mjs`.
 
-## 6. Content-Security-Policy and Clerk
+## 7. Content-Security-Policy and Clerk
 
-The web CSP lives in `infra/Caddyfile`. It follows Clerk's CSP guidance as recalled when writing (not fetched): Clerk JS
+The web CSP is generated at build time by `web/scripts/netlifyHeaders.mjs` (see section 4) into `dist/_headers`. It follows Clerk's CSP guidance as recalled when writing (not fetched): Clerk JS
 loads from the Frontend API host (`script-src`, `connect-src`), Cloudflare Turnstile (`challenges.cloudflare.com`) may
 load a script and a frame, avatars come from `img.clerk.com`, `worker-src blob:` is needed by Clerk JS and
 `style-src 'unsafe-inline'` by its components, and `clerk-telemetry.com` receives usage telemetry. If the browser
 console reports a CSP violation after switching the Clerk instance, check it against Clerk's current "CSP headers"
-guide and adjust the single `Content-Security-Policy` line. The API host serves JSON only and gets
+guide and adjust `buildCsp` in that script (it has a unit test: `npm test -- --run scripts`). The API host serves JSON only and gets
 `default-src 'none'`.
 
-## 7. Backups
+## 8. Backups
 
 The database is the only state on the VM (plus the Caddy certificates in the `caddy-data` volume, which can be
 re-issued). One backup script serves the daily cron and the pre-upgrade backup. It writes to a temporary file, checks
@@ -269,7 +320,7 @@ $c up -d    # the backend sets the gym_app password again on start
 role was just created without one); `gym_owner` itself comes from `init-roles.sh`. Run the restore on a spare VM or
 volume first to prove the dumps work.
 
-## 8. Upgrades and rollback
+## 9. Upgrades and rollback
 
 Upgrade. The backup runs first and the `&&` aborts the upgrade if it fails:
 
@@ -292,16 +343,16 @@ Rollback:
 Useful: `docker compose ... logs -f backend`, `docker compose ... restart backend`, `docker system df` (prune old images
 with `docker image prune` after an upgrade).
 
-## 9. Before launch and hardening backlog
+## 10. Before launch and hardening backlog
 
-HSTS is sent with `includeSubDomains` (and no `preload`) by both sites. Before launch, check that the apex domain and
+HSTS is sent with `includeSubDomains` (and no `preload`) by the API (`infra/Caddyfile`) and the web (`web/netlify.toml`). Before launch, check that the apex domain and
 every sibling subdomain (including `clerk.`, `accounts.` and any mail or admin host) serve HTTPS correctly: browsers
-that saw the header refuse plain HTTP for all of them for a year. Drop `includeSubDomains` in `infra/Caddyfile` if
+that saw the header refuse plain HTTP for all of them for a year. Drop `includeSubDomains` in `infra/Caddyfile` and `web/netlify.toml` if
 some cannot.
 
 Hardening backlog (not done in this change):
 
-- Pin base images by digest (`postgres`, `caddy`, `eclipse-temurin`, `node`) and update them deliberately.
+- Pin base images by digest (`postgres`, `caddy`, `eclipse-temurin`) and update them deliberately.
 - Pin the GitHub Actions used by the workflows, `.github/workflows/e2e.yml` included, to commit SHAs instead of version tags.
 - Container hardening: `cap_drop: [ALL]` (adding back only what Caddy needs), `read_only: true` with tmpfs for the
   backend, memory and CPU limits per service, and running Caddy as a non-root user.
