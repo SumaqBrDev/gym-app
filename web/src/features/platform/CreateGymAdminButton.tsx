@@ -4,13 +4,14 @@ import { useTranslation } from "react-i18next";
 import { createGymAdmin, getGetGymQueryKey, getGetPlatformDashboardQueryKey, getListGymsQueryKey, useResetGymAdminPassword } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
+import { OneTimePassword } from "../../shared/ui/OneTimePassword";
 import { TextField } from "../../shared/ui/TextField";
-import { errorCodeOf } from "./apiErrors";
-import { OneTimePassword } from "./OneTimePassword";
+import { useNavigationGuard } from "../../shared/ui/useNavigationGuard";
+import { errorCodeOf } from "../../shared/api/apiErrors";
+import { isValidUsername } from "../../shared/username";
 
-const USERNAME_PATTERN = /^[a-z0-9.]{3,30}$/;
 
-interface GymRef {
+export interface GymRef {
   readonly id: string;
   readonly name: string;
 }
@@ -24,7 +25,7 @@ interface DialogProps {
  * Creates the gym's admin and shows the generated password once. Mutations use `gcTime: 0` so the password
  * never outlives this component in the query cache; closing the dialog unmounts it and drops the state.
  */
-function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
+export function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
   const { t } = useTranslation();
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -51,7 +52,7 @@ function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
     event.preventDefault();
     const data = { username: username.trim().toLowerCase(), displayName: displayName.trim() };
     const errors = {
-      username: USERNAME_PATTERN.test(data.username) ? undefined : t("platform.admins.usernameInvalid"),
+      username: isValidUsername(data.username) ? undefined : t("platform.admins.usernameInvalid"),
       displayName: data.displayName ? undefined : t("platform.admins.displayNameRequired"),
     };
     setFieldErrors(errors);
@@ -76,12 +77,13 @@ function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
 
   // While a request is in flight the dialog must not unmount: the one-time password would be lost.
   const busy = create.isPending || reset.isPending;
+  const backAttempted = useNavigationGuard(busy || password !== undefined);
   const dismiss = busy ? () => undefined : onClose;
 
   if (password && createdUser) {
     return (
       <Dialog title={t(create.data?.initialPassword ? "platform.admins.createdTitle" : "platform.admins.resetTitle")} onEscape={() => setCloseAttempted(true)}>
-        <OneTimePassword username={createdUser.username} password={password} closeAttempted={closeAttempted} onSaved={finish} />
+        <OneTimePassword username={createdUser.username} password={password} closeAttempted={closeAttempted || backAttempted} onSaved={finish} />
       </Dialog>
     );
   }

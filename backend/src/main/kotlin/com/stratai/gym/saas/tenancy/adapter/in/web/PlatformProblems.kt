@@ -12,10 +12,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 /**
- * Maps the failures of the platform gym endpoints to RFC 9457 problems with the stable `code` of the contract.
- * Details are messages the use case wrote for callers; nothing of the request body is echoed back.
+ * Maps the failures of the gym endpoints (the platform's and a gym admin's own) to RFC 9457 problems with the stable
+ * `code` of the contract. Details are messages the use case wrote for callers; nothing of the request body is echoed back.
  */
-@RestControllerAdvice(assignableTypes = [PlatformGymController::class, PlatformDashboardController::class])
+@RestControllerAdvice(assignableTypes = [PlatformGymController::class, PlatformDashboardController::class, OwnGymController::class])
 class PlatformProblems {
 
     @ExceptionHandler(GymException.NotAllowed::class, AccessDeniedException::class)
