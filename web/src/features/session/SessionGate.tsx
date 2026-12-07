@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes } from "react-router";
 import { useGetMe } from "../../shared/api/generated/identity/identity";
+import { BLOCKED_CODES } from "../../shared/api/apiErrors";
 import { ApiError } from "../../shared/api/mutator";
 import { Button } from "../../shared/ui/Button";
 import { Screen } from "../../shared/ui/Screen";
@@ -14,7 +15,6 @@ import { MobileOnlyScreen } from "./MobileOnlyScreen";
 const PlatformHome = lazy(() => import("../platform/PlatformHome"));
 const AdminHome = lazy(() => import("../admin/AdminHome"));
 
-const BLOCKED_CODES: readonly string[] = ["GYM_INACTIVE", "GYM_EXPIRED", "USER_DISABLED"];
 const MAX_RETRIES = 2;
 
 /** Only transient failures (network, 5xx) are retried; 4xx answers are final. */
