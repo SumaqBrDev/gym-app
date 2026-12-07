@@ -191,4 +191,21 @@ class SessionManagerRefreshTest {
 
         assertEquals(AppSession.LoadFailed, sessionManager.state.value)
     }
+
+    @Test
+    fun `refreshing the profile reads me again and a failed read keeps the ready screen`() = runTest(UnconfinedTestDispatcher()) {
+        val sessionManager = SessionManager(FakeAuthFacade(), account, events, analytics, backgroundScope).also { it.start() }
+        val callsBefore = account.meCalls
+
+        account.profile = profile().copy(activeProgramId = "program-2")
+        sessionManager.refreshProfile()
+
+        assertEquals(callsBefore + 1, account.meCalls)
+        assertEquals("program-2", (sessionManager.state.value as AppSession.Ready).profile.activeProgramId)
+
+        account.profile = null
+        sessionManager.refreshProfile()
+
+        assertEquals("program-2", (sessionManager.state.value as AppSession.Ready).profile.activeProgramId)
+    }
 }

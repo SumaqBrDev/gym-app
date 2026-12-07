@@ -66,6 +66,8 @@ class SecurityConfig {
                 // Runs after the principal filter bound the context, so only the SUPERADMIN gets through, and the
                 // refusal is decided before any body is parsed or any id looked up.
                 it.requestMatchers("/platform/**").access(superadminOnly)
+                // Container and proxy probes carry no token. Only health is exposed (application.yml), and bare.
+                it.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 it.anyRequest().authenticated()
             }
             .oauth2ResourceServer { resourceServer ->
