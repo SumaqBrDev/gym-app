@@ -122,8 +122,19 @@ Neon refuses a client-side verifier (`ALTER ROLE ... PASSWORD` fails with `Neon 
 passwords`), so on Neon set `DB_APP_PASSWORD_FORMAT=plaintext`. The backend then sends the secret itself, still
 composed server-side with bound parameters, and Postgres stores it hashed as SCRAM-SHA-256 anyway
 (`password_encryption=scram-sha-256`). Because the plaintext crosses the wire once per start, the connection must use
-`sslmode=require` (`DB_URL=jdbc:postgresql://<host>/<db>?sslmode=require`), so it only travels over TLS. Never use
-`plaintext` on a non-TLS connection.
+`sslmode=require` (`DB_URL=jdbc:postgresql://<host>/<db>?sslmode=require`), so it only travels over TLS. The backend
+enforces this: in `plaintext` mode it asks the server whether the session is TLS (`pg_stat_ssl`) and refuses to send
+the password otherwise, so startup fails instead of leaking it. Prefer `sslmode=verify-full`, which also authenticates
+the server. Neon serves certificates from a public CA, and pgjdbc validates against the JDK default trust store when
+no `sslrootcert` is given, so `verify-full` should need no extra files; this was reasoned from the driver and Neon
+documentation, not exercised against Neon, so try it in a preview first and fall back to `require` if the handshake
+fails. The same variable is passed by `compose.prod.yml` (default `scram-verifier`; an empty value fails startup with a
+message).
+
+Do not let statement logging record the password: in `plaintext` mode the `ALTER ROLE` statement carries it. Keep
+`log_statement` at `none` (`ddl`, `mod` and `all` all log it), and keep `log_min_duration_statement`,
+`log_min_error_statement` and `log_parameter_max_length` from capturing statement text (leave them at their defaults,
+which do not log DDL).
 
 - Use the **direct** (non-pooled) endpoint for both Flyway and the app. The app relies on transaction-scoped
   `set_config` (row level security) and JDBC prepared statements, neither of which is safe behind the pooled endpoint.
