@@ -73,4 +73,12 @@
     <string name="training_message_log_failed">No se pudo guardar ese cambio y se deshizo. Inténtalo de nuevo.</string>
     <string name="training_message_date_not_allowed">Ese día ya no se puede registrar. Actualizamos tu plan.</string>
     <string name="training_message_dismiss">Cerrar</string>
+    <string name="nav_progress">Progreso</string>
+    <string name="progress_period_week">Esta semana</string>
+    <string name="progress_period_month">Este mes</string>
+    <string name="progress_range">%1$s - %2$s</string>
+    <string name="progress_percent">%1$d%% de tu plan</string>
+    <string name="progress_exercises">%1$d de %2$d ejercicios hechos</string>
+    <string name="progress_days">%1$d de %2$d días de entrenamiento asistidos</string>
+    <string name="progress_no_plan">Tu programa no tiene días de entrenamiento en este período, así que todavía no hay nada que medir.</string>
 </resources>

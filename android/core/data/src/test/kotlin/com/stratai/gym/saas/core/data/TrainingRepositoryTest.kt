@@ -159,4 +159,51 @@ class TrainingRepositoryTest {
         assertEquals(1, program.days.single().weekday)
         assertTrue(program.days.single().exercises.single().removed)
     }
+
+    @Test
+    fun `progress asks for the period and maps the counts, including attended days`() = runTest {
+        server.enqueue(
+            json(
+                200,
+                """{"period":{"kind":"MONTH","from":"2026-12-01","to":"2026-12-31"},"programId":"3f2b8c1e-0000-4000-8000-0000000000a1","state":"OK",
+                "planned":12,"executed":9,"percent":75,"plannedDays":4,"attendedDays":3}""",
+            ),
+        )
+
+        val progress = (repository().progress(member, ProgressPeriod.MONTH) as DataResult.Success).value
+
+        val request = server.takeRequest()
+        assertEquals("/members/$member/progress", request.url.encodedPath)
+        assertEquals("MONTH", request.url.queryParameter("period"))
+        assertEquals(ProgressPeriod.MONTH, progress.period)
+        assertEquals(LocalDate.of(2026, 12, 31), progress.to)
+        assertEquals(ProgressState.OK, progress.state)
+        assertEquals(75, progress.percent)
+        assertEquals(9, progress.executed)
+        assertEquals(12, progress.planned)
+        assertEquals(3, progress.attendedDays)
+        assertEquals(4, progress.plannedDays)
+    }
+
+    @Test
+    fun `a member without a program or plan has no percent`() = runTest {
+        server.enqueue(
+            json(200, """{"period":{"kind":"WEEK","from":"2026-11-30","to":"2026-12-06"},"programId":null,"state":"NO_PROGRAM","planned":0,"executed":0,"percent":null,"plannedDays":0,"attendedDays":0}"""),
+        )
+
+        val progress = (repository().progress(member, ProgressPeriod.WEEK) as DataResult.Success).value
+
+        assertEquals("WEEK", server.takeRequest().url.queryParameter("period"))
+        assertEquals(ProgressState.NO_PROGRAM, progress.state)
+        assertEquals(null, progress.percent)
+    }
+
+    @Test
+    fun `progress failures are classified and a read never changes the membership flag`() = runTest {
+        membership.markExpired(member)
+        server.enqueue(json(500, "{}"))
+
+        assertEquals(DataResult.Failure(FailureReason.SERVER), repository().progress(member, ProgressPeriod.WEEK))
+        assertTrue(membership.isExpired(member).first())
+    }
 }

@@ -45,3 +45,23 @@ data class ProgramExercise(val id: String, val name: String?, val removed: Boole
 data class ProgramDay(val id: String, val weekday: Int, val label: String, val exercises: List<ProgramExercise>)
 
 data class Program(val id: String, val name: String, val daysPerWeek: Int, val days: List<ProgramDay>)
+
+enum class ProgressPeriod { WEEK, MONTH }
+
+enum class ProgressState { OK, NO_PROGRAM, NO_PLAN }
+
+/**
+ * What `GET /members/{id}/progress` says for one period. [from] and [to] are the server's dates (both included).
+ * [percent] is only there when [state] is [ProgressState.OK]; [executed] may exceed [planned] when it is capped.
+ */
+data class Progress(
+    val period: ProgressPeriod,
+    val from: LocalDate,
+    val to: LocalDate,
+    val state: ProgressState,
+    val planned: Int,
+    val executed: Int,
+    val percent: Int?,
+    val plannedDays: Int,
+    val attendedDays: Int,
+)

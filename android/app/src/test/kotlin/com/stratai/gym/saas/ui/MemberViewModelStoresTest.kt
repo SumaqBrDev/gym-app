@@ -9,6 +9,8 @@ import com.stratai.gym.saas.core.data.DayState
 import com.stratai.gym.saas.core.data.FailureReason
 import com.stratai.gym.saas.core.data.MembershipStatus
 import com.stratai.gym.saas.core.data.Program
+import com.stratai.gym.saas.core.data.Progress
+import com.stratai.gym.saas.core.data.ProgressPeriod
 import com.stratai.gym.saas.core.data.Today
 import com.stratai.gym.saas.core.data.TrainingRepository
 import com.stratai.gym.saas.core.data.WorkoutDay
@@ -45,6 +47,8 @@ class MemberViewModelStoresTest {
             today[memberId]?.let { DataResult.Success(it) } ?: DataResult.Failure(FailureReason.NETWORK)
 
         override suspend fun program(memberId: String, programId: String): DataResult<Program> = DataResult.Failure(FailureReason.OTHER)
+
+        override suspend fun progress(memberId: String, period: ProgressPeriod): DataResult<Progress> = DataResult.Failure(FailureReason.OTHER)
 
         override suspend fun setExercise(memberId: String, scheduledDate: LocalDate, exerciseId: String, completed: Boolean) =
             DataResult.Success(Unit)
