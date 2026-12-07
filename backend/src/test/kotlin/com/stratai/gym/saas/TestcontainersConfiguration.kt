@@ -3,6 +3,7 @@ package com.stratai.gym.saas
 import com.stratai.gym.saas.db.TestRoles
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
 import org.springframework.test.context.DynamicPropertyRegistrar
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
@@ -13,6 +14,7 @@ import org.testcontainers.utility.DockerImageName
  * never handed to the application.
  */
 @TestConfiguration(proxyBeanMethods = false)
+@Import(ClerkTestConfiguration::class)
 class TestcontainersConfiguration {
 
     @Bean

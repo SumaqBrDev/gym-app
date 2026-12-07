@@ -49,6 +49,39 @@ class WebAdapterRulesTest {
         assertTrue(failure.message.orEmpty().contains("FarewellPort.farewell"), failure.message)
     }
 
+    @Test
+    fun `adapter calling a port with one non transactional implementation among several is a violation`() {
+        val failure = assertFailsWith<AssertionError> { rule.check(fixtures("violating")) }
+
+        assertTrue(failure.message.orEmpty().contains("SplitPort.split"), failure.message)
+    }
+
+    @Test
+    fun `propagations that never open a transaction do not satisfy the rule`() {
+        val failure = assertFailsWith<AssertionError> { rule.check(fixtures("violating")) }
+        val message = failure.message.orEmpty()
+
+        assertTrue(message.contains("MandatoryUseCase.mandatory"), message)
+        assertTrue(message.contains("MandatoryUseCase.never"), message)
+        assertTrue(message.contains("MandatoryUseCase.notSupported"), message)
+    }
+
+    @Test
+    fun `the coordinator marker excuses NOT_SUPPORTED only, and NOT_SUPPORTED needs the marker`() {
+        val message = assertFailsWith<AssertionError> { rule.check(fixtures("violating")) }.message.orEmpty()
+
+        assertTrue(message.contains("MarkedMandatoryUseCase.run"), message)
+        assertTrue(message.contains("MarkedWithoutTransactionUseCase.run"), message)
+        assertTrue(message.contains("UnmarkedCoordinatorUseCase.run"), message)
+    }
+
+    @Test
+    fun `a use case port without any implementation is a violation`() {
+        val failure = assertFailsWith<AssertionError> { rule.check(fixtures("violating")) }
+
+        assertTrue(failure.message.orEmpty().contains("OrphanPort.orphan"), failure.message)
+    }
+
     @ArchTest
     val webAdaptersCallOnlyTransactionalUseCases: ArchRule = WebAdapterRules.callOnlyTransactionalUseCases()
 }

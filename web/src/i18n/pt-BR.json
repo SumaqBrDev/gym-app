@@ -1,0 +1,553 @@
+{
+  "app": {
+    "name": "Gym SaaS",
+    "tagline": "Gestão de academias, tudo em um só lugar"
+  },
+  "common": {
+    "loading": "Carregando...",
+    "retry": "Tentar novamente",
+    "signOut": "Sair",
+    "cancel": "Cancelar",
+    "userStatus": {
+      "ACTIVE": "Ativo",
+      "PENDING": "Pendente",
+      "DISABLED": "Desativado",
+      "FAILED": "Com falha"
+    },
+    "passwordReset": {
+      "title": "Gerar nova senha",
+      "intro": "Gerar uma nova senha para {{username}}? Todas as sessões são encerradas e a senha deve ser trocada no próximo login.",
+      "generate": "Gerar nova senha",
+      "generating": "Gerando...",
+      "doneTitle": "Nova senha gerada",
+      "warning": "Esta senha não será mostrada novamente. Copie e entregue agora; ela deve ser trocada no próximo login."
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Entrar",
+      "gymCode": "Código da academia",
+      "username": "Usuário",
+      "password": "Senha",
+      "submit": "Entrar",
+      "submitting": "Entrando...",
+      "passwordChanged": "Sua senha foi alterada. Entre novamente com a nova senha."
+    },
+    "errors": {
+      "invalid": "Código da academia, usuário ou senha inválidos.",
+      "tooManyAttempts": "Muitas tentativas. Aguarde um momento e tente novamente.",
+      "unsupported": "Este login exige uma etapa extra de verificação que ainda não é compatível. Fale com o administrador da sua academia."
+    }
+  },
+  "session": {
+    "blocked": {
+      "GYM_INACTIVE": {
+        "title": "Esta academia está inativa",
+        "body": "O acesso fica suspenso enquanto a academia estiver inativa. Fale com o administrador da sua academia."
+      },
+      "GYM_EXPIRED": {
+        "title": "A assinatura desta academia venceu",
+        "body": "O acesso fica suspenso até a assinatura ser renovada. Fale com o administrador da sua academia."
+      },
+      "USER_DISABLED": {
+        "title": "Sua conta está desativada",
+        "body": "Fale com o administrador da sua academia para recuperar o acesso."
+      }
+    },
+    "mobileOnly": {
+      "title": "Use o aplicativo móvel",
+      "body": "Treinadores e alunos usam o aplicativo móvel. Este painel web é para administradores."
+    },
+    "passwordChange": {
+      "title": "Escolha uma nova senha",
+      "intro": "Você precisa alterar sua senha antes de continuar. Sua sessão será encerrada e você deverá entrar novamente com a nova senha.",
+      "currentPassword": "Senha atual",
+      "newPassword": "Nova senha",
+      "newPasswordHint": "Entre 8 e 128 caracteres.",
+      "submit": "Alterar senha",
+      "submitting": "Alterando...",
+      "signOutFailed": "Não foi possível encerrar sua sessão. Tente novamente.",
+      "tooShort": "A nova senha deve ter pelo menos 8 caracteres.",
+      "tooLong": "A nova senha deve ter no máximo 128 caracteres.",
+      "CURRENT_PASSWORD_INVALID": "A senha atual não está correta.",
+      "PASSWORD_REJECTED": "Esta senha não é aceita. Escolha uma mais forte que não tenha aparecido em vazamentos de dados.",
+      "TOO_MANY_PASSWORD_ATTEMPTS": "Muitas tentativas. Aguarde alguns minutos e tente novamente."
+    }
+  },
+  "platform": {
+    "title": "Administração da plataforma",
+    "nav": {
+      "label": "Plataforma",
+      "dashboard": "Painel",
+      "gyms": "Academias",
+      "exercises": "Exercícios"
+    },
+    "gyms": {
+      "title": "Academias",
+      "new": "Nova academia",
+      "empty": "Ainda não há academias. Crie a primeira para começar.",
+      "validUntil": "Válida até {{date}}",
+      "status": {
+        "ACTIVE": "Ativa",
+        "INACTIVE": "Inativa"
+      },
+      "edit": "Editar {{name}}",
+      "editShort": "Editar",
+      "activate": "Ativar {{name}}",
+      "activateShort": "Ativar",
+      "deactivate": "Desativar {{name}}",
+      "deactivateShort": "Desativar",
+      "confirmActivate": "Ativar {{name}}? Os usuários poderão entrar novamente.",
+      "confirmDeactivate": "Desativar {{name}}? Os usuários perdem o acesso até que ela seja ativada de novo. Nenhum dado é excluído.",
+      "confirm": "Confirmar",
+      "form": {
+        "createTitle": "Nova academia",
+        "editTitle": "Editar academia",
+        "code": "Código da academia",
+        "codeHint": "De 3 a 20 letras minúsculas ou dígitos. Não pode ser alterado depois.",
+        "codeHintEdit": "O código da academia não pode ser alterado.",
+        "name": "Nome",
+        "language": "Idioma",
+        "languages": {
+          "es": "Español",
+          "en": "English",
+          "pt-BR": "Português (Brasil)"
+        },
+        "timezone": "Fuso horário",
+        "timezonePlaceholder": "Escolha um fuso horário",
+        "validUntil": "Válida até",
+        "create": "Criar academia",
+        "save": "Salvar alterações",
+        "staleNotice": "Esta academia foi atualizada em outro lugar. Recarregue para ver os valores mais recentes; suas alterações não salvas serão perdidas.",
+        "reload": "Recarregar",
+        "saving": "Salvando...",
+        "errors": {
+          "codeInvalid": "Use de 3 a 20 letras minúsculas ou dígitos.",
+          "codeReserved": "Este código é reservado.",
+          "codeTaken": "Este código já está em uso. Escolha outro.",
+          "nameRequired": "Informe um nome.",
+          "nameTooLong": "O nome deve ter no máximo 100 caracteres.",
+          "timezoneRequired": "Escolha um fuso horário.",
+          "validUntilRequired": "Escolha o último dia de validade."
+        }
+      }
+    },
+    "dashboard": {
+      "gyms": "Academias",
+      "total": "Total",
+      "active": "Ativas",
+      "inactive": "Inativas",
+      "expired": "Vencidas",
+      "expiringSoon": "A vencer",
+      "users": "Usuários",
+      "gymAdmins": "Administradores",
+      "trainers": "Treinadores",
+      "members": "Alunos",
+      "membersByGym": "Alunos por academia",
+      "membersEmpty": "Ainda não há academias.",
+      "expiringTitle": "A vencer",
+      "expiringEmpty": "Nenhuma academia vence nos próximos 15 dias.",
+      "daysLeft_one": "Falta {{count}} dia",
+      "daysLeft_other": "Faltam {{count}} dias",
+      "today": "Vence hoje",
+      "validUntil": "Válida até {{date}}",
+      "admins": "Administradores: {{names}}",
+      "noAdmin": "Ainda sem administrador"
+    },
+    "admins": {
+      "create": "Criar administrador",
+      "createFor": "Criar administrador de {{name}}",
+      "title": "Criar administrador da academia",
+      "intro": "Cria a conta de administrador de {{name}}. Uma senha de uso único é gerada.",
+      "username": "Usuário",
+      "usernameHint": "De 3 a 30 letras minúsculas, dígitos ou hífens; sem hífen no início ou no fim.",
+      "displayName": "Nome de exibição",
+      "submit": "Criar administrador",
+      "submitting": "Criando...",
+      "usernameInvalid": "Use de 3 a 30 letras minúsculas, dígitos ou hífens, sem hífen no início nem no fim.",
+      "displayNameRequired": "Informe um nome de exibição.",
+      "createdTitle": "Administrador criado",
+      "resetTitle": "Nova senha gerada",
+      "replayTitle": "Administrador já criado",
+      "password": "Senha de {{username}}",
+      "warning": "Esta senha não será exibida novamente. Copie-a e entregue ao administrador agora; ele deverá trocá-la no primeiro login.",
+      "copy": "Copiar senha",
+      "copied": "Copiada para a área de transferência.",
+      "clipboardHint": "A senha está agora na sua área de transferência. Limpe-a depois de usar.",
+      "copyFailed": "Não foi possível copiar automaticamente. Selecione a senha e copie manualmente.",
+      "saved": "Já guardei",
+      "closeBlocked": "Copie a senha antes de fechar. Pressione \"Já guardei\" quando terminar.",
+      "replay": "O administrador {{username}} já foi criado por esta solicitação, por isso a senha não é exibida novamente. Se foi perdida, gere uma nova.",
+      "reset": "Gerar nova senha",
+      "resetting": "Gerando...",
+      "resetWarning": "Gerar uma nova senha encerra todas as sessões do administrador.",
+      "close": "Fechar",
+      "listTitle": "Administradores da academia",
+      "listEmpty": "Esta academia ainda não tem administrador.",
+      "resetFor": "Gerar nova senha para {{username}}"
+    },
+    "exercises": {
+      "title": "Exercícios",
+      "new": "Novo exercício",
+      "empty": "Ainda não há exercícios.",
+      "range": "Mostrando {{from}}-{{to}} de {{total}}",
+      "previous": "Página anterior",
+      "next": "Próxima página",
+      "retired": "Aposentado",
+      "language": {
+        "es": "Espanhol",
+        "en": "Inglês",
+        "pt-BR": "Português (Brasil)"
+      },
+      "back": "Voltar aos exercícios",
+      "edit": "Editar",
+      "form": {
+        "createTitle": "Novo exercício global",
+        "editTitle": "Editar {{name}}",
+        "name": "Nome",
+        "nameRequired": "Informe um nome.",
+        "description": "Descrição",
+        "descriptionRequired": "Informe uma descrição.",
+        "muscleGroup": "Grupo muscular",
+        "equipment": "Equipamento",
+        "media": "Imagem ou vídeo",
+        "mediaHint": "MP4 de até 50 MB; JPEG, PNG, WebP ou GIF de até 5 MB.",
+        "mediaReplaceHint": "Envie um arquivo para substituir a mídia atual. A mídia não pode ser removida, apenas substituída.",
+        "mediaReady": "Mídia pronta.",
+        "uploadInProgress": "Aguarde o envio terminar antes de salvar.",
+        "create": "Criar exercício",
+        "save": "Salvar alterações",
+        "staleNotice": "Este exercício foi atualizado em outro lugar. Recarregue para ver os valores mais recentes; suas alterações não salvas serão perdidas.",
+        "reload": "Recarregar",
+        "conflictNotice": "Outro superadministrador alterou um idioma que você também editou. Recarregue para vê-lo antes de salvar."
+      },
+      "retire": {
+        "button": "Aposentar",
+        "title": "Aposentar exercício",
+        "intro": "Aposentar {{name}}? Ele deixa de aparecer ao explorar o catálogo de qualquer academia, mas as academias o mantêm no histórico: os programas e registros que já o usam ficam como estão.",
+        "confirm": "Aposentar exercício",
+        "confirming": "Aposentando..."
+      },
+      "retiredNotice": "Este exercício foi retirado em outro lugar, por isso a edição foi fechada e suas alterações não salvas foram descartadas."
+    }
+  },
+  "admin": {
+    "nav": {
+      "label": "Administração da academia",
+      "members": "Alunos",
+      "trainers": "Treinadores",
+      "settings": "Configurações",
+      "exercises": "Exercícios"
+    },
+    "settings": {
+      "title": "Configurações da academia",
+      "branding": "Identidade",
+      "name": "Nome",
+      "language": "Idioma",
+      "platformFields": "Gerenciado pela plataforma",
+      "code": "Código da academia",
+      "timezone": "Fuso horário",
+      "save": "Salvar alterações",
+      "saving": "Salvando...",
+      "saved": "Alterações salvas.",
+      "nameRequired": "Informe um nome.",
+      "nameTooLong": "O nome deve ter no máximo 100 caracteres.",
+      "logo": {
+        "title": "Logo",
+        "none": "Ainda não há logo.",
+        "choose": "Escolher um logo",
+        "hint": "PNG, JPEG ou WebP, até 2 MB.",
+        "saved": "Logo atualizado."
+      }
+    },
+    "users": {
+      "roles": {
+        "MEMBER": {
+          "title": "Alunos",
+          "create": "Novo aluno",
+          "empty": "Ainda não há alunos.",
+          "noResults": "Nenhum aluno corresponde à busca.",
+          "back": "Voltar para alunos",
+          "createTitle": "Criar aluno",
+          "createIntro": "Cria a conta do aluno. Uma senha de uso único é gerada."
+        },
+        "TRAINER": {
+          "title": "Treinadores",
+          "create": "Novo treinador",
+          "empty": "Ainda não há treinadores.",
+          "noResults": "Nenhum treinador corresponde à busca.",
+          "back": "Voltar para treinadores",
+          "createTitle": "Criar treinador",
+          "createIntro": "Cria a conta do treinador. Uma senha de uso único é gerada."
+        }
+      },
+      "list": {
+        "search": "Buscar",
+        "status": "Status",
+        "statusAll": "Todos os status",
+        "range": "Mostrando {{from}}-{{to}} de {{total}}",
+        "previous": "Página anterior",
+        "next": "Próxima página"
+      },
+      "detail": {
+        "username": "Usuário",
+        "status": "Status",
+        "mustChange": "Deve trocar a senha",
+        "yes": "Sim",
+        "no": "Não",
+        "trainer": "Treinador",
+        "trainerNone": "Não atribuído",
+        "trainerAssigned": "Atribuído",
+        "membershipUntil": "Mensalidade válida até",
+        "notSet": "Não definido",
+        "displayName": "Nome de exibição",
+        "save": "Salvar nome",
+        "saving": "Salvando...",
+        "saved": "Nome salvo.",
+        "displayNameRequired": "Informe um nome de exibição.",
+        "displayNameTooLong": "O nome de exibição deve ter no máximo 100 caracteres."
+      },
+      "create": {
+        "username": "Usuário",
+        "usernameHint": "De 3 a 30 letras minúsculas, dígitos ou hífens; sem hífen no início ou no fim.",
+        "usernameInvalid": "Use de 3 a 30 letras minúsculas, dígitos ou hífens, sem hífen no início nem no fim.",
+        "displayName": "Nome de exibição",
+        "displayNameRequired": "Informe um nome de exibição.",
+        "membershipValidUntil": "Mensalidade válida até",
+        "membershipRequired": "Informe o último dia da mensalidade.",
+        "submit": "Criar",
+        "submitting": "Criando...",
+        "createdTitle": "Usuário criado",
+        "warning": "Esta senha não será mostrada novamente. Copie e entregue agora; ela deve ser trocada no primeiro acesso.",
+        "replayTitle": "Usuário já criado",
+        "replay": "{{username}} já foi criado por esta solicitação, por isso a senha não é mostrada de novo. Abra o usuário e gere uma nova senha se ela foi perdida.",
+        "close": "Fechar"
+      },
+      "deactivate": {
+        "button": "Desativar",
+        "again": "Desativar novamente",
+        "title": "Desativar usuário",
+        "intro": "Desativar {{username}}? O acesso é bloqueado imediatamente e a pessoa não consegue entrar. Os dados são mantidos e não há como reativar.",
+        "trainerNote": "Os alunos dele ficarão sem treinador.",
+        "confirm": "Desativar",
+        "confirming": "Desativando...",
+        "doneTitle": "Usuário desativado",
+        "done": "{{username}} foi desativado e não pode mais usar o aplicativo.",
+        "banWarning": "Não foi possível aplicar o bloqueio no provedor de identidade. O acesso continua bloqueado pelo aplicativo. Tente novamente mais tarde desativando este usuário outra vez.",
+        "close": "Fechar"
+      },
+      "delete": {
+        "button": "Excluir aluno",
+        "title": "Excluir aluno",
+        "intro": "Isto exclui {{username}} permanentemente, com a conta e os dados. Não pode ser desfeito.",
+        "typeLabel": "Digite {{username}} para confirmar",
+        "confirm": "Excluir permanentemente",
+        "confirming": "Excluindo...",
+        "unavailable": "Não foi possível acessar o provedor de identidade. O aluno já está bloqueado; tente novamente para concluir a exclusão.",
+        "partial": "A conta já foi excluída no provedor de identidade. Tente novamente para terminar de removê-la aqui."
+      },
+      "trainerAssign": {
+        "title": "Atribuir treinador",
+        "search": "Buscar treinadores",
+        "select": "Treinador",
+        "none": "Sem treinador",
+        "save": "Salvar treinador",
+        "saving": "Salvando...",
+        "saved": "Treinador salvo.",
+        "unavailable": "Esse treinador não está disponível. Escolha outro.",
+        "tooMany": "Mostrando os primeiros {{count}} treinadores. Refine a busca para encontrar outros.",
+        "noMatches": "Nenhum treinador ativo corresponde à busca."
+      },
+      "membership": {
+        "title": "Mensalidade",
+        "label": "Nova data de término",
+        "hint": "Último dia em que o aluno pode escrever, entre 2000-01-01 e 2100-12-31.",
+        "save": "Salvar data",
+        "saving": "Salvando...",
+        "saved": "Data da mensalidade salva.",
+        "invalid": "Informe uma data entre 2000-01-01 e 2100-12-31.",
+        "past": "Esta data já passou: o aluno ficará somente leitura imediatamente (pode ler, não pode escrever)."
+      }
+    },
+    "logoAlt": "Logo de {{name}}",
+    "exercises": {
+      "title": "Exercícios",
+      "search": "Buscar",
+      "muscleGroup": "Grupo muscular",
+      "muscleGroupAll": "Todos os grupos musculares",
+      "equipment": "Equipamento",
+      "equipmentAll": "Todos os equipamentos",
+      "empty": "Ainda não há exercícios.",
+      "noResults": "Nenhum exercício corresponde à sua busca.",
+      "global": "Global",
+      "custom": "Personalizado",
+      "range": "Mostrando {{from}}-{{to}} de {{total}}",
+      "previous": "Página anterior",
+      "next": "Próxima página",
+      "back": "Voltar aos exercícios",
+      "description": "Descrição",
+      "noDescription": "Sem descrição.",
+      "readOnly": "Este exercício pertence ao catálogo compartilhado e não pode ser alterado.",
+      "new": "Novo exercício",
+      "edit": "Editar",
+      "form": {
+        "createTitle": "Novo exercício",
+        "editTitle": "Editar {{name}}",
+        "name": "Nome",
+        "nameRequired": "Informe um nome.",
+        "media": "Imagem ou vídeo",
+        "mediaHint": "MP4 de até 50 MB; JPEG, PNG, WebP ou GIF de até 5 MB.",
+        "mediaReady": "Mídia pronta.",
+        "clearMedia": "Remover a mídia atual",
+        "create": "Criar exercício",
+        "save": "Salvar alterações",
+        "uploadInProgress": "Aguarde o término do envio antes de salvar.",
+        "descriptionRequired": "Uma descrição não pode ser removida; edite-a em vez disso.",
+        "staleNotice": "Este exercício foi atualizado em outro lugar. Recarregue para ver os valores mais recentes; suas alterações não salvas serão perdidas.",
+        "reload": "Recarregar"
+      },
+      "delete": {
+        "button": "Excluir",
+        "title": "Excluir exercício",
+        "intro": "Excluir {{name}}? Se algum programa o usa, ele é arquivado: some do catálogo, mas continua nesses programas.",
+        "confirm": "Excluir exercício",
+        "confirming": "Excluindo..."
+      }
+    },
+    "programs": {
+      "title": "Programas",
+      "empty": "Este aluno ainda não tem programas.",
+      "active": "Ativo",
+      "source": {
+        "TRAINER": "Treinador",
+        "SELF": "Próprio"
+      },
+      "weekday": {
+        "1": "Segunda-feira",
+        "2": "Terça-feira",
+        "3": "Quarta-feira",
+        "4": "Quinta-feira",
+        "5": "Sexta-feira",
+        "6": "Sábado",
+        "7": "Domingo"
+      },
+      "view": {
+        "back": "Voltar ao aluno",
+        "readOnly": "O aluno criou este programa, então ele não pode ser alterado aqui.",
+        "removed": "Removido do catálogo",
+        "unnamed": "Exercício sem nome",
+        "edit": "Editar"
+      },
+      "new": "Novo programa",
+      "builder": {
+        "createTitle": "Novo programa",
+        "create": "Criar programa",
+        "saving": "Salvando...",
+        "name": "Nome do programa",
+        "weekdayToAdd": "Dia da semana a adicionar",
+        "addDay": "Adicionar dia",
+        "dayLabel": "Rótulo de {{day}}",
+        "remove": "Remover",
+        "removeDay": "Remover {{day}}",
+        "addExercise": "Adicionar exercício a {{day}}",
+        "search": "Buscar exercícios",
+        "pick": "Adicionar {{name}}",
+        "noExercises": "Nenhum exercício corresponde à busca.",
+        "closeSearch": "Fechar busca",
+        "sets": "Séries de {{name}}",
+        "reps": "Repetições de {{name}}",
+        "moveUp": "Subir {{name}}",
+        "moveDown": "Descer {{name}}",
+        "removeExercise": "Remover {{name}}",
+        "errors": {
+          "nameRequired": "Informe um nome para o programa.",
+          "nameTooLong": "O nome pode ter no máximo 100 caracteres.",
+          "daysRequired": "Adicione pelo menos um dia.",
+          "labelRequired": "Informe um rótulo para este dia.",
+          "labelTooLong": "O rótulo pode ter no máximo 50 caracteres.",
+          "exercisesRequired": "Adicione pelo menos um exercício a este dia.",
+          "exercisesTooMany": "Um dia pode ter no máximo 30 exercícios.",
+          "setsInvalid": "As séries devem ser um número inteiro de 1 a 20.",
+          "repsInvalid": "As repetições devem ser um número inteiro de 1 a 100."
+        },
+        "maybeCreated": "A conexão caiu antes da confirmação, então o programa pode ter sido criado. Confira os programas do aluno antes de tentar novamente.",
+        "checkPrograms": "Conferir os programas do aluno",
+        "editTitle": "Editar programa",
+        "save": "Salvar alterações",
+        "staleNotice": "Este programa foi atualizado em outro lugar. Recarregue para ver a versão mais recente; suas alterações não salvas serão perdidas.",
+        "reload": "Recarregar",
+        "saveBlocked": "Salvar está desativado até você recarregar a versão mais recente, porque salvar substitui o programa inteiro.",
+        "maybeNotSaved": "O programa não foi salvo. Salvar substitui o programa inteiro, então é seguro tentar de novo.",
+        "deletedNotice": "Este programa foi excluído em outro lugar, então não pode mais ser salvo. Volte ao membro."
+      },
+      "delete": {
+        "button": "Excluir programa",
+        "title": "Excluir programa",
+        "intro": "Excluir \"{{name}}\"? Ele deixará de aparecer entre os programas do aluno. O histórico é mantido.",
+        "activeWarning": "O aluno segue este programa, então ficará sem programa ativo depois que ele for excluído.",
+        "confirm": "Excluir",
+        "confirming": "Excluindo...",
+        "gone": "Este programa já foi excluído."
+      }
+    }
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Sua sessão expirou. Entre novamente.",
+    "FORBIDDEN": "Você não tem acesso a este recurso.",
+    "NOT_FOUND": "Não encontramos o que você procurava.",
+    "VALIDATION_FAILED": "Alguns dos dados informados não são válidos.",
+    "CONFLICT": "Esta ação conflita com o estado atual. Atualize a página e tente novamente.",
+    "INTERNAL_ERROR": "Algo deu errado. Tente novamente mais tarde.",
+    "NETWORK": "Não conseguimos nos conectar. Verifique sua conexão e tente novamente.",
+    "UNKNOWN": "Algo deu errado. Tente novamente mais tarde.",
+    "USERNAME_TAKEN": "Este usuário já existe nesta academia.",
+    "USERNAME_REJECTED": "O serviço de identidade não aceita este usuário. Escolha outro.",
+    "IDEMPOTENCY_KEY_REUSED": "Esta chave de solicitação já foi usada com outros dados. Feche este diálogo e tente novamente.",
+    "SERVICE_UNAVAILABLE": "O serviço está temporariamente indisponível. Tente novamente em instantes.",
+    "TOO_MANY_PROGRAMS": "Este aluno já tem o máximo de programas de treinadores. Exclua um primeiro.",
+    "MEMBERSHIP_EXPIRED": "A matrícula deste aluno venceu, então os programas dele não podem ser alterados."
+  },
+  "media": {
+    "errors": {
+      "badType": "Este tipo de arquivo não é aceito aqui.",
+      "tooLarge": "Este arquivo é grande demais.",
+      "empty": "Este arquivo está vazio.",
+      "tooManyPending": "Você tem muitos envios não concluídos. Aguarde alguns minutos e tente novamente.",
+      "putFailed": "Não foi possível enviar o arquivo. Verifique sua conexão e tente novamente.",
+      "notUploaded": "O envio não foi concluído. Escolha o arquivo novamente.",
+      "mismatch": "O arquivo enviado não corresponde ao que você escolheu. Escolha-o novamente."
+    },
+    "uploading": "Enviando... {{percent}}%"
+  },
+  "catalog": {
+    "muscleGroup": {
+      "chest": "Peito",
+      "back": "Costas",
+      "shoulders": "Ombros",
+      "biceps": "Bíceps",
+      "triceps": "Tríceps",
+      "forearms": "Antebraços",
+      "abs": "Abdômen",
+      "glutes": "Glúteos",
+      "quadriceps": "Quadríceps",
+      "hamstrings": "Posteriores de coxa",
+      "calves": "Panturrilhas",
+      "full_body": "Corpo inteiro",
+      "cardio": "Cardio"
+    },
+    "equipment": {
+      "barbell": "Barra",
+      "dumbbell": "Halter",
+      "machine": "Máquina",
+      "cable": "Polia",
+      "bodyweight": "Peso corporal",
+      "kettlebell": "Kettlebell",
+      "band": "Faixa elástica",
+      "other": "Outro"
+    },
+    "media": {
+      "none": "Sem mídia.",
+      "noCaptions": "Este vídeo não tem legendas."
+    }
+  }
+}
