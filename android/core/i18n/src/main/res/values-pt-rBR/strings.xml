@@ -30,6 +30,7 @@
     <string name="change_password_error_current_invalid">A senha atual não está correta.</string>
     <string name="change_password_error_rejected">Essa senha não é aceita. Escolha outra.</string>
     <string name="change_password_error_conflict">Um administrador redefiniu sua senha. Use a nova senha temporária como senha atual.</string>
+    <string name="change_password_error_too_many_attempts">Muitas tentativas. Aguarde alguns minutos e tente novamente.</string>
     <string name="change_password_error_unavailable">Não foi possível trocar a senha. Tente novamente.</string>
 
     <string name="blocked_title">Acesso indisponível</string>

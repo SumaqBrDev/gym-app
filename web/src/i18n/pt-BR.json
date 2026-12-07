@@ -70,7 +70,8 @@
       "tooShort": "A nova senha deve ter pelo menos 8 caracteres.",
       "tooLong": "A nova senha deve ter no máximo 128 caracteres.",
       "CURRENT_PASSWORD_INVALID": "A senha atual não está correta.",
-      "PASSWORD_REJECTED": "Esta senha não é aceita. Escolha uma mais forte que não tenha aparecido em vazamentos de dados."
+      "PASSWORD_REJECTED": "Esta senha não é aceita. Escolha uma mais forte que não tenha aparecido em vazamentos de dados.",
+      "TOO_MANY_PASSWORD_ATTEMPTS": "Muitas tentativas. Aguarde alguns minutos e tente novamente."
     }
   },
   "platform": {

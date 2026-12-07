@@ -70,7 +70,8 @@
       "tooShort": "The new password must have at least 8 characters.",
       "tooLong": "The new password must have at most 128 characters.",
       "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
-      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches."
+      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches.",
+      "TOO_MANY_PASSWORD_ATTEMPTS": "Too many attempts. Wait a few minutes and try again."
     }
   },
   "platform": {

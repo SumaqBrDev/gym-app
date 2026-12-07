@@ -30,6 +30,7 @@
     <string name="change_password_error_current_invalid">The current password is not correct.</string>
     <string name="change_password_error_rejected">That password is not accepted. Choose a different one.</string>
     <string name="change_password_error_conflict">Your password was reset by an administrator. Use the new temporary password as the current one.</string>
+    <string name="change_password_error_too_many_attempts">Too many attempts. Wait a few minutes and try again.</string>
     <string name="change_password_error_unavailable">We could not change the password. Try again.</string>
 
     <string name="blocked_title">Access unavailable</string>

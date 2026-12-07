@@ -70,7 +70,8 @@
       "tooShort": "La nueva contraseña debe tener al menos 8 caracteres.",
       "tooLong": "La nueva contraseña debe tener como máximo 128 caracteres.",
       "CURRENT_PASSWORD_INVALID": "La contraseña actual no es correcta.",
-      "PASSWORD_REJECTED": "Esta contraseña no es aceptada. Elija una más segura que no haya aparecido en filtraciones de datos."
+      "PASSWORD_REJECTED": "Esta contraseña no es aceptada. Elija una más segura que no haya aparecido en filtraciones de datos.",
+      "TOO_MANY_PASSWORD_ATTEMPTS": "Demasiados intentos. Espere unos minutos e intente de nuevo."
     }
   },
   "platform": {
