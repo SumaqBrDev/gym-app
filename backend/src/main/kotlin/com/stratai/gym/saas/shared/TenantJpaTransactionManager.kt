@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.shared
 
 import jakarta.persistence.EntityManagerFactory
+import jakarta.persistence.EntityTransaction
 import java.sql.Connection
 import org.hibernate.Session
 import org.hibernate.jdbc.Work
@@ -20,7 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Joined transactions (REQUIRED inside an existing one) never reach [doBegin], so the context of
  * the outermost transaction wins. Nothing else in the codebase may call `set_config`.
  */
-class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactory) :
+open class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactory) :
     JpaTransactionManager(entityManagerFactory) {
 
     override fun doBegin(transaction: Any, definition: TransactionDefinition) {
@@ -30,13 +31,18 @@ class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactory) :
         try {
             val session: Session = holder.entityManager.unwrap(Session::class.java)
             session.doWork(Work { connection: Connection -> bind(connection, context) })
-        } catch (ex: RuntimeException) {
-            abandon(transaction, holder)
+        } catch (ex: Throwable) {
+            try {
+                abandon(transaction, holder)
+            } catch (abandonFailure: Throwable) {
+                ex.addSuppressed(abandonFailure)
+            }
             throw ex
         }
     }
 
-    private fun bind(connection: Connection, context: TenantContext) {
+    /** Open only so tests can inject a failing binding. */
+    protected open fun bind(connection: Connection, context: TenantContext) {
         connection.prepareStatement("select set_config('app.gym_id', ?, true), set_config('app.role', ?, true)")
             .use { statement ->
                 statement.setString(1, context.gymId?.value?.toString().orEmpty())
@@ -45,10 +51,30 @@ class TenantJpaTransactionManager(entityManagerFactory: EntityManagerFactory) :
             }
     }
 
-    /** Rolls back and releases a transaction whose tenant binding failed, so nothing half-bound survives. */
+    /**
+     * Rolls back and releases a transaction whose tenant binding failed, so nothing half-bound
+     * survives. Cleanup always runs; if both steps fail the cleanup failure is attached to the
+     * rollback failure, so neither is lost.
+     */
     private fun abandon(transaction: Any, holder: EntityManagerHolder) {
         val jpaTransaction = holder.entityManager.transaction
-        if (jpaTransaction.isActive) jpaTransaction.rollback()
-        doCleanupAfterCompletion(transaction)
+        var rollbackFailure: Throwable? = null
+        try {
+            if (jpaTransaction.isActive) rollbackBinding(jpaTransaction)
+        } catch (ex: Throwable) {
+            rollbackFailure = ex
+        }
+        try {
+            doCleanupAfterCompletion(transaction)
+        } catch (cleanupFailure: Throwable) {
+            if (rollbackFailure == null) throw cleanupFailure
+            rollbackFailure.addSuppressed(cleanupFailure)
+        }
+        if (rollbackFailure != null) throw rollbackFailure
+    }
+
+    /** Open only so tests can make the rollback itself fail. */
+    protected open fun rollbackBinding(transaction: EntityTransaction) {
+        transaction.rollback()
     }
 }
