@@ -1,0 +1,42 @@
+# Netlify site gym-master-app-sumaq (https://gym-master-app-sumaq.netlify.app). Base directory: web.
+# The same settings exist in the Netlify UI; versioning them here keeps the build reproducible. Environment variables
+# (VITE_API_BASE_URL, VITE_CLERK_PUBLISHABLE_KEY) are set in the site settings, see infra/DEPLOY.md.
+#
+# `npm run build` regenerates the API client from ../contracts (prebuild) and, in the postbuild step, writes
+# dist/_headers with the Content-Security-Policy (scripts/netlifyHeaders.mjs): it needs the API origin and the Clerk
+# Frontend API host, which are only known at build time. The static headers below mirror the web block of the former
+# infra/Caddyfile.
+
+[build]
+  base = "web"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Single page app: any path that is not a file serves the shell.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+
+# Hashed build assets never change; the HTML shell must always be revalidated.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
