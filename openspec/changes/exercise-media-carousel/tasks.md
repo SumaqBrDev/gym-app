@@ -50,10 +50,10 @@ Strict TDD: in every group, RED (failing test) precedes GREEN (implementation), 
 
 ## PR 3: Description migration
 
-- [ ] 3.1 Write 60 original descriptions (20 global exercises x es/en/pt-BR, <=200 words, plain paragraphs: starting position, execution, breathing, common mistakes, muscles worked). Original, research-informed, never copied.
-- [ ] 3.2 RED: tests that V{B} skips edited rows, rewrites only guarded matches, and reports the unmatched count.
-- [ ] 3.3 RED: test that every text is <=200 words, <=2000 chars, with no markup.
-- [ ] 3.4 GREEN: `V{B}` (lift FORCE RLS, temp table, guarded UPDATE, NOTICE).
+- [x] 3.1 Write 60 original descriptions (20 global exercises x es/en/pt-BR, <=200 words, plain paragraphs: starting position, execution, breathing, common mistakes, muscles worked). Original, research-informed, never copied.
+- [x] 3.2 RED: tests that V{B} skips edited rows, rewrites only guarded matches, and reports the unmatched count.
+- [x] 3.3 RED: test that every text is <=200 words, <=2000 chars, with no markup.
+- [x] 3.4 GREEN: `V{B}` (lift FORCE RLS, temp table, guarded UPDATE, NOTICE).
 
 ## PR 4: Import command and runbook
 
