@@ -237,6 +237,18 @@ Create the production instance (not a copy of the development one: users do not 
   an `azp` error on the production instance, add the origin named in the error.
 - **Sessions**: keep the defaults; the backend validates issuer, signature, expiry and `azp` itself.
 
+### Clerk instance settings checklist
+
+Clerk answers 422 `form_data_missing` (`meta.param_names`, for example `email_address`) when the instance requires more than
+the platform sends. The backend reports it as a server-side misconfiguration, logs "Clerk instance requires fields the
+platform does not send: ..." at ERROR and answers 503; the superadmin bootstrap prints the same message. Check on every
+instance (development and production), under User & authentication:
+
+- [ ] **Username**: on and required (sign-in identifier).
+- [ ] **Email address** and **Phone number**: not required (or off).
+- [ ] **Password**: on.
+- [ ] **Maximum username length**: at least 51 (the longest login is `{gymCode}_{username}`, 20 + 1 + 30).
+
 ### Username length (Clerk username rules)
 
 The login username is `{gymCode}_{username}` for gym users and `platform_{username}` for the superadmin. From the code:
@@ -369,6 +381,24 @@ sudo /usr/local/sbin/gym-backup pre-upgrade \
   && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml up -d --build \
   && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml ps
 ```
+
+Before an upgrade that carries a migration, run the check its constraint needs. For V15 (usernames without dots) no
+`app_user` row may violate the new rule, or the migration aborts naming `app_user_username_format` (V15 is already
+applied on a database that went through it; this is for any database still below it):
+
+```sql
+select id, gym_id, username from app_user
+where username !~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$';
+```
+
+It must return no rows. Rename or remove the ones it lists first (a rename also needs the matching Clerk user changed,
+because the Clerk username is `{gymCode}_{username}`). Run it as the migration owner or as `SYSTEM`: row level security
+hides other gyms' rows from a plain application session.
+
+Lock note for constraint migrations: Flyway runs each file in one transaction, so an `ALTER TABLE ... ADD CONSTRAINT ... NOT VALID`
+followed by `VALIDATE CONSTRAINT` in the same file holds the exclusive lock until the end. The comment in V15 that says
+the split keeps the lock short is wrong in that respect (V15 is applied and its checksum must not change, so the
+correction lives here and in `design.md`). On a large table use `-- flyway:executeInTransaction=false` or two migrations.
 
 Rollback:
 

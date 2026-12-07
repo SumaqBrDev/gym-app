@@ -255,6 +255,8 @@ Key env vars: `CLERK_FRONTEND_API`, `CLERK_SECRET_KEY`, `CLERK_ALLOWED_PARTIES`,
 
 Greenfield, no data migration. Flyway owns schema from V1. Clerk dev instance until slice 19; prod instance + R2 bucket configured at deploy. Global catalog seeded by migration.
 
+Constraint migrations on a populated table: V15 (username rule) adds its check `NOT VALID` and validates it in the same file. Flyway runs a file in one transaction, so the `ACCESS EXCLUSIVE` lock taken by the `ALTER TABLE` is held until the end of that transaction, `VALIDATE` included; the split only pays off when the two steps are separate transactions. That is harmless on the near-empty table V15 ran on. A future constraint migration on a large table must put `-- flyway:executeInTransaction=false` at the top of the file, or ship the `ADD ... NOT VALID` and the `VALIDATE CONSTRAINT` as two migrations. V15 itself is applied and must not be edited (its checksum is recorded).
+
 ## Open Questions
 
 - [x] Spec alignment: `program_day.weekday` (fixed weekday per program day) replaces free "Day 1..N" ordering - confirmed by the user; specs updated (distinct weekdays, count equals `days_per_week`).
