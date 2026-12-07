@@ -21,15 +21,30 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 class MemberViewModelStores : ViewModel() {
     private var memberId: String? = null
     private var store: ViewModelStore? = null
+    private val retired = mutableListOf<ViewModelStore>()
 
+    /**
+     * The store of [memberId]. Asking for another member retires the previous store but does not destroy it: this runs
+     * while a screen is composed, which must stay free of side effects, so [releaseRetired] does it afterwards.
+     */
     fun storeFor(memberId: String): ViewModelStore {
-        if (this.memberId != memberId) clear()
+        if (this.memberId != memberId) {
+            store?.let { retired += it }
+            store = null
+        }
         this.memberId = memberId
         return store ?: ViewModelStore().also { store = it }
     }
 
-    /** Destroys the current member's view models. */
+    /** Destroys the view models of every member that is no longer the current one. */
+    fun releaseRetired() {
+        retired.forEach { it.clear() }
+        retired.clear()
+    }
+
+    /** Destroys the view models of every member, current or retired. */
     fun clear() {
+        releaseRetired()
         store?.clear()
         store = null
         memberId = null
@@ -47,12 +62,21 @@ private class MemberViewModelOwner(
     override val defaultViewModelCreationExtras: CreationExtras get() = base.defaultViewModelCreationExtras
 }
 
+/** The activity's owner when it supplies the default factory and extras (Hilt does), or a clear failure. */
+internal fun requireFactoryOwner(owner: ViewModelStoreOwner?): HasDefaultViewModelProviderFactory {
+    checkNotNull(owner) { "MemberScope needs a ViewModelStoreOwner (the activity) in LocalViewModelStoreOwner" }
+    return owner as? HasDefaultViewModelProviderFactory
+        ?: error("MemberScope needs an owner that implements HasDefaultViewModelProviderFactory, such as a ComponentActivity; got ${owner::class.java.name}")
+}
+
 /** Runs [content] with view models scoped to the signed-in member [memberId]. */
 @Composable
 fun MemberScope(memberId: String, content: @Composable () -> Unit) {
     val stores = viewModel<MemberViewModelStores>()
-    val activity = checkNotNull(LocalViewModelStoreOwner.current) as HasDefaultViewModelProviderFactory
+    val activity = requireFactoryOwner(LocalViewModelStoreOwner.current)
     val store = stores.storeFor(memberId)
+    // The previous member's view models are destroyed once this composition is committed, not during it.
+    LaunchedEffect(store) { stores.releaseRetired() }
     val owner = remember(store) { MemberViewModelOwner(store, activity) }
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
 }

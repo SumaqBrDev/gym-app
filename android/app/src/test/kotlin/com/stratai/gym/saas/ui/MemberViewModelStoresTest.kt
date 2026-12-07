@@ -2,6 +2,8 @@ package com.stratai.gym.saas.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import com.stratai.gym.saas.core.data.DataResult
 import com.stratai.gym.saas.core.data.DayState
 import com.stratai.gym.saas.core.data.FailureReason
@@ -20,6 +22,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,14 +71,60 @@ class MemberViewModelStoresTest {
     }
 
     @Test
-    fun `another member gets a fresh store and the previous view models are cleared`() {
+    fun `another member gets a fresh store and nothing is destroyed while the screen is being composed`() {
         val forA = probeFactory().of("a", Probe::class.java)
 
         val forB = probeFactory().of("b", Probe::class.java)
 
-        assertTrue(forA.cleared)
         assertNotSame(forA, forB)
+        assertFalse(forA.cleared)
         assertFalse(forB.cleared)
+    }
+
+    @Test
+    fun `once the switch is committed the previous member view models are cleared and the new ones stay`() {
+        val forA = probeFactory().of("a", Probe::class.java)
+        val forB = probeFactory().of("b", Probe::class.java)
+
+        stores.releaseRetired()
+
+        assertTrue(forA.cleared)
+        assertFalse(forB.cleared)
+        assertSame(forB, probeFactory().of("b", Probe::class.java))
+    }
+
+    @Test
+    fun `signing out destroys a store that was retired but not yet released`() {
+        val forA = probeFactory().of("a", Probe::class.java)
+        val forB = probeFactory().of("b", Probe::class.java)
+
+        stores.clear()
+
+        assertTrue(forA.cleared)
+        assertTrue(forB.cleared)
+    }
+
+    @Test
+    fun `releasing with nothing retired is harmless`() {
+        val forA = probeFactory().of("a", Probe::class.java)
+
+        stores.releaseRetired()
+        stores.releaseRetired()
+
+        assertFalse(forA.cleared)
+    }
+
+    @Test
+    fun `the activity must be able to provide the default factory, and the error says so`() {
+        val plain = object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+
+        val missing = assertThrows(IllegalStateException::class.java) { requireFactoryOwner(null) }
+        val unsupported = assertThrows(IllegalStateException::class.java) { requireFactoryOwner(plain) }
+
+        assertTrue(missing.message!!.contains("ViewModelStoreOwner"))
+        assertTrue(unsupported.message!!.contains("HasDefaultViewModelProviderFactory"))
     }
 
     @Test
