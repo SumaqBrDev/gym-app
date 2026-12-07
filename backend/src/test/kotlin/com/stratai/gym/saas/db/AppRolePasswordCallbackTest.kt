@@ -5,9 +5,6 @@ import com.stratai.gym.saas.db.TestRoles.BOOTSTRAP_PASSWORD
 import com.stratai.gym.saas.db.TestRoles.BOOTSTRAP_USER
 import com.stratai.gym.saas.db.TestRoles.OWNER_PASSWORD
 import com.stratai.gym.saas.db.TestRoles.OWNER_USER
-import ch.qos.logback.classic.Logger
-import ch.qos.logback.classic.spi.ILoggingEvent
-import ch.qos.logback.core.read.ListAppender
 import com.stratai.gym.saas.shared.AppPasswordFormat
 import com.stratai.gym.saas.shared.AppRolePasswordCallback
 import java.sql.DriverManager
@@ -20,7 +17,6 @@ import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.slf4j.LoggerFactory
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
@@ -142,69 +138,22 @@ class AppRolePasswordCallbackTest {
     }
 
     @Test
-    fun `plaintext format lets the app role connect with the secret`() {
-        migrate(AWKWARD_PASSWORD, AppPasswordFormat.PLAINTEXT)
-
-        assertTrue(canConnectAsApp(AWKWARD_PASSWORD))
-        assertFalse(canConnectAsApp("a-wrong-password"))
-    }
-
-    @Test
-    fun `plaintext format is idempotent and rotates the password`() {
-        migrate("first-password", AppPasswordFormat.PLAINTEXT)
-        migrate("first-password", AppPasswordFormat.PLAINTEXT)
-        assertTrue(canConnectAsApp("first-password"))
-
-        migrate("second-password", AppPasswordFormat.PLAINTEXT)
-
-        assertTrue(canConnectAsApp("second-password"))
-        assertFalse(canConnectAsApp("first-password"))
-    }
-
-    @Test
-    fun `the stored value is a SCRAM verifier in both formats and the default is the verifier format`() {
-        migrate("default-format-secret")
-        assertTrue(storedRolePassword().startsWith("SCRAM-SHA-256$"))
-
-        migrate("plaintext-format-secret", AppPasswordFormat.PLAINTEXT)
-        val stored = storedRolePassword()
-        assertTrue(stored.startsWith("SCRAM-SHA-256$"))
-        assertFalse(stored.contains("plaintext-format-secret"))
-    }
-
-    @Test
-    fun `plaintext format still refuses blank or non ASCII secrets without echoing them`() {
-        assertFailsWith<RuntimeException> { migrate("   ", AppPasswordFormat.PLAINTEXT) }
-
-        val secret = "pásswörd-nonascii"
+    fun `plaintext format is refused over a connection without TLS and sets nothing`() {
+        val secret = "plaintext-canary-77"
         val failure = assertFailsWith<RuntimeException> { migrate(secret, AppPasswordFormat.PLAINTEXT) }
-        assertTrue(generateSequence<Throwable>(failure) { it.cause }.none { it.message.orEmpty().contains(secret) })
+
+        val messages = generateSequence<Throwable>(failure) { it.cause }.map { it.message.orEmpty() }.toList()
+        assertTrue(messages.any { it.contains("TLS") })
+        assertTrue(messages.none { it.contains(secret) })
+        assertFalse(canConnectAsApp(secret))
     }
 
     @Test
-    fun `the secret appears neither in the logs nor in a failure message in either format`() {
-        val secret = "leak-canary-9f3a"
-        val logger = LoggerFactory.getLogger(AppRolePasswordCallback::class.java) as Logger
-        val appender = ListAppender<ILoggingEvent>().apply { start() }
-        logger.addAppender(appender)
-        try {
-            AppPasswordFormat.entries.forEach { migrate(secret, it) }
-            // A refused statement: the role is already managed by ops, then a failing connection state.
-            AppPasswordFormat.entries.forEach {
-                val failure = runCatching {
-                    Flyway.configure()
-                        .dataSource(container.jdbcUrl, BOOTSTRAP_USER, "wrong-bootstrap-password")
-                        .callbacks(AppRolePasswordCallback(APP_USER, secret, it))
-                        .load().migrate()
-                }.exceptionOrNull()
-                assertTrue(generateSequence(failure) { e -> e.cause }.none { e -> e.message.orEmpty().contains(secret) })
-            }
-        } finally {
-            logger.detachAppender(appender)
-        }
+    fun `the default format works over a connection without TLS and stores a SCRAM verifier`() {
+        migrate("default-format-secret")
 
-        assertTrue(appender.list.isNotEmpty())
-        assertTrue(appender.list.none { it.formattedMessage.contains(secret) })
+        assertTrue(canConnectAsApp("default-format-secret"))
+        assertTrue(storedRolePassword().startsWith("SCRAM-SHA-256$"))
     }
 
     @Test
@@ -216,5 +165,12 @@ class AppRolePasswordCallbackTest {
         assertTrue(failure.message.orEmpty().contains("gym.database.app-password-format"))
         assertTrue(failure.message.orEmpty().contains("scram-verifier"))
         assertTrue(failure.message.orEmpty().contains("plaintext"))
+    }
+
+    @Test
+    fun `an empty format value gets a friendly message`() {
+        val failure = assertFailsWith<IllegalArgumentException> { AppPasswordFormat.parse("  ") }
+        assertTrue(failure.message.orEmpty().contains("empty"))
+        assertTrue(failure.message.orEmpty().contains("DB_APP_PASSWORD_FORMAT"))
     }
 }

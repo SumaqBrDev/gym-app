@@ -17,11 +17,16 @@ enum class AppPasswordFormat(val propertyValue: String) {
         const val PROPERTY = "gym.database.app-password-format"
 
         /** @throws IllegalArgumentException with the accepted values when [value] is not one of them. */
-        fun parse(value: String): AppPasswordFormat =
-            entries.firstOrNull { it.propertyValue == value.trim() }
+        fun parse(value: String): AppPasswordFormat {
+            require(value.isNotBlank()) {
+                "DB_APP_PASSWORD_FORMAT ($PROPERTY) is set but empty: unset it or use one of: " +
+                    entries.joinToString { it.propertyValue }
+            }
+            return entries.firstOrNull { it.propertyValue == value.trim() }
                 ?: throw IllegalArgumentException(
                     "Invalid value for $PROPERTY (DB_APP_PASSWORD_FORMAT); expected one of: " +
                         entries.joinToString { it.propertyValue },
                 )
+        }
     }
 }

@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory
  * - Idempotent: it runs on every start, so a rotated secret takes effect on the next restart.
  * - By default never sends the plaintext: the server receives a SCRAM-SHA-256 verifier, so neither the statement log
  *   nor the catalog ever holds the password. Servers that refuse verifiers (Neon) need [AppPasswordFormat.PLAINTEXT],
- *   which must only travel over TLS. The statement is composed by the server with `format('%I ... %L')`, so no value
+ *   which is refused unless the session is TLS, so the secret never travels in the clear. The statement is composed by the server with `format('%I ... %L')`, so no value
  *   is ever spliced into SQL text by hand.
  * - Never logs the secret, and no failure message carries it.
  * - A role the owner may not alter (created by someone else, password managed by ops) is left untouched with a warning.
@@ -33,7 +33,7 @@ import org.slf4j.LoggerFactory
 class AppRolePasswordCallback(
     private val role: String,
     password: String,
-    format: AppPasswordFormat = AppPasswordFormat.SCRAM_VERIFIER,
+    private val format: AppPasswordFormat = AppPasswordFormat.SCRAM_VERIFIER,
 ) : Callback {
 
     /** The value placed in the statement: a verifier or, for [AppPasswordFormat.PLAINTEXT], the secret. */
@@ -58,6 +58,12 @@ class AppRolePasswordCallback(
     override fun handle(event: Event, context: Context) {
         val connection = context.connection
         try {
+            if (format == AppPasswordFormat.PLAINTEXT && !isTlsSession(connection)) {
+                throw IllegalStateException(
+                    "Refusing to send the application role password in plaintext over a connection without TLS: " +
+                        "use sslmode=require (or verify-full) in DB_URL, or switch ${AppPasswordFormat.PROPERTY} to scram-verifier",
+                )
+            }
             // The server builds the statement: format() quotes the identifier (%I) and the literal (%L), so nothing
             // is ever spliced into SQL by hand. The text it returns holds the credential, which is never logged.
             val statement = connection.prepareStatement("select format('alter role %I password %L', ?, ?)").use {
@@ -77,10 +83,17 @@ class AppRolePasswordCallback(
         }
     }
 
+    /** Whether the server reports this very session as TLS (`pg_stat_ssl`); false when it cannot tell. */
+    private fun isTlsSession(connection: java.sql.Connection): Boolean =
+        connection.createStatement().use {
+            it.executeQuery(TLS_SESSION_QUERY).use { rs -> rs.next() && rs.getBoolean(1) }
+        }
+
     override fun getCallbackName(): String = "AppRolePasswordCallback"
 
     private companion object {
         const val INSUFFICIENT_PRIVILEGE = "42501"
+        const val TLS_SESSION_QUERY = "select coalesce((select ssl from pg_stat_ssl where pid = pg_backend_pid()), false)"
         val PRINTABLE_ASCII = 0x20..0x7E
         const val SCRAM_ITERATIONS = 4096
         const val SALT_BYTES = 16
