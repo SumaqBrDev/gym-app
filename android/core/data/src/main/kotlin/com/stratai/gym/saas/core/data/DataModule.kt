@@ -12,6 +12,9 @@ abstract class DataModule {
     abstract fun trainingRepository(impl: RetrofitTrainingRepository): TrainingRepository
 
     @Binds
+    abstract fun trainerRepository(impl: RetrofitTrainerRepository): TrainerRepository
+
+    @Binds
     abstract fun programsRepository(impl: RetrofitProgramsRepository): ProgramsRepository
 
     @Binds

@@ -104,7 +104,7 @@ private fun ProgressPeriod.toApi() = when (this) {
     ProgressPeriod.MONTH -> ProgressPeriodKind.MONTH
 }
 
-private fun ApiProgress.toDomain() = Progress(
+internal fun ApiProgress.toDomain() = Progress(
     period = when (period.kind) {
         ProgressPeriodKind.WEEK -> ProgressPeriod.WEEK
         ProgressPeriodKind.MONTH -> ProgressPeriod.MONTH
