@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import { getGetGymQueryKey, getListGymsQueryKey, useGetGym, useUpdateGym } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
-import { errorCodeOf } from "./apiErrors";
+import { errorCodeOf } from "../../shared/api/apiErrors";
 import { CreateGymAdminButton } from "./CreateGymAdminButton";
+import { GymAdminsPanel } from "./GymAdminsPanel";
 import { GymForm } from "./GymForm";
 import { buildGymPatch } from "./gymFormRules";
 
@@ -59,6 +60,7 @@ export function GymEditPage() {
           if (Object.keys(patch).length > 0) mutation.mutate({ id, data: patch });
         }}
       />
+      <GymAdminsPanel key={gym.id} gymId={gym.id} />
     </section>
   );
 }

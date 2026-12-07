@@ -14,12 +14,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Accessible modal built on `role="dialog"` (no `<dialog>.showModal`), rendered in a portal on `document.body`.
  * Labelled, focus trapped (Tab and Shift+Tab wrap, even when focus sits on the panel or outside it), the rest of the
  * page is made `inert` while open, Escape is reported to the owner, and focus returns to the previously focused
- * element on unmount. Mount it to open, unmount it to close.
+ * element on unmount. Focus lost inside the dialog (control removed or disabled, view switch, error shown) moves back to the first control. Mount it to open, unmount it to close.
  */
 export function Dialog({ title, onEscape, children }: DialogProps) {
   const titleId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  // True while the panel holds focus only because it had no control to give it to (not because the user clicked its text).
+  const panelIsFallback = useRef(false);
   const onEscapeRef = useRef(onEscape);
   useEffect(() => {
     onEscapeRef.current = onEscape;
@@ -32,7 +34,9 @@ export function Dialog({ title, onEscape, children }: DialogProps) {
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const inerted = Array.from(document.body.children).filter((node): node is HTMLElement => node instanceof HTMLElement && node !== overlay && !node.hasAttribute("inert"));
     inerted.forEach((node) => node.setAttribute("inert", ""));
-    (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
+    const initial = panel.querySelector<HTMLElement>(FOCUSABLE);
+    panelIsFallback.current = !initial;
+    (initial ?? panel).focus();
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
@@ -68,6 +72,24 @@ export function Dialog({ title, onEscape, children }: DialogProps) {
       trigger?.focus();
     };
   }, []);
+
+  // After any render, if focus was lost (its control was removed or disabled, e.g. a pending state started or ended,
+  // an error appeared, or the view switched) move it to the first control so keyboard users are never stranded.
+  // Focus resting on the panel itself is not "lost" unless the panel only got it as a fallback and a control is back,
+  // so clicking dialog text does not pull focus away.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const active = document.activeElement;
+    const first = panel.querySelector<HTMLElement>(FOCUSABLE);
+    const lost = !(active instanceof HTMLElement) || !panel.contains(active) || active.matches(":disabled") || (active === panel && panelIsFallback.current && first !== null);
+    if (!lost) {
+      if (active !== panel) panelIsFallback.current = false;
+      return;
+    }
+    panelIsFallback.current = !first;
+    (first ?? panel).focus();
+  });
 
   return createPortal(
     <div ref={overlayRef} className="fixed inset-0 z-10 flex items-end justify-center bg-black/40 p-gutter-md md:items-center">

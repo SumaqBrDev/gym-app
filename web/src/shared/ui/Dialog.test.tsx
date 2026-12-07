@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -104,5 +104,59 @@ describe("Dialog", () => {
     await user.keyboard("{Escape}");
     expect(container).not.toHaveAttribute("inert");
     expect(screen.getByRole("button", { name: "open" })).toHaveFocus();
+  });
+
+  it("moves focus into the content when the view switches and the focused control disappears", async () => {
+    const user = userEvent.setup();
+    function Views() {
+      const [step, setStep] = useState<"form" | "done">("form");
+      return (
+        <Dialog title={step} onEscape={() => undefined}>
+          {step === "form" ? <input aria-label="name" onKeyDown={(event) => event.key === "Enter" && setStep("done")} /> : <button type="button">finish</button>}
+        </Dialog>
+      );
+    }
+    render(<Views />);
+    await user.type(screen.getByRole("textbox", { name: "name" }), "{Enter}");
+
+    expect(screen.getByRole("button", { name: "finish" })).toHaveFocus();
+  });
+  it("keeps focus on the panel when the user clicks dialog text and the dialog re-renders later", async () => {
+    const user = userEvent.setup();
+    let rerenderDialog: () => void = () => undefined;
+    function Texty() {
+      const [count, setCount] = useState(0);
+      rerenderDialog = () => setCount((value) => value + 1);
+      return (
+        <Dialog title="Texty" onEscape={() => undefined}>
+          <p>some explanation</p>
+          <button type="button">bump {count}</button>
+        </Dialog>
+      );
+    }
+    render(<Texty />);
+    await user.click(screen.getByText("some explanation"));
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    act(() => rerenderDialog());
+
+    expect(screen.getByRole("button", { name: "bump 1" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+  });
+
+  it("restores focus to the first control when a pending state ends or an error appears without a title change", async () => {
+    const user = userEvent.setup();
+    function Pending() {
+      const [state, setState] = useState<"idle" | "pending" | "failed">("idle");
+      return (
+        <Dialog title="Stable title" onEscape={() => undefined}>
+          {state === "pending" ? <p>working</p> : <button type="button" onClick={() => { setState("pending"); setTimeout(() => setState("failed"), 0); }}>send</button>}
+          {state === "failed" ? <p role="alert">failed</p> : null}
+        </Dialog>
+      );
+    }
+    render(<Pending />);
+    await user.click(screen.getByRole("button", { name: "send" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "send" })).toHaveFocus();
   });
 });

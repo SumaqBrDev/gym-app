@@ -18,7 +18,12 @@ import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.hamcrest.Matchers.containsString
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
@@ -43,6 +48,7 @@ import org.springframework.transaction.support.TransactionTemplate
 @Import(TestcontainersConfiguration::class, ProvisionUserUseCaseTest.Fakes::class)
 @AutoConfigureMockMvc
 @RecordApplicationEvents
+@ExtendWith(OutputCaptureExtension::class)
 @SpringBootTest
 class UserLifecycleEndpointsTest @Autowired constructor(
     private val mvc: MockMvc,
@@ -125,6 +131,7 @@ class UserLifecycleEndpointsTest @Autowired constructor(
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.status").value("DISABLED"))
             .andExpect(jsonPath("$.id").value(member.id.toString()))
+            .andExpect(jsonPath("$.banned").value(true))
 
         assertEquals("DISABLED", statusOf(member.id))
         assertEquals(1, changesOf(member.id))
@@ -188,17 +195,39 @@ class UserLifecycleEndpointsTest @Autowired constructor(
         val outage = seedUser(gym, "MEMBER")
 
         clerk.banResult = BanResult.NotAvailable
-        deactivate(admin, noBans.id.toString()).andExpect(status().isOk).andExpect(jsonPath("$.status").value("DISABLED"))
+        deactivate(admin, noBans.id.toString())
+            .andExpect(status().isOk).andExpect(jsonPath("$.status").value("DISABLED")).andExpect(jsonPath("$.banned").value(false))
         clerk.banResult = BanResult.Banned
         clerk.banDown = true
-        deactivate(admin, outage.id.toString()).andExpect(status().isOk).andExpect(jsonPath("$.status").value("DISABLED"))
+        deactivate(admin, outage.id.toString())
+            .andExpect(status().isOk).andExpect(jsonPath("$.status").value("DISABLED")).andExpect(jsonPath("$.banned").value(false))
 
         assertEquals("DISABLED", statusOf(noBans.id))
         assertEquals("DISABLED", statusOf(outage.id))
         // The same request, repeated once Clerk is back, re-attempts the ban.
         clerk.banDown = false
-        deactivate(admin, outage.id.toString()).andExpect(status().isOk)
+        deactivate(admin, outage.id.toString()).andExpect(status().isOk).andExpect(jsonPath("$.banned").value(true))
         assertEquals(outage.clerkId, clerk.banned.last())
+    }
+
+    @Test
+    fun `a ban that did not happen is logged at ERROR with a stable key and ids only, so it can be alerted on`(output: CapturedOutput) {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val noBans = seedUser(gym, "MEMBER")
+        val outage = seedUser(gym, "MEMBER")
+
+        clerk.banResult = BanResult.NotAvailable
+        deactivate(admin, noBans.id.toString()).andExpect(status().isOk)
+        clerk.banResult = BanResult.Banned
+        clerk.banDown = true
+        deactivate(admin, outage.id.toString()).andExpect(status().isOk)
+
+        val errors = output.all.lines().filter { " ERROR " in it }
+        assertTrue(errors.any { "identity.ban.unavailable" in it && noBans.id.toString() in it }, "no unavailable alert in: $errors")
+        assertTrue(errors.any { "identity.ban.failed" in it && outage.id.toString() in it }, "no failed alert in: $errors")
+        // Ids and the exception class only: neither the Clerk id nor the failure message is logged.
+        assertTrue(errors.none { noBans.clerkId in it || outage.clerkId in it }, "provider ids leaked: $errors")
     }
 
     // ---- DELETE /users/{id}
@@ -287,6 +316,26 @@ class UserLifecycleEndpointsTest @Autowired constructor(
         assertEquals(1, deletions(member.id).size)
         // Blocked once on the first attempt; the retry found it already blocked and announced only the removal.
         assertEquals(2, changesOf(member.id))
+    }
+
+    @Test
+    fun `when the member changes after Clerk deleted the account, the conflict says so and a retry finishes the deletion`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val member = seedUser(gym, "MEMBER")
+
+        // A concurrent request reactivates the member while Clerk is deleting the account (between the two transactions).
+        clerk.onDelete = { asSystem { jdbc.update("update app_user set status = 'ACTIVE' where id = ?", member.id) } }
+        deleteUser(admin, member.id.toString())
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("CONFLICT"))
+            .andExpect(jsonPath("$.detail").value(containsString("already deleted in the identity provider")))
+        assertEquals(2, rowsOf(member.id))
+
+        clerk.onDelete = null
+        deleteUser(admin, member.id.toString()).andExpect(status().isNoContent)
+        assertEquals(0, rowsOf(member.id))
+        assertEquals(2, clerk.deleted.size)
     }
 
     @Test

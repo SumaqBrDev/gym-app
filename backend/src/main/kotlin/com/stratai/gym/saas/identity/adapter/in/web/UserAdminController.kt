@@ -49,6 +49,19 @@ data class ManagedUserDetailResponse(
     val membershipValidUntil: LocalDate?,
 )
 
+/** Response of `POST /users/{id}:deactivate`; mirrors the `DeactivatedUser` schema: the user plus whether the identity provider banned the account. */
+data class DeactivatedUserResponse(
+    val id: UUID,
+    val username: String,
+    val displayName: String,
+    val role: Role,
+    val status: UserStatus,
+    val mustChangePassword: Boolean,
+    val trainerId: UUID?,
+    val membershipValidUntil: LocalDate?,
+    val banned: Boolean,
+)
+
 /** Response of `GET /users`; mirrors the `ManagedUserPage` schema. */
 data class ManagedUserPageResponse(val items: List<ManagedUserDetailResponse>, val total: Long, val limit: Int, val offset: Int)
 
@@ -82,7 +95,14 @@ class UserAdminController(private val manageUsers: ManageUsersUseCase, private v
     }
 
     @PostMapping("/users/{id}:deactivate")
-    fun deactivate(@PathVariable id: UUID): ManagedUserDetailResponse = lifecycle.deactivate(UserId(id)).toDetailResponse()
+    fun deactivate(@PathVariable id: UUID): DeactivatedUserResponse {
+        val result = lifecycle.deactivate(UserId(id))
+        val user = result.detail.toDetailResponse()
+        return DeactivatedUserResponse(
+            user.id, user.username, user.displayName, user.role, user.status, user.mustChangePassword,
+            user.trainerId, user.membershipValidUntil, result.banned,
+        )
+    }
 
     @DeleteMapping("/users/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

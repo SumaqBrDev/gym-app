@@ -55,6 +55,16 @@ class PlatformDashboardEndpointsTest @Autowired constructor(
 
     private class Account(val id: UUID, val clerkId: String, val username: String)
 
+    /** A global media row: a gym logo is a foreign key, so it must exist. */
+    private fun seedLogo(): UUID = checkNotNull(
+        asSystem {
+            jdbc.queryForObject(
+                "insert into media_object (storage_key, purpose, content_type, size_bytes, status) values (?, 'GYM_LOGO', 'image/png', 3, 'READY') returning id",
+                UUID::class.java, "dashboard-test/${UUID.randomUUID()}",
+            )
+        },
+    )
+
     private fun seedGym(
         timezone: String = "UTC",
         validUntil: LocalDate = LocalDate.now().plusDays(60),
@@ -220,7 +230,7 @@ class PlatformDashboardEndpointsTest @Autowired constructor(
 
     @Test
     fun `the list is ordered by validity and shows the logo, the days left and the admin logins but no one else`() {
-        val logo = UUID.randomUUID()
+        val logo = seedLogo()
         val later = seedGym(validUntil = today("UTC").plusDays(12), name = "Later")
         val sooner = seedGym(validUntil = today("UTC").plusDays(4), name = "Sooner", logo = logo)
         val admin1 = seedUser(sooner, "GYM_ADMIN")
