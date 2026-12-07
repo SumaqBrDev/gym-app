@@ -13,11 +13,18 @@ const signOut = vi.hoisted(() => vi.fn());
 vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut, clearSignOutReloadFlag: () => undefined }));
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+beforeAll(async () => {
+  server.listen({ onUnhandledFrame: "error" });
+  // The areas are lazy chunks: the first import transforms their whole module tree, which can outlast a findBy timeout when the
+  // machine is loaded. Loading them here, under the hook timeout, keeps that cost out of the assertions.
+  await Promise.all([import("../platform/PlatformHome"), import("../admin/AdminHome")]);
+}, 60_000);
 afterAll(() => server.close());
 beforeEach(() => {
   configureApi({ baseUrl: BASE, getToken: async () => "tok" });
   signOut.mockResolvedValue(true);
+  // The gym admin landing page lists members.
+  server.use(http.get(`${BASE}/users`, () => HttpResponse.json({ items: [], total: 0, limit: 20, offset: 0 })));
   // The real platform shell mounts the dashboard, which loads its metrics.
   server.use(
     http.get(`${BASE}/platform/dashboard`, () =>
@@ -75,14 +82,14 @@ describe("SessionGate routing by role", () => {
     me({ role: "GYM_ADMIN" });
     await renderGate("/");
 
-    expect(await screen.findByRole("heading", { name: "Gym settings" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();
   });
 
   it("keeps a gym admin out of /platform", async () => {
     me({ role: "GYM_ADMIN" });
     await renderGate("/platform");
 
-    expect(await screen.findByRole("heading", { name: "Gym settings" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();
   });
 
   it("keeps a superadmin out of /admin", async () => {

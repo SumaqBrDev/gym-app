@@ -6,10 +6,10 @@ import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
 import { OneTimePassword } from "../../shared/ui/OneTimePassword";
 import { TextField } from "../../shared/ui/TextField";
-import { errorCodeOf } from "./apiErrors";
+import { useNavigationGuard } from "../../shared/ui/useNavigationGuard";
+import { errorCodeOf } from "../../shared/api/apiErrors";
+import { isValidUsername } from "../../shared/username";
 
-
-const USERNAME_PATTERN = /^[a-z0-9.]{3,30}$/;
 
 export interface GymRef {
   readonly id: string;
@@ -52,7 +52,7 @@ export function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
     event.preventDefault();
     const data = { username: username.trim().toLowerCase(), displayName: displayName.trim() };
     const errors = {
-      username: USERNAME_PATTERN.test(data.username) ? undefined : t("platform.admins.usernameInvalid"),
+      username: isValidUsername(data.username) ? undefined : t("platform.admins.usernameInvalid"),
       displayName: data.displayName ? undefined : t("platform.admins.displayNameRequired"),
     };
     setFieldErrors(errors);
@@ -77,12 +77,13 @@ export function CreateGymAdminDialog({ gym, onClose }: DialogProps) {
 
   // While a request is in flight the dialog must not unmount: the one-time password would be lost.
   const busy = create.isPending || reset.isPending;
+  const backAttempted = useNavigationGuard(busy || password !== undefined);
   const dismiss = busy ? () => undefined : onClose;
 
   if (password && createdUser) {
     return (
       <Dialog title={t(create.data?.initialPassword ? "platform.admins.createdTitle" : "platform.admins.resetTitle")} onEscape={() => setCloseAttempted(true)}>
-        <OneTimePassword username={createdUser.username} password={password} closeAttempted={closeAttempted} onSaved={finish} />
+        <OneTimePassword username={createdUser.username} password={password} closeAttempted={closeAttempted || backAttempted} onSaved={finish} />
       </Dialog>
     );
   }

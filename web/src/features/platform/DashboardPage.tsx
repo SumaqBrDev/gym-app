@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { useGetPlatformDashboard } from "../../shared/api/generated/platform/platform";
 import { Button } from "../../shared/ui/Button";
-import { errorCodeOf } from "./apiErrors";
+import { errorCodeOf } from "../../shared/api/apiErrors";
 import { CreateGymAdminDialog, type GymRef } from "./CreateGymAdminButton";
 
 /** Formats a calendar day (`YYYY-MM-DD`) for display only; a malformed value is shown as received. The backend owns every expiry decision. */

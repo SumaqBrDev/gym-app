@@ -38,6 +38,16 @@ class MeEndpointTest @Autowired constructor(
 
     private fun <T> asSystem(block: () -> T): T? = TenantContextHolder.with(system) { tx.execute { block() } }
 
+    /** A global media row: a gym logo is a foreign key, so it must exist. */
+    private fun seedMedia(status: String = "READY"): UUID = checkNotNull(
+        asSystem {
+            jdbc.queryForObject(
+                "insert into media_object (storage_key, purpose, content_type, size_bytes, status) values (?, 'GYM_LOGO', 'image/png', 3, ?) returning id",
+                UUID::class.java, "me-test/${UUID.randomUUID()}", status,
+            )
+        },
+    )
+
     private fun seedGym(language: String = "pt-BR", logo: UUID? = null): UUID {
         val code = unique("g")
         return checkNotNull(
@@ -81,7 +91,7 @@ class MeEndpointTest @Autowired constructor(
 
     @Test
     fun `a gym member gets their profile, the gym branding, the gym language and their flags`() {
-        val logo = UUID.randomUUID()
+        val logo = seedMedia()
         val gym = seedGym(language = "pt-BR", logo = logo)
         val clerkUser = unique("user_")
         val id = seedUser(gym, "MEMBER", clerkUser, mustChange = true)
@@ -101,14 +111,48 @@ class MeEndpointTest @Autowired constructor(
     }
 
     @Test
-    fun `the gym branding carries only the brand and the timezone, never status, validity or another gym`() {
+    fun `the gym logo comes as a short-lived signed URL, and as null when there is none`() {
+        val withLogo = seedGym()
+        val logo = checkNotNull(
+            asSystem {
+                jdbc.queryForObject(
+                    "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status) values (?, ?, 'GYM_LOGO', 'image/png', 1000, 'READY') returning id",
+                    UUID::class.java, withLogo, "gym/$withLogo/gym_logo/${UUID.randomUUID()}",
+                )
+            },
+        )
+        asSystem { jdbc.update("update gym set logo_media_id = ? where id = ?", logo, withLogo) }
+        val member = unique("user_").also { seedUser(withLogo, "MEMBER", it) }
+        val withoutLogo = unique("user_").also { seedUser(seedGym(), "MEMBER", it) }
+
+        me(member)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.gym.logoMediaId").value(logo.toString()))
+            .andExpect(jsonPath("$.gym.logoUrl").value(org.hamcrest.Matchers.allOf(
+                org.hamcrest.Matchers.containsString("/gym/$withLogo/gym_logo/"),
+                org.hamcrest.Matchers.containsString("X-Amz-Expires=600"),
+                org.hamcrest.Matchers.containsString("X-Amz-Signature="),
+            )))
+        me(withoutLogo).andExpect(status().isOk).andExpect(jsonPath("$.gym.logoUrl").value(org.hamcrest.Matchers.nullValue()))
+    }
+
+    @Test
+    fun `a logo whose media is not completed gives no URL`() {
+        val gym = seedGym(logo = seedMedia(status = "PENDING"))
+        val member = unique("user_").also { seedUser(gym, "MEMBER", it) }
+
+        me(member).andExpect(status().isOk).andExpect(jsonPath("$.gym.logoUrl").value(org.hamcrest.Matchers.nullValue()))
+    }
+
+    @Test
+    fun `the gym branding carries only the brand, the logo and the timezone, never status, validity or another gym`() {
         val clerkUser = unique("user_")
         seedGym().also { seedUser(it, "TRAINER", clerkUser) }
         seedGym()
 
         me(clerkUser)
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.gym.length()").value(4))
+            .andExpect(jsonPath("$.gym.length()").value(5))
             .andExpect(jsonPath("$.gym.status").doesNotExist())
             .andExpect(jsonPath("$.gym.validUntil").doesNotExist())
             .andExpect(jsonPath("$.gym.id").doesNotExist())

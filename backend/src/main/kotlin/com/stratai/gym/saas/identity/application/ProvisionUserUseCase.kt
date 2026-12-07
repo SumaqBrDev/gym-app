@@ -50,6 +50,9 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     /** The username is taken in the gym (locally or in Clerk). Nothing is left behind. */
     class UsernameTaken : ProvisioningException("Username is already taken")
 
+    /** The identity provider refuses the username although it passed our format. The local row is removed on a best-effort basis; a leftover is collected by the reconciler. */
+    class UsernameRejected : ProvisioningException("The identity provider does not accept this username")
+
     /** The command is malformed; nothing was written. The message is safe to show the caller. */
     class Invalid(message: String) : ProvisioningException(message)
 
@@ -72,7 +75,7 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
  * Mirrors `tenancy.domain.Username` (design D11), which this module cannot import until tenancy exposes it.
  * A test compares the two patterns, so a change on one side fails the build until the other follows.
  */
-internal val USERNAME_FORMAT = Regex("^[a-z0-9.]{3,30}$")
+internal val USERNAME_FORMAT = Regex("^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
 
 /**
  * SHA-256 of what identifies a request apart from its key. Fields are length-prefixed, not joined with a
@@ -153,7 +156,7 @@ class ProvisionUserUseCase(
     private fun provisionValidated(command: ProvisionUserCommand): ProvisionResult {
         val username = command.username.trim().lowercase()
         if (command.role !in PROVISIONABLE_ROLES) throw ProvisioningException.Invalid("Role ${command.role} cannot be provisioned")
-        if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or dots")
+        if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or hyphens, not starting or ending with a hyphen")
         if (command.displayName.isBlank()) throw ProvisioningException.Invalid("A display name is required")
         if (command.role == Role.MEMBER && command.membershipValidUntil == null) {
             throw ProvisioningException.Invalid("A member needs a membership end date")
@@ -229,6 +232,10 @@ class ProvisionUserUseCase(
             when (result) {
                 is CreateUserResult.Created -> return link(user, result.providerUserId, password)
                 CreateUserResult.PasswordRejected -> Unit
+                CreateUserResult.UsernameRejected -> {
+                    removeLocal(user)
+                    throw ProvisioningException.UsernameRejected()
+                }
                 CreateUserResult.UsernameTaken -> if (!replaceOwnClerkUser(user)) return supersededReplay(user)
             }
         }
@@ -312,6 +319,7 @@ class ProvisionUserUseCase(
 
     /** Marks the user FAILED for the reconciler and returns the retryable error to throw. */
     private fun failed(user: AppUser, cause: Exception): ProvisioningException.Unavailable {
+        if (cause is IdentityProviderMisconfiguredException) logger.error("Provisioning of user {} failed: {}", user.id, cause.message)
         logger.warn("Provisioning of user {} failed: {}", user.id, cause.javaClass.simpleName)
         markFailedBestEffort(user)
         return ProvisioningException.Unavailable("Identity provider unavailable")

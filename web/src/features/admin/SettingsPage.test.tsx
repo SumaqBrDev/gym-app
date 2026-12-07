@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getGetMeQueryKey } from "../../shared/api/generated/identity/identity";
 import { configureApi } from "../../shared/api/mutator";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { SettingsPage } from "./SettingsPage";
@@ -37,13 +38,13 @@ function patchReplies(reply: () => Response) {
 }
 
 describe("SettingsPage", () => {
-  it("shows the branding fields, the read-only platform fields and the pending logo note", async () => {
+  it("shows the branding fields, the read-only platform fields and the logo section", async () => {
     await renderWithProviders(<SettingsPage />);
 
     expect(await screen.findByLabelText("Name")).toHaveValue("Fit Central");
     expect(screen.getByLabelText("Language")).toHaveValue("en");
     expect(screen.getByText("America/Lima")).toBeInTheDocument();
-    expect(screen.getByText(/Logo upload is coming soon/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Choose a logo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
@@ -82,5 +83,39 @@ describe("SettingsPage", () => {
     await actor.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access to this resource.");
+  });
+
+  it("adopts a change made elsewhere silently while the form is untouched, even after an earlier save", async () => {
+    patchReplies(() => {
+      current = { name: "Fit Central 2", locale: "en" };
+      return HttpResponse.json({});
+    });
+    const { queryClient } = await renderWithProviders(<SettingsPage />);
+    const actor = userEvent.setup();
+    await actor.type(await screen.findByLabelText("Name"), " 2");
+    await actor.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Changes saved.")).toBeInTheDocument();
+
+    current = { name: "Renamed by Bea", locale: "en" };
+    await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Renamed by Bea"));
+    expect(screen.queryByText(/updated elsewhere/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the edit in progress and offers a reload when the gym changed elsewhere meanwhile", async () => {
+    const bodies = patchReplies(() => HttpResponse.json({}));
+    const { queryClient } = await renderWithProviders(<SettingsPage />);
+    const actor = userEvent.setup();
+    await actor.type(await screen.findByLabelText("Name"), " mine");
+    current = { name: "Renamed by Bea", locale: "en" };
+    await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+
+    expect(await screen.findByText(/updated elsewhere/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Fit Central mine");
+    await actor.click(screen.getByRole("button", { name: "Reload" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Renamed by Bea");
+    expect(screen.queryByText(/updated elsewhere/)).not.toBeInTheDocument();
+    expect(bodies).toHaveLength(0);
   });
 });
