@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.stratai.gym.saas.core.data.BodyField
@@ -208,7 +209,7 @@ private fun PhotoCell(photo: Photo, onError: (String) -> Unit, onDelete: () -> U
 }
 
 /**
- * The picture is cached under [cacheKey], which is built from the media id: the signed URL changes on every load and
+ * The picture is cached in memory only (never on disk, it is private) under [cacheKey], which is built from the media id: the signed URL changes on every load and
  * must never be the key. A load error asks the view model for fresh URLs, once. Nothing here logs the URL.
  */
 @Composable
@@ -218,7 +219,8 @@ private fun CachedImage(url: String?, cacheKey: String, description: String, onE
         ImageRequest.Builder(context)
             .data(url)
             .memoryCacheKey(cacheKey)
-            .diskCacheKey(cacheKey)
+            // Private pictures live in memory only: nothing of them is written to the unencrypted disk cache.
+            .diskCachePolicy(CachePolicy.DISABLED)
             .crossfade(true)
             .build()
     }

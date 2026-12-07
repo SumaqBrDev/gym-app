@@ -12,13 +12,17 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
 /**
  * Holds the view models of the signed-in member's screens. It lives as long as the activity, so they survive rotation,
  * but it belongs to one member at a time: another member asking for a store, or [clear] on sign-out, destroys every
- * view model of the previous one, so no data of a member can linger in memory or be shown to the next.
+ * view model of the previous one, so no data of a member can linger in memory or be shown to the next. The image
+ * caches are wiped at the same moments, because private photos and avatars would otherwise outlive the session.
  */
-class MemberViewModelStores : ViewModel() {
+@HiltViewModel
+class MemberViewModelStores @Inject constructor(private val imageCaches: ImageCacheCleaner) : ViewModel() {
     private var memberId: String? = null
     private var store: ViewModelStore? = null
     private val retired = mutableListOf<ViewModelStore>()
@@ -38,16 +42,23 @@ class MemberViewModelStores : ViewModel() {
 
     /** Destroys the view models of every member that is no longer the current one. */
     fun releaseRetired() {
+        if (retired.isEmpty()) return
+        destroyRetired()
+        imageCaches.clear()
+    }
+
+    private fun destroyRetired() {
         retired.forEach { it.clear() }
         retired.clear()
     }
 
     /** Destroys the view models of every member, current or retired. */
     fun clear() {
-        releaseRetired()
+        destroyRetired()
         store?.clear()
         store = null
         memberId = null
+        imageCaches.clear()
     }
 
     override fun onCleared() = clear()
