@@ -59,6 +59,13 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         )
     }
 
+    override fun findActiveMembersOfTrainer(gymId: GymId, trainerId: UserId, limit: Int): List<UserDetail> = jdbc.query(
+        "$DETAIL_SELECT where u.gym_id = ? and u.role = 'MEMBER' and u.status = 'ACTIVE' and m.trainer_id = ? " +
+            "order by u.display_name, u.username, u.id limit ?",
+        { rs, _ -> rs.toDetail() },
+        gymId.value, trainerId.value, limit,
+    )
+
     override fun count(gymId: GymId, filter: UserFilter): Long {
         val (where, args) = filterClause(gymId, filter)
         return checkNotNull(jdbc.queryForObject("select count(*) from app_user u where $where", Long::class.java, *args))

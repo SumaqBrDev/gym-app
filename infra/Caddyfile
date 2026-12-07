@@ -1,0 +1,27 @@
+# Production reverse proxy for the REST API only. TLS is automatic (Let's Encrypt) once {$API_DOMAIN} resolves to this host.
+# The web app is hosted on Netlify (web/netlify.toml, infra/DEPLOY.md); it calls this API cross-origin and the backend
+# CORS allow-list (CLERK_ALLOWED_PARTIES) admits its origin.
+# The API is on its own host, not a /api prefix: the generated clients (web fetch, Retrofit) address operations by
+# absolute path (/me, /platform/gyms, ...), and Retrofit drops a base-URL path prefix for such paths.
+# Required environment (see infra/compose.prod.yml): API_DOMAIN.
+
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		# JSON only: nothing here may be rendered or framed.
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+	}
+
+	# The actuator health endpoint is for the container healthcheck on the internal network, not the internet.
+	@actuator path /actuator /actuator/*
+	respond @actuator 404
+
+	reverse_proxy backend:8080 {
+		health_uri /actuator/health
+		health_interval 10s
+	}
+}

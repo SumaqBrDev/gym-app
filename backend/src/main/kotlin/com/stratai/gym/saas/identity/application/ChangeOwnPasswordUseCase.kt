@@ -16,7 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate
  * current password first, so a hijacked session cannot lock the owner out. Clerk judges the new
  * password (length, breach list); only when it accepts does the local flag clear, so a rejected password leaves
  * the user exactly where they were. The Clerk call runs outside any transaction (see [CoordinatorUseCase]).
- * The password is never logged.
+ * The attempts are limited per caller ([PasswordChangeLimiter]). The password is never logged.
  */
 @Service
 @CoordinatorUseCase
@@ -26,6 +26,7 @@ class ChangeOwnPasswordUseCase(
     private val identity: IdentityProvider,
     private val events: ApplicationEventPublisher,
     private val tx: TransactionTemplate,
+    private val limiter: PasswordChangeLimiter,
 ) {
     fun changePassword(currentPassword: String, newPassword: String) {
         if (currentPassword.length !in 1..MAX_LENGTH || newPassword.length > MAX_LENGTH) {
@@ -34,6 +35,8 @@ class ChangeOwnPasswordUseCase(
         // Clerk's own minimum is the binding rule; checking it here only spares a round trip for the obvious case.
         if (newPassword.length < MIN_LENGTH) throw PasswordException.PasswordRejected("The password must have at least $MIN_LENGTH characters")
         val callerId = TenantContextHolder.require().userId ?: throw PasswordException.NotAllowed()
+        // Every attempt counts, wrong current passwords included: that is what the limit protects.
+        limiter.acquire(callerId)
         // The version read here fences the final write: an admin reset in between bumps it (see [ResetPasswordUseCase]).
         val user = tx.execute { users.findById(callerId) } ?: throw PasswordException.AccountNotActive()
         val providerUserId = user.clerkUserId ?: throw PasswordException.AccountNotActive()
