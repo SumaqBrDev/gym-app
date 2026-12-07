@@ -36,7 +36,7 @@ enum class UploadStage { PREPARING, UPLOADING, SAVING }
 data class UploadState(val stage: UploadStage, val progress: Float = 0f)
 
 /** One-off feedback for the screen to show and dismiss. */
-enum class BodyMessage { SAVED, MEMBERSHIP_EXPIRED, NETWORK, SERVER, TOO_MANY_UPLOADS, PHOTO_TOO_LARGE, PHOTO_UNREADABLE, FAILED }
+enum class BodyMessage { SAVED, MEMBERSHIP_EXPIRED, NETWORK, SERVER, TOO_MANY_UPLOADS, PHOTO_TOO_LARGE, PHOTO_UNREADABLE, PHOTO_UNPROCESSABLE, FILE_REJECTED, UPLOAD_EXPIRED, UPLOAD_INCOMPLETE, FAILED }
 
 data class BodyUiState(
     val status: BodyStatus = BodyStatus.LOADING,
@@ -70,7 +70,10 @@ class BodyViewModel @Inject constructor(
     private val mutable = MutableStateFlow(BodyUiState())
     val state: StateFlow<BodyUiState> = mutable.asStateFlow()
 
-    /** Pictures whose signed URL was already refreshed after a load error, so a broken one cannot loop. */
+    /**
+     * Pictures whose signed URL was already refreshed after a load error, so a broken one cannot loop. A full
+     * [refresh] or a reload that was not caused by a load error empties it: URLs expire again, so a picture may ask again.
+     */
     private val refreshed = mutableSetOf<String>()
 
     init {
@@ -88,6 +91,7 @@ class BodyViewModel @Inject constructor(
             return
         }
         if (mutable.value.status == BodyStatus.FAILED) mutable.update { it.copy(status = BodyStatus.LOADING) }
+        refreshed.clear()
         viewModelScope.launch {
             when (val body = repository.body(member)) {
                 is DataResult.Success -> mutable.update { current ->
@@ -100,9 +104,12 @@ class BodyViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadPhotos(member: String) {
+    private suspend fun loadPhotos(member: String, afterImageError: Boolean = false) {
         val photos = repository.photos(member)
-        if (photos is DataResult.Success) mutable.update { it.copy(photos = photos.value.items, photosTruncated = photos.value.truncated) }
+        if (photos is DataResult.Success) {
+            if (!afterImageError) refreshed.clear()
+            mutable.update { it.copy(photos = photos.value.items, photosTruncated = photos.value.truncated) }
+        }
     }
 
     fun onInput(field: BodyField, text: String) = mutable.update { current ->
@@ -183,6 +190,7 @@ class BodyViewModel @Inject constructor(
                     is PrepareResult.Ready -> prepared.image
                     PrepareResult.TooLarge -> return@launch showMessage(BodyMessage.PHOTO_TOO_LARGE)
                     PrepareResult.Unreadable -> return@launch showMessage(BodyMessage.PHOTO_UNREADABLE)
+                    PrepareResult.TooLargeToProcess -> return@launch showMessage(BodyMessage.PHOTO_UNPROCESSABLE)
                 }
                 try {
                     mutable.update { it.copy(upload = UploadState(UploadStage.UPLOADING)) }
@@ -228,7 +236,7 @@ class BodyViewModel @Inject constructor(
             if (mediaId == mutable.value.saved?.avatarMediaId) {
                 (repository.body(member) as? DataResult.Success)?.let { body -> mutable.update { it.copy(saved = body.value) } }
             } else {
-                loadPhotos(member)
+                loadPhotos(member, afterImageError = true)
             }
         }
     }
@@ -249,5 +257,9 @@ private fun FailureReason.toMessage() = when (this) {
     FailureReason.NETWORK -> BodyMessage.NETWORK
     FailureReason.SERVER -> BodyMessage.SERVER
     FailureReason.TOO_MANY_PENDING_UPLOADS -> BodyMessage.TOO_MANY_UPLOADS
-    FailureReason.LOG_DATE_NOT_ALLOWED, FailureReason.CONFLICT, FailureReason.OTHER -> BodyMessage.FAILED
+    FailureReason.PAYLOAD_TOO_LARGE -> BodyMessage.PHOTO_TOO_LARGE
+    FailureReason.BAD_REQUEST -> BodyMessage.FILE_REJECTED
+    FailureReason.UPLOAD_LINK_EXPIRED -> BodyMessage.UPLOAD_EXPIRED
+    FailureReason.CONFLICT -> BodyMessage.UPLOAD_INCOMPLETE
+    FailureReason.LOG_DATE_NOT_ALLOWED, FailureReason.OTHER -> BodyMessage.FAILED
 }

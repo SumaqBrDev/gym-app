@@ -114,5 +114,9 @@
     <string name="body_message_too_many_uploads">Hay demasiadas subidas pendientes. Espera unos minutos e inténtalo de nuevo.</string>
     <string name="body_message_photo_too_large">Esa foto es demasiado grande, incluso después de reducirla.</string>
     <string name="body_message_photo_unreadable">No se pudo leer ese archivo como una foto.</string>
+    <string name="body_message_photo_unprocessable">Esa foto es demasiado grande para que este dispositivo la procese. Elige una más pequeña.</string>
+    <string name="body_message_file_rejected">El servidor no aceptó ese archivo. Elige otra foto.</string>
+    <string name="body_message_upload_expired">El enlace de subida venció. Inténtalo de nuevo.</string>
+    <string name="body_message_upload_incomplete">La subida no terminó. Inténtalo de nuevo.</string>
     <string name="body_message_failed">No funcionó. Inténtalo de nuevo.</string>
 </resources>

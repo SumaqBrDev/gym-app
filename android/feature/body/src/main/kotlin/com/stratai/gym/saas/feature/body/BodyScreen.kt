@@ -155,6 +155,10 @@ private fun Message(message: BodyMessage, onDismiss: () -> Unit) {
         BodyMessage.TOO_MANY_UPLOADS -> R.string.body_message_too_many_uploads
         BodyMessage.PHOTO_TOO_LARGE -> R.string.body_message_photo_too_large
         BodyMessage.PHOTO_UNREADABLE -> R.string.body_message_photo_unreadable
+        BodyMessage.PHOTO_UNPROCESSABLE -> R.string.body_message_photo_unprocessable
+        BodyMessage.FILE_REJECTED -> R.string.body_message_file_rejected
+        BodyMessage.UPLOAD_EXPIRED -> R.string.body_message_upload_expired
+        BodyMessage.UPLOAD_INCOMPLETE -> R.string.body_message_upload_incomplete
         BodyMessage.FAILED -> R.string.body_message_failed
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

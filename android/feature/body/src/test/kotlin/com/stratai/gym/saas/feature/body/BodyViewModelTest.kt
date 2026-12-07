@@ -270,4 +270,47 @@ class BodyViewModelTest {
         assertFalse(File(image.file.path).exists())
         assertTrue(repository.added.isEmpty())
     }
+
+    @Test
+    fun `a url that expires again after a refresh is refreshed again`() {
+        val vm = loaded()
+        vm.onImageError("media-p1")
+        val afterFirst = repository.photoCalls
+        vm.onImageError("media-p1")
+        assertEquals(afterFirst, repository.photoCalls)
+
+        vm.refresh()
+        val afterRefresh = repository.photoCalls
+        vm.onImageError("media-p1")
+
+        assertEquals(afterRefresh + 1, repository.photoCalls)
+    }
+
+    @Test
+    fun `a picture too big to process has its own message and uploads nothing`() {
+        val vm = loaded()
+        preparer.result = PrepareResult.TooLargeToProcess
+        vm.addPhoto("content://picked/1")
+        assertEquals(BodyMessage.PHOTO_UNPROCESSABLE, vm.state.value.message)
+        assertTrue(uploader.uploads.isEmpty())
+    }
+
+    @Test
+    fun `upload failures map to specific messages`() {
+        val vm = loaded()
+        val expected = listOf(
+            FailureReason.PAYLOAD_TOO_LARGE to BodyMessage.PHOTO_TOO_LARGE,
+            FailureReason.BAD_REQUEST to BodyMessage.FILE_REJECTED,
+            FailureReason.UPLOAD_LINK_EXPIRED to BodyMessage.UPLOAD_EXPIRED,
+            FailureReason.CONFLICT to BodyMessage.UPLOAD_INCOMPLETE,
+        )
+        expected.forEach { (reason, message) ->
+            preparer.result = PrepareResult.Ready(tempImage())
+            uploader.result = DataResult.Failure(reason)
+            vm.dismissMessage()
+            vm.addPhoto("content://picked/1")
+            assertEquals(reason.name, message, vm.state.value.message)
+        }
+        assertTrue(repository.added.isEmpty())
+    }
 }

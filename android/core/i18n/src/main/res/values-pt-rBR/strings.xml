@@ -114,5 +114,9 @@
     <string name="body_message_too_many_uploads">Há envios demais pendentes. Aguarde alguns minutos e tente novamente.</string>
     <string name="body_message_photo_too_large">Essa foto é grande demais, mesmo depois de reduzida.</string>
     <string name="body_message_photo_unreadable">Não foi possível ler esse arquivo como foto.</string>
+    <string name="body_message_photo_unprocessable">Essa foto é grande demais para este dispositivo processar. Escolha uma menor.</string>
+    <string name="body_message_file_rejected">O servidor não aceitou esse arquivo. Escolha outra foto.</string>
+    <string name="body_message_upload_expired">O link de envio expirou. Tente novamente.</string>
+    <string name="body_message_upload_incomplete">O envio não foi concluído. Tente novamente.</string>
     <string name="body_message_failed">Não funcionou. Tente novamente.</string>
 </resources>

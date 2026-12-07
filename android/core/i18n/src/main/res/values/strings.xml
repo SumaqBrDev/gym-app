@@ -114,5 +114,9 @@
     <string name="body_message_too_many_uploads">Too many uploads are still pending. Wait a few minutes and try again.</string>
     <string name="body_message_photo_too_large">That photo is too large, even after shrinking it.</string>
     <string name="body_message_photo_unreadable">That file could not be read as a photo.</string>
+    <string name="body_message_photo_unprocessable">That photo is too big for this device to process. Pick a smaller one.</string>
+    <string name="body_message_file_rejected">The server did not accept that file. Pick another photo.</string>
+    <string name="body_message_upload_expired">The upload link expired. Try again.</string>
+    <string name="body_message_upload_incomplete">The upload did not finish. Try again.</string>
     <string name="body_message_failed">That did not work. Try again.</string>
 </resources>

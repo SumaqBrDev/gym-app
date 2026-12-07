@@ -9,7 +9,6 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -27,7 +26,7 @@ import okio.source
 class PreparedImage(val file: File, val sizeBytes: Long)
 
 interface MediaUploader {
-    /** Announces, uploads and completes. Success carries the media id. [onProgress] goes from 0 to 1 while the bytes go out. */
+    /** Announces, uploads and completes. Success carries the media id. [onProgress] goes from 0 to 1 and counts the bytes written to the request sink (buffered by OkHttp), so it can run slightly ahead of the network. */
     suspend fun upload(memberId: String, purpose: UploadPurpose, image: PreparedImage, onProgress: (Float) -> Unit = {}): DataResult<String>
 }
 
@@ -64,27 +63,27 @@ class HttpMediaUploader @Inject constructor(
     /** Sends exactly the signed [headers] and nothing else of ours. Null means the object is stored. */
     private suspend fun put(url: String, headers: Map<String, String>, image: PreparedImage, onProgress: (Float) -> Unit): FailureReason? {
         val request = Request.Builder().url(url).put(FileBody(image, onProgress)).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
-        return try {
-            suspendCancellableCoroutine { continuation ->
-                val call = client.newCall(request)
-                continuation.invokeOnCancellation { call.cancel() }
-                call.enqueue(object : Callback {
-                    override fun onFailure(call: Call, e: IOException) = continuation.resume(FailureReason.NETWORK)
+        return suspendCancellableCoroutine { continuation ->
+            val call = client.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                // A transport failure arrives here, never as a throw from the call, so no try/catch is needed around it.
+                override fun onFailure(call: Call, e: IOException) = continuation.resume(FailureReason.NETWORK)
 
-                    override fun onResponse(call: Call, response: Response) {
-                        val status = response.use { it.code }
-                        continuation.resume(
-                            when {
-                                status in 200..299 -> null
-                                status >= 500 -> FailureReason.SERVER
-                                else -> FailureReason.OTHER
-                            },
-                        )
-                    }
-                })
-            }
-        } catch (e: IOException) {
-            FailureReason.NETWORK
+                override fun onResponse(call: Call, response: Response) {
+                    val status = response.use { it.code }
+                    continuation.resume(
+                        when {
+                            status in 200..299 -> null
+                            status == 403 -> FailureReason.UPLOAD_LINK_EXPIRED
+                            status == 413 -> FailureReason.PAYLOAD_TOO_LARGE
+                            status == 400 -> FailureReason.BAD_REQUEST
+                            status >= 500 -> FailureReason.SERVER
+                            else -> FailureReason.OTHER
+                        },
+                    )
+                }
+            })
         }
     }
 }

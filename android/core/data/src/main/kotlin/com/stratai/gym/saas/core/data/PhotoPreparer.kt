@@ -6,14 +6,16 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 
 sealed interface PrepareResult {
@@ -24,6 +26,9 @@ sealed interface PrepareResult {
 
     /** The picker's content could not be read as a picture. */
     data object Unreadable : PrepareResult
+
+    /** The device ran out of memory decoding or encoding it: a picture this big cannot be processed here. */
+    data object TooLargeToProcess : PrepareResult
 }
 
 /** Turns a picked picture into a JPEG that fits the limit of [UploadPurpose]. */
@@ -41,48 +46,56 @@ class AndroidPhotoPreparer @Inject constructor(@ApplicationContext private val c
     override suspend fun prepare(source: String, purpose: UploadPurpose): PrepareResult = withContext(Dispatchers.IO) {
         val directory = File(context.cacheDir, "uploads").apply { mkdirs() }
         directory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > STALE_MILLIS }?.forEach { it.delete() }
-        val target = File.createTempFile("photo", ".jpg", directory)
-        try {
-            val oriented = decode(Uri.parse(source)) ?: return@withContext PrepareResult.Unreadable.also { target.delete() }
-            val result = ImageFitter.fit(MediaLimits.maxBytes(purpose), maxOf(oriented.width, oriented.height)) { edge, quality ->
-                encode(oriented, edge, quality, target)
+        val job = coroutineContext.job
+        // The temp file goes away on every exit, cancellation included, unless the result hands it to the caller.
+        withTempFile(File.createTempFile("photo", ".jpg", directory)) { temp ->
+            try {
+                val oriented = decode(Uri.parse(source)) ?: return@withTempFile PrepareResult.Unreadable
+                try {
+                    val target = temp.file
+                    val encoder = JpegEncoder { edge, quality -> encode(oriented, edge, quality, target) }
+                    when (val result = ImageFitter.fit(MediaLimits.maxBytes(purpose), maxOf(oriented.width, oriented.height), encoder.cancellableBy(job))) {
+                        is FitResult.Fitted -> PrepareResult.Ready(PreparedImage(temp.handOver(), result.sizeBytes))
+                        FitResult.TooLarge -> PrepareResult.TooLarge
+                        FitResult.Unreadable -> PrepareResult.Unreadable
+                    }
+                } finally {
+                    oriented.recycle()
+                }
+            } catch (e: IOException) {
+                PrepareResult.Unreadable
+            } catch (e: SecurityException) {
+                PrepareResult.Unreadable
+            } catch (e: OutOfMemoryError) {
+                PrepareResult.TooLargeToProcess
             }
-            oriented.recycle()
-            when (result) {
-                is FitResult.Fitted -> PrepareResult.Ready(PreparedImage(target, result.sizeBytes))
-                FitResult.TooLarge -> PrepareResult.TooLarge.also { target.delete() }
-                FitResult.Unreadable -> PrepareResult.Unreadable.also { target.delete() }
-            }
-        } catch (e: CancellationException) {
-            target.delete()
-            throw e
-        } catch (e: IOException) {
-            target.delete()
-            PrepareResult.Unreadable
-        } catch (e: SecurityException) {
-            target.delete()
-            PrepareResult.Unreadable
-        } catch (e: OutOfMemoryError) {
-            target.delete()
-            PrepareResult.TooLarge
         }
     }
 
-    /** Decodes at most about [START_EDGE] pixels on the long side, upright. Null when the content is not a picture. */
+    /**
+     * Decodes upright with the long edge at [ImageSampling.TARGET_EDGE] or under, whatever the picture's size. Pictures
+     * that cannot have transparency (JPEG) decode as RGB_565, half the memory. Null when the content is not a picture.
+     */
     private fun decode(uri: Uri): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= START_EDGE) sample *= 2
-        val decoded = context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: return null
-        val orientation = context.contentResolver.openInputStream(uri)?.use {
-            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-        } ?: ExifInterface.ORIENTATION_NORMAL
-        val matrix = matrixFor(orientation) ?: return decoded
-        return Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also { if (it !== decoded) decoded.recycle() }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = ImageSampling.sampleSize(bounds.outWidth, bounds.outHeight)
+            if (bounds.outMimeType == "image/jpeg") inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+        val oriented = try {
+            val orientation = context.contentResolver.openInputStream(uri)?.use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            } ?: ExifInterface.ORIENTATION_NORMAL
+            matrixFor(orientation)?.let { Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, it, true) } ?: decoded
+        } catch (t: Throwable) {
+            decoded.recycle()
+            throw t
+        }
+        if (oriented !== decoded) decoded.recycle()
+        return oriented
     }
 
     private fun matrixFor(orientation: Int): Matrix? = Matrix().takeIf {
@@ -99,23 +112,25 @@ class AndroidPhotoPreparer @Inject constructor(@ApplicationContext private val c
         true
     }
 
-    /** Writes [source] scaled to [edge] on a white background as JPEG, and returns the file size. */
+    /** Writes [source] scaled to [edge] on a white background as JPEG, and returns the file size. No intermediate bitmap is made. */
     private fun encode(source: Bitmap, edge: Int, quality: Int, target: File): Long? {
         val scale = minOf(1f, edge.toFloat() / maxOf(source.width, source.height))
         val width = maxOf(1, (source.width * scale).toInt())
         val height = maxOf(1, (source.height * scale).toInt())
         val flat = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(flat).apply {
-            drawColor(Color.WHITE)
-            drawBitmap(Bitmap.createScaledBitmap(source, width, height, true), 0f, 0f, null)
+        try {
+            Canvas(flat).apply {
+                drawColor(Color.WHITE)
+                drawBitmap(source, null, Rect(0, 0, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            val written = target.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+            return target.length().takeIf { written }
+        } finally {
+            flat.recycle()
         }
-        val written = target.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, quality, it) }
-        flat.recycle()
-        return target.length().takeIf { written }
     }
 
     private companion object {
-        const val START_EDGE = 2560
         const val STALE_MILLIS = 60L * 60 * 1000
     }
 }

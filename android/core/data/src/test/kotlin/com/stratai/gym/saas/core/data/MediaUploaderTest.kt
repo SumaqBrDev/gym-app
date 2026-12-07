@@ -106,7 +106,7 @@ class MediaUploaderTest {
 
         val result = uploader().upload(member, UploadPurpose.PROGRESS_PHOTO, PreparedImage(file, bytes.size.toLong()))
 
-        assertEquals(DataResult.Failure(FailureReason.OTHER), result)
+        assertEquals(DataResult.Failure(FailureReason.UPLOAD_LINK_EXPIRED), result)
         assertEquals(2, server.requestCount)
     }
 
@@ -116,6 +116,26 @@ class MediaUploaderTest {
         server.enqueue(MockResponse.Builder().code(200).build())
         server.enqueue(problem(409, "CONFLICT"))
         assertEquals(DataResult.Failure(FailureReason.CONFLICT), uploader().upload(member, UploadPurpose.PROGRESS_PHOTO, PreparedImage(file, bytes.size.toLong())))
+    }
+
+    @Test
+    fun `an announcement over the size limit is told apart`() = runTest {
+        server.enqueue(problem(413, "PAYLOAD_TOO_LARGE"))
+        assertEquals(DataResult.Failure(FailureReason.PAYLOAD_TOO_LARGE), uploader().upload(member, UploadPurpose.PROGRESS_PHOTO, PreparedImage(file, 10)))
+    }
+
+    @Test
+    fun `an announcement the server finds invalid is a rejected file`() = runTest {
+        server.enqueue(problem(400, "VALIDATION_FAILED"))
+        assertEquals(DataResult.Failure(FailureReason.BAD_REQUEST), uploader().upload(member, UploadPurpose.PROGRESS_PHOTO, PreparedImage(file, 10)))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `storage refusing the size or the file on put is told apart`() = runTest {
+        server.enqueue(created())
+        server.enqueue(MockResponse.Builder().code(413).build())
+        assertEquals(DataResult.Failure(FailureReason.PAYLOAD_TOO_LARGE), uploader().upload(member, UploadPurpose.PROGRESS_PHOTO, PreparedImage(file, bytes.size.toLong())))
     }
 
     @Test

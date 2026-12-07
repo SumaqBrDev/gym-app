@@ -18,6 +18,15 @@ enum class FailureReason {
     /** The server refused because of the state it is in (409), e.g. completing an upload whose file never arrived. */
     CONFLICT,
 
+    /** The file is over the size the server accepts (413). */
+    PAYLOAD_TOO_LARGE,
+
+    /** The server found the request invalid (400), e.g. a file it does not accept. */
+    BAD_REQUEST,
+
+    /** Storage refused the signed upload (403): the link is no longer valid, ask for a new one. */
+    UPLOAD_LINK_EXPIRED,
+
     /** The server answered with a 5xx: not the member's doing, worth retrying later. */
     SERVER,
     OTHER,
