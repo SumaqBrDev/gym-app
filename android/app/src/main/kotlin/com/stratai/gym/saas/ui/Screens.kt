@@ -53,7 +53,7 @@ import com.stratai.gym.saas.core.network.session.BlockReason
 /** Chooses the screen for the current session; the session manager owns every routing decision. */
 @Composable
 fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit) {
-    ForgetMemberOnSignOut((session as? AppSession.Ready)?.profile?.takeIf { it.role == Role.MEMBER }?.userId)
+    ForgetMemberOnSignOut((session as? AppSession.Ready)?.profile?.userId)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (session) {
             AppSession.Starting -> Centered { CircularProgressIndicator() }
@@ -62,11 +62,10 @@ fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit) {
             AppSession.LoadFailed -> MessageScreen(R.string.load_failed_title, R.string.load_failed_body, R.string.retry, onRetry)
             is AppSession.WebOnly -> MessageScreen(R.string.web_only_title, R.string.web_only_body, R.string.sign_out, onSignOut)
             is AppSession.Blocked -> MessageScreen(R.string.blocked_title, session.reason.message(), R.string.sign_out, onSignOut)
+            // Member and trainer sessions both keep their view models in a store of their own user id.
             is AppSession.Ready ->
-                if (session.profile.role == Role.MEMBER) {
-                    MemberScope(session.profile.userId) { MemberScaffold(session.profile, onSignOut) }
-                } else {
-                    PlaceholderHome(session.profile, onSignOut)
+                MemberScope(session.profile.userId) {
+                    if (session.profile.role == Role.TRAINER) TrainerScaffold(session.profile, onSignOut) else MemberScaffold(session.profile, onSignOut)
                 }
         }
     }
@@ -218,14 +217,5 @@ fun BrandBar(profile: Profile, onSignOut: () -> Unit) {
         }
         Text(profile.gymName.orEmpty(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         TextButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out)) }
-    }
-}
-
-/** Trainers have no screens yet: the branding and a signed-in notice until their feature lands. */
-@Composable
-fun PlaceholderHome(profile: Profile, onSignOut: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        BrandBar(profile, onSignOut)
-        Centered { Text(stringResource(R.string.home_placeholder)) }
     }
 }

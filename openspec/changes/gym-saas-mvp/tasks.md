@@ -208,8 +208,10 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 18: Android trainer (PR 18)
 
-- [ ] 18.1 `:feature:trainer` member list with monthly progress
-- [ ] 18.2 Assign program to member; member progress detail view
+- [x] 18.1 `:feature:trainer` member list with monthly progress
+  - Note: replaces the trainer placeholder; the list shows each assigned member's percent or NO_PROGRAM / NO_PLAN state for the month, a client-side search, a refresh button, an empty state and error/retry. Also fixes the generated client sending `include=MONTHLY_PROGRESS` instead of `monthlyProgress` (enum query values are now sent by their wire value).
+- [x] 18.2 Assign program to member; member progress detail view
+  - Note: the member detail shows progress (week/month), today's workout read-only and the programs (Trainer/Self/Active). "Assign a program" reuses the program builder from `:feature:programs`, now aimed at a target member and limited to TRAINER programs (trainers create, edit and delete only those; they cannot set the active program). Create has no `Idempotency-Key`, so a network/5xx failure warns that the program may exist already. Body data and photos for trainers are not in the app yet (the API allows trainer read); Compose UI is untested on the JVM.
 
 ## Phase 19: Hardening (PR 19)
 
