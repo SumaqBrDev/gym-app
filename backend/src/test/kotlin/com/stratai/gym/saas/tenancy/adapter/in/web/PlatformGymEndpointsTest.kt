@@ -212,7 +212,7 @@ class PlatformGymEndpointsTest @Autowired constructor(
         val id = createGym(createBody(code))
         val until = LocalDate.now().plusDays(400)
 
-        call(superadmin, patch("/platform/gyms/$id"), """{"code":"hijacked","name":"Renamed","language":"es","timezone":"America/Lima","validUntil":"$until"}""")
+        call(superadmin, patch("/platform/gyms/$id"), """{"name":"Renamed","language":"es","timezone":"America/Lima","validUntil":"$until"}""")
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(code))
             .andExpect(jsonPath("$.name").value("Renamed"))
@@ -223,6 +223,72 @@ class PlatformGymEndpointsTest @Autowired constructor(
         assertEquals("es", stored["language"])
         assertEquals("America/Lima", stored["timezone"])
         assertEquals(until.toString(), stored["valid_until"].toString())
+    }
+
+    @Test
+    fun `an update naming the code, the status or any unknown property is rejected and changes nothing`() {
+        val id = createGym()
+
+        listOf("""{"code":"hijacked","name":"Renamed"}""", """{"status":"INACTIVE"}""", """{"name":"Renamed","color":"red"}""").forEach { body ->
+            call(superadmin, patch("/platform/gyms/$id"), body).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+
+        assertEquals("Fit Central", row(id)["name"])
+        assertEquals("ACTIVE", row(id)["status"])
+    }
+
+    private fun seedMedia(gym: UUID?, purpose: String = "GYM_LOGO", status: String = "READY"): UUID = checkNotNull(
+        asSystem {
+            jdbc.queryForObject(
+                "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status) values (?, ?, ?, 'image/png', 1000, ?) returning id",
+                UUID::class.java, gym, "seed/${UUID.randomUUID()}", purpose, status,
+            )
+        },
+    )
+
+    @Test
+    fun `the superadmin links a completed logo that belongs to that gym`() {
+        val gym = createGym()
+        val logo = seedMedia(gym)
+
+        call(superadmin, patch("/platform/gyms/$gym"), """{"logoMediaId":"$logo"}""")
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.logoMediaId").value(logo.toString()))
+
+        assertEquals(logo, checkNotNull(asSystem { jdbc.queryForObject("select logo_media_id from gym where id = ?", UUID::class.java, gym) }))
+    }
+
+    @Test
+    fun `a logo of another gym, a pending one, one of another purpose or an unknown one is refused with 400`() {
+        val gym = createGym()
+        val other = createGym()
+
+        listOf(seedMedia(other), seedMedia(gym, status = "PENDING"), seedMedia(gym, purpose = "AVATAR"), seedMedia(null, purpose = "EXERCISE_MEDIA"), UUID.randomUUID())
+            .forEach { media ->
+                call(superadmin, patch("/platform/gyms/$gym"), """{"logoMediaId":"$media"}""")
+                    .andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            }
+
+        assertEquals(null, asSystem { jdbc.queryForObject("select logo_media_id from gym where id = ?", UUID::class.java, gym) })
+    }
+
+    @Test
+    fun `a null property is treated as absent`() {
+        val id = createGym()
+
+        call(superadmin, patch("/platform/gyms/$id"), """{"name":null,"language":"es"}""").andExpect(status().isOk)
+
+        assertEquals("Fit Central", row(id)["name"])
+        assertEquals("es", row(id)["language"])
+    }
+
+    @Test
+    fun `a superadmin who must still change the password is refused on the platform paths`() {
+        val pending = seedUser(null, "SUPERADMIN")
+        asSystem { jdbc.update("update app_user set must_change_password = true where id = ?", pending.id) }
+
+        call(pending, get("/platform/gyms")).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"))
+        call(pending, post("/platform/gyms"), createBody()).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"))
     }
 
     @Test

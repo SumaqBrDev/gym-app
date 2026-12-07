@@ -17,7 +17,9 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import com.stratai.gym.saas.identity.application.BanResult
 import com.stratai.gym.saas.identity.application.CreateUserResult
+import com.stratai.gym.saas.identity.application.IdentityProviderMisconfiguredException
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
 import com.stratai.gym.saas.identity.application.ProviderUser
 import com.stratai.gym.saas.identity.application.UpdatePasswordResult
@@ -79,6 +81,30 @@ class ClerkIdentityProviderTest {
 
         server.stubFor(post(urlEqualTo("/v1/users")).willReturn(clerkError(422, "form_password_length_too_short", "password")))
         assertEquals(CreateUserResult.PasswordRejected, create())
+    }
+
+    @Test
+    fun `a username Clerk refuses by its character set or length is reported as rejected`() {
+        listOf("form_username_invalid_character", "form_username_invalid_length", "form_username_needs_non_number_char").forEach { code ->
+            server.stubFor(post(urlEqualTo("/v1/users")).willReturn(clerkError(422, code, "username")))
+
+            assertEquals(CreateUserResult.UsernameRejected, create(), code)
+        }
+    }
+
+    @Test
+    fun `a Clerk instance that requires fields we never send is a named misconfiguration, not an unrecognised 422`() {
+        val body = """{"errors":[{"message":"data missing","long_message":"data doesn't match user requirements set for this instance","code":"form_data_missing","meta":{"param_names":["email_address"]}}]}"""
+        server.stubFor(post(urlEqualTo("/v1/users")).willReturn(aResponse().withStatus(422).withHeader("Content-Type", "application/json").withBody(body)))
+
+        val failure = assertFailsWith<IdentityProviderMisconfiguredException> { create() }
+
+        assertEquals(
+            "Clerk instance requires fields the platform does not send: email_address. " +
+                "Configure Clerk: username sign-in on, email/phone not required",
+            failure.message,
+        )
+        assertFalse(failure.message.orEmpty().contains(PASSWORD) || failure.message.orEmpty().contains(SECRET))
     }
 
     @Test
@@ -170,6 +196,34 @@ class ClerkIdentityProviderTest {
         server.stubFor(delete(urlEqualTo("/v1/users/user_err")).willReturn(aResponse().withStatus(502)))
         assertFailsWith<IdentityProviderUnavailableException> { provider.deleteUser("user_err") }
         assertTrue(server.findAll(deleteRequestedFor(urlEqualTo("/v1/users/user_err"))).size == 1)
+    }
+
+    @Test
+    fun `banUser bans the Clerk user, which revokes its sessions, and treats not found as done`() {
+        server.stubFor(post(urlEqualTo("/v1/users/user_abc/ban")).willReturn(okJson("""{"id":"user_abc","banned":true}""")))
+        assertEquals(BanResult.Banned, provider.banUser("user_abc"))
+        server.verify(postRequestedFor(urlEqualTo("/v1/users/user_abc/ban")).withHeader("Authorization", equalTo("Bearer $SECRET")))
+
+        server.stubFor(post(urlEqualTo("/v1/users/user_gone/ban")).willReturn(aResponse().withStatus(404)))
+        assertEquals(BanResult.Banned, provider.banUser("user_gone"))
+    }
+
+    @Test
+    fun `banUser reports a plan without the ban feature as unavailable, not as a failure`() {
+        server.stubFor(post(urlEqualTo("/v1/users/user_abc/ban")).willReturn(aResponse().withStatus(402).withBody("""{"errors":[{"code":"feature_not_enabled"}]}""")))
+
+        assertEquals(BanResult.NotAvailable, provider.banUser("user_abc"))
+    }
+
+    @Test
+    fun `banUser fails on server errors, unusable credentials and an unreachable provider`() {
+        listOf(500, 502, 401, 403, 429).forEach { status ->
+            server.stubFor(post(urlEqualTo("/v1/users/user_err/ban")).willReturn(aResponse().withStatus(status)))
+
+            assertFailsWith<IdentityProviderUnavailableException>("HTTP $status") { provider.banUser("user_err") }
+        }
+        server.stop()
+        assertFailsWith<IdentityProviderUnavailableException> { provider.banUser("user_err") }
     }
 
     @Test

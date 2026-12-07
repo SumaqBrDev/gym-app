@@ -1,7 +1,10 @@
 package com.stratai.gym.saas.tenancy.adapter.`in`.web
 
+import com.fasterxml.jackson.annotation.JsonAnySetter
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.tenancy.application.CreateGymCommand
+import com.stratai.gym.saas.tenancy.application.GymException
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateGymCommand
 import com.stratai.gym.saas.tenancy.domain.Gym
@@ -20,8 +23,30 @@ import org.springframework.web.bind.annotation.RestController
 /** Body of `POST /platform/gyms`; mirrors the `CreateGymRequest` schema of the OpenAPI contract. */
 data class CreateGymRequest(val code: String, val name: String, val language: String, val timezone: String, val validUntil: LocalDate)
 
-/** Body of `PATCH /platform/gyms/{id}`; mirrors `UpdateGymRequest`. The code is not a field: it never changes. */
-data class UpdateGymRequest(val name: String? = null, val language: String? = null, val timezone: String? = null, val validUntil: LocalDate? = null)
+/**
+ * Body of `PATCH /platform/gyms/{id}`; mirrors `UpdateGymRequest`. A null property is the same as an absent one.
+ * The code and the status are not fields: the code never changes and the status moves through `:activate` and
+ * `:deactivate`. Any property that is not a field is remembered so the controller can refuse the request instead of
+ * silently ignoring something the caller believes was applied.
+ */
+data class UpdateGymRequest(
+    val name: String? = null,
+    val language: String? = null,
+    val timezone: String? = null,
+    val validUntil: LocalDate? = null,
+    val logoMediaId: UUID? = null,
+) {
+    @JsonIgnore
+    private var unknownProperties = 0
+
+    @JsonAnySetter
+    @Suppress("UNUSED_PARAMETER")
+    private fun unknown(name: String, value: Any?) {
+        unknownProperties++
+    }
+
+    fun hasUnknownProperties() = unknownProperties > 0
+}
 
 /** A gym as the superadmin sees it; mirrors the `Gym` schema. */
 data class GymResponse(
@@ -58,8 +83,10 @@ class PlatformGymController(private val gyms: ManageGymsUseCase) {
     fun get(@PathVariable id: UUID) = gyms.get(GymId(id)).toResponse()
 
     @PatchMapping("/platform/gyms/{id}")
-    fun update(@PathVariable id: UUID, @RequestBody request: UpdateGymRequest) =
-        gyms.update(GymId(id), UpdateGymCommand(request.name, request.language, request.timezone, request.validUntil)).toResponse()
+    fun update(@PathVariable id: UUID, @RequestBody request: UpdateGymRequest): GymResponse {
+        if (request.hasUnknownProperties()) throw GymException.Invalid("Only name, language, timezone, validUntil and logoMediaId can be updated")
+        return gyms.update(GymId(id), UpdateGymCommand(request.name, request.language, request.timezone, request.validUntil, request.logoMediaId)).toResponse()
+    }
 
     @PostMapping("/platform/gyms/{id}:activate")
     fun activate(@PathVariable id: UUID) = gyms.activate(GymId(id)).toResponse()

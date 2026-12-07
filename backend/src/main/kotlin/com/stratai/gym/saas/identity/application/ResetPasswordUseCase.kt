@@ -48,21 +48,36 @@ class ResetPasswordUseCase(
     private val events: ApplicationEventPublisher,
     private val tx: TransactionTemplate,
 ) {
-    fun resetPassword(targetId: UserId): PasswordReset {
+    /** A GYM_ADMIN regenerates the password of a TRAINER or MEMBER of their own gym. */
+    fun resetPassword(targetId: UserId): PasswordReset = reset(targetId, Scope.GYM)
+
+    /** The SUPERADMIN regenerates the password of any GYM_ADMIN, in whatever gym; every other role is refused. */
+    fun resetGymAdminPassword(targetId: UserId): PasswordReset = reset(targetId, Scope.PLATFORM)
+
+    private enum class Scope(val caller: Role) { GYM(Role.GYM_ADMIN), PLATFORM(Role.SUPERADMIN) }
+
+    private fun reset(targetId: UserId, scope: Scope): PasswordReset {
         val caller = TenantContextHolder.require()
         val principal = AccessPrincipal(caller.userId ?: throw PasswordException.NotAllowed(), caller.gymId, caller.role)
-        val (user, providerUserId) = checkNotNull(tx.execute { forceChange(principal, targetId) })
+        val (user, providerUserId) = checkNotNull(tx.execute { forceChange(principal, targetId, scope) })
         val password = setNewPassword(providerUserId)
         seal(user)
         return PasswordReset(user.copy(mustChangePassword = true), password)
     }
 
-    /** Step 1: authorize against the stored user and flag it. Another gym's user is not visible, hence not found. */
-    private fun forceChange(principal: AccessPrincipal, targetId: UserId): Pair<AppUser, String> {
+    /**
+     * Step 1: authorize against the stored user and flag it. A gym admin never sees another gym's user, hence not found;
+     * the superadmin passes row level security as a privileged role and sees every user, so the target's role decides.
+     */
+    private fun forceChange(principal: AccessPrincipal, targetId: UserId, scope: Scope): Pair<AppUser, String> {
         // Decided before the lookup so a caller that may never reset learns nothing about which ids exist.
-        if (principal.role != Role.GYM_ADMIN) throw PasswordException.NotAllowed()
-        val user = users.findById(targetId)?.takeIf { it.gymId == principal.gymId } ?: throw PasswordException.UserNotFound()
-        if (!AccessPolicy.canResetPassword(principal, user.gymId, user.role)) throw PasswordException.NotAllowed()
+        if (principal.role != scope.caller) throw PasswordException.NotAllowed()
+        val user = users.findById(targetId)?.takeIf { scope == Scope.PLATFORM || it.gymId == principal.gymId } ?: throw PasswordException.UserNotFound()
+        val allowed = when (scope) {
+            Scope.GYM -> AccessPolicy.canResetPassword(principal, user.gymId, user.role)
+            Scope.PLATFORM -> AccessPolicy.canResetGymAdminPassword(principal, user.role)
+        }
+        if (!allowed) throw PasswordException.NotAllowed()
         val providerUserId = user.clerkUserId?.takeIf { user.status == UserStatus.ACTIVE } ?: throw PasswordException.AccountNotActive()
         users.requirePasswordChange(user.id)
         if (!user.mustChangePassword) events.publishEvent(UserChanged(user.id))
