@@ -14,9 +14,56 @@ spring:
   jpa:
     open-in-view: false
 
+gym:
+  database:
+    # How gym_app password is sent: scram-verifier (default) or plaintext (Neon refuses verifiers; needs sslmode=require).
+    app-password-format: ${DB_APP_PASSWORD_FORMAT:scram-verifier}
+
+management:
+  endpoints:
+    # Health only, on the main port: the container healthcheck and the reverse proxy use it. Everything else stays off.
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      # Liveness and readiness probe groups; the bare status, never component details.
+      probes:
+        enabled: true
+      show-details: never
+      show-components: never
+
+storage:
+  # Announced uploads a user may have waiting to be completed (signed URL not yet expired) before `429`.
+  max-pending-uploads-per-user: 20
+  s3:
+    # Private S3-compatible bucket (Cloudflare R2 in production). Endpoint, bucket and keys are mandatory (no
+    # defaults): startup fails loudly when any is missing. The bucket is provisioned out of band, never by the app.
+    endpoint: ${S3_ENDPOINT}
+    bucket: ${S3_BUCKET}
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}
+    # `auto` is what R2 expects.
+    region: ${S3_REGION:auto}
+
+media:
+  cleanup:
+    # `media.cleanup.enabled=false` turns the job off.
+    interval: PT15M
+    # Media deleted per kind and run.
+    batch-size: 100
+    # How long after its signed URL expired an upload that never completed is deleted.
+    pending-grace: PT1H
+    # How long a completed media nobody references is kept before it is deleted.
+    unreferenced-grace: PT24H
+
 clerk:
   # Both are mandatory (no defaults): startup fails loudly when either is missing.
   # Issuer of the session tokens and base of `/.well-known/jwks.json`, e.g. https://example.clerk.accounts.dev
   frontend-api: ${CLERK_FRONTEND_API}
   # Comma-separated origins allowed in the token `azp` claim.
   allowed-parties: ${CLERK_ALLOWED_PARTIES}
+  api:
+    # Clerk Backend API (user provisioning). The secret key is mandatory: startup fails loudly without it.
+    url: ${CLERK_API_URL:https://api.clerk.com}
+    secret-key: ${CLERK_SECRET_KEY}

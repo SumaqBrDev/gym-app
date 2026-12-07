@@ -67,6 +67,15 @@ class WebAdapterRulesTest {
     }
 
     @Test
+    fun `the coordinator marker excuses NOT_SUPPORTED only, and NOT_SUPPORTED needs the marker`() {
+        val message = assertFailsWith<AssertionError> { rule.check(fixtures("violating")) }.message.orEmpty()
+
+        assertTrue(message.contains("MarkedMandatoryUseCase.run"), message)
+        assertTrue(message.contains("MarkedWithoutTransactionUseCase.run"), message)
+        assertTrue(message.contains("UnmarkedCoordinatorUseCase.run"), message)
+    }
+
+    @Test
     fun `a use case port without any implementation is a violation`() {
         val failure = assertFailsWith<AssertionError> { rule.check(fixtures("violating")) }
 

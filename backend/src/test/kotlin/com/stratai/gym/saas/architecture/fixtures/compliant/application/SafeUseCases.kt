@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.architecture.fixtures.compliant.application
 
+import com.stratai.gym.saas.shared.CoordinatorUseCase
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -62,6 +63,34 @@ class PropagationUseCase {
 
     @Transactional(propagation = Propagation.SUPPORTS)
     fun supports(): String = "supports"
+}
+
+/** An explicitly marked coordinator: it opts out of the ambient transaction and opens its own. */
+@Service
+@CoordinatorUseCase
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class MarkedCoordinatorUseCase {
+    fun run(): String = "coordinator"
+}
+
+/** Marker on the class, `NOT_SUPPORTED` on one method only. */
+@Service
+@CoordinatorUseCase
+class MethodLevelCoordinatorUseCase {
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun run(): String = "coordinator"
+}
+
+/** A port whose only implementation is a marked coordinator. */
+interface CoordinatedPort {
+    fun coordinate(name: String): String
+}
+
+@Service
+@CoordinatorUseCase
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class CoordinatedService : CoordinatedPort {
+    override fun coordinate(name: String): String = "coordinated $name"
 }
 
 /** A plain DTO in the application package: its accessors are not use case calls. */

@@ -2,6 +2,9 @@ package com.stratai.gym.saas.architecture.fixtures.compliant.adapter.`in`.web
 
 import com.stratai.gym.saas.architecture.fixtures.compliant.application.AuditPort
 import com.stratai.gym.saas.architecture.fixtures.compliant.application.ClassLevelUseCase
+import com.stratai.gym.saas.architecture.fixtures.compliant.application.CoordinatedPort
+import com.stratai.gym.saas.architecture.fixtures.compliant.application.MarkedCoordinatorUseCase
+import com.stratai.gym.saas.architecture.fixtures.compliant.application.MethodLevelCoordinatorUseCase
 import com.stratai.gym.saas.architecture.fixtures.compliant.application.DefaultArgUseCase
 import com.stratai.gym.saas.architecture.fixtures.compliant.application.GreetingPort
 import com.stratai.gym.saas.architecture.fixtures.compliant.application.MemberSummary
@@ -15,7 +18,12 @@ class CompliantController(
     private val defaults: DefaultArgUseCase,
     private val audit: AuditPort,
     private val propagation: PropagationUseCase,
+    private val coordinator: MarkedCoordinatorUseCase,
+    private val methodCoordinator: MethodLevelCoordinatorUseCase,
+    private val coordinated: CoordinatedPort,
 ) {
+    fun viaCoordinators(): String = coordinator.run() + methodCoordinator.run() + coordinated.coordinate("ana")
+
     fun viaMultiImplPort(): String = audit.audit("ana")
 
     fun viaAcceptedPropagations(): String = propagation.requiresNew() + propagation.nested() + propagation.supports()
