@@ -35,9 +35,14 @@ class FakeTrainingRepository : TrainingRepository {
     /** When set, [setExercise] suspends until it completes, to observe the optimistic state. */
     var gate: CompletableDeferred<Unit>? = null
 
+    /** When set, [today] answers with what was scripted when it was called, but only once this completes. */
+    var todayGate: CompletableDeferred<Unit>? = null
+
     override suspend fun today(memberId: String): DataResult<Today> {
         todayCalls++
-        return today
+        val answer = today
+        todayGate?.await()
+        return answer
     }
 
     override suspend fun program(memberId: String, programId: String) = program

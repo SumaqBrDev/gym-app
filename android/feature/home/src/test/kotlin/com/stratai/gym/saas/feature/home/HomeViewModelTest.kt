@@ -121,4 +121,17 @@ class HomeViewModelTest {
     fun `without a member session the load fails`() {
         assertEquals(HomeStatus.FAILED, viewModel(id = null).state.value.status)
     }
+
+    @Test
+    fun `the first time the screen is shown does not load again, coming back does`() {
+        repository.today = scheduled()
+        val viewModel = viewModel()
+        assertEquals(1, repository.todayCalls)
+
+        viewModel.onScreenShown()
+        assertEquals(1, repository.todayCalls)
+
+        viewModel.onScreenShown()
+        assertEquals(2, repository.todayCalls)
+    }
 }

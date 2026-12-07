@@ -227,6 +227,109 @@ class TrainingViewModelTest {
         assertEquals(TrainingMessage.LOG_FAILED, viewModel.state.value.message)
     }
 
+    private fun serverWith(vararg completed: Boolean, attended: Boolean = false) {
+        repository.today = DataResult.Success(Today(serverToday, DayState.SCHEDULED, "p-1", day(serverToday, *completed).copy(attended = attended), null))
+    }
+
+    @Test
+    fun `a refresh during a pending write waits for it and never flickers back`() = kotlinx.coroutines.test.runTest {
+        load()
+        val viewModel = viewModel()
+        repository.gate = CompletableDeferred()
+
+        viewModel.state.test {
+            assertEquals(listOf(false, true), awaitItem().today!!.exercises.map { it.completed })
+            viewModel.toggleExercise(serverToday, "e-$serverToday-0")
+            assertEquals(listOf(true, true), awaitItem().today!!.exercises.map { it.completed })
+            val loadsBefore = repository.todayCalls
+
+            viewModel.refresh()
+            assertEquals(loadsBefore, repository.todayCalls)
+
+            serverWith(true, true, attended = true)
+            repository.gate!!.complete(Unit)
+
+            assertEquals(loadsBefore + 1, repository.todayCalls)
+            expectNoEvents()
+        }
+        assertEquals(listOf(true, true), viewModel.completed(serverToday))
+    }
+
+    @Test
+    fun `a refresh answered from before a write that finished meanwhile is dropped and asked again`() = kotlinx.coroutines.test.runTest {
+        load()
+        val viewModel = viewModel()
+        repository.todayGate = CompletableDeferred()
+
+        viewModel.state.test {
+            awaitItem()
+            val loadsBefore = repository.todayCalls
+            viewModel.refresh()
+            viewModel.toggleExercise(serverToday, "e-$serverToday-0")
+            assertEquals(listOf(true, true), awaitItem().today!!.exercises.map { it.completed })
+
+            serverWith(true, true, attended = true)
+            repository.todayGate!!.complete(Unit)
+
+            assertEquals(loadsBefore + 2, repository.todayCalls)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `a refresh with no write pending loads at once`() {
+        load()
+        val viewModel = viewModel()
+        val loadsBefore = repository.todayCalls
+
+        viewModel.refresh()
+
+        assertEquals(loadsBefore + 1, repository.todayCalls)
+    }
+
+    @Test
+    fun `the first time the screen is shown does not load again, coming back does`() {
+        load()
+        val viewModel = viewModel()
+        assertEquals(1, repository.todayCalls)
+
+        viewModel.onScreenShown()
+        assertEquals(1, repository.todayCalls)
+
+        viewModel.onScreenShown()
+        assertEquals(2, repository.todayCalls)
+    }
+
+    @Test
+    fun `checking an exercise marks the day attended at once and a failed write restores both`() {
+        load()
+        val viewModel = viewModel()
+        assertFalse(viewModel.state.value.today!!.attended)
+        repository.exercise = DataResult.Failure(FailureReason.NETWORK)
+        repository.gate = CompletableDeferred()
+
+        viewModel.toggleExercise(serverToday, "e-$serverToday-0")
+        assertTrue(viewModel.state.value.today!!.attended)
+
+        repository.gate!!.complete(Unit)
+        assertFalse(viewModel.state.value.today!!.attended)
+        assertEquals(listOf(false, true), viewModel.completed(serverToday))
+    }
+
+    @Test
+    fun `unchecking the last exercise leaves the attended flag as it was until a refresh`() {
+        repository.today = DataResult.Success(Today(serverToday, DayState.SCHEDULED, "p-1", day(serverToday, true).copy(attended = true), null))
+        repository.program = DataResult.Success(program)
+        val viewModel = viewModel()
+
+        viewModel.toggleExercise(serverToday, "e-$serverToday-0")
+        assertTrue(viewModel.state.value.today!!.attended)
+
+        serverWith(false, attended = false)
+        viewModel.refresh()
+        assertFalse(viewModel.state.value.today!!.attended)
+    }
+
     @Test
     fun `state updates are observable as a flow`() = kotlinx.coroutines.test.runTest {
         load()

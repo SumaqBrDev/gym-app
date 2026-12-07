@@ -39,6 +39,7 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     private val mutable = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = mutable.asStateFlow()
+    private var shown = false
 
     init {
         val member = currentMember.id()
@@ -46,6 +47,11 @@ class HomeViewModel @Inject constructor(
             viewModelScope.launch { membership.isExpired(member).collect { expired -> mutable.update { it.copy(readOnly = expired) } } }
         }
         refresh()
+    }
+
+    /** The screen came into view. The first time the initial load is already under way; coming back reloads. */
+    fun onScreenShown() {
+        if (shown) refresh() else shown = true
     }
 
     /** Reloads. Content already on screen stays visible while it reloads, and when the reload fails. */

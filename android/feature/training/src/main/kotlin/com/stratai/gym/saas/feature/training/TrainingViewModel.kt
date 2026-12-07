@@ -57,6 +57,11 @@ class TrainingViewModel @Inject constructor(
     // Writes in flight, keyed by date and target; only touched from the main dispatcher.
     private val inFlight = mutableSetOf<String>()
 
+    // Counts finished writes: a reload that started before one finished may carry the state from before it.
+    private var writesFinished = 0
+    private var refreshQueued = false
+    private var shown = false
+
     init {
         currentMember.id()?.let { member ->
             viewModelScope.launch { membership.isExpired(member).collect { expired -> mutable.update { it.copy(readOnly = expired) } } }
@@ -64,18 +69,36 @@ class TrainingViewModel @Inject constructor(
         refresh()
     }
 
-    /** Reloads. Content already on screen stays visible while it reloads, and when the reload fails. */
+    /** The screen came into view. The first time the initial load is already under way; coming back reloads. */
+    fun onScreenShown() {
+        if (shown) refresh() else shown = true
+    }
+
+    /**
+     * Reloads. Content already on screen stays visible while it reloads, and when the reload fails. While a write is
+     * in flight the reload waits for it, and an answer that a finished write may have outdated is asked for again,
+     * so a checked exercise never flickers back.
+     */
     fun refresh() {
         val member = currentMember.id()
         if (member == null) {
             mutable.update { it.copy(status = TrainingStatus.FAILED) }
             return
         }
+        if (inFlight.isNotEmpty()) {
+            refreshQueued = true
+            return
+        }
         if (mutable.value.status == TrainingStatus.FAILED) mutable.update { it.copy(status = TrainingStatus.LOADING) }
+        val writesBefore = writesFinished
         viewModelScope.launch {
             val today = (repository.today(member) as? DataResult.Success)?.value
             val programId = today?.programId
             val program = if (programId != null) (repository.program(member, programId) as? DataResult.Success)?.value else null
+            if (writesFinished != writesBefore || inFlight.isNotEmpty()) {
+                refresh()
+                return@launch
+            }
             mutable.update { current ->
                 when {
                     today == null || (programId != null && program == null) ->
@@ -91,16 +114,19 @@ class TrainingViewModel @Inject constructor(
     fun toggleExercise(scheduledDate: LocalDate, exerciseId: String) {
         val member = currentMember.id() ?: return
         val key = "$scheduledDate|$exerciseId"
-        val before = mutable.value.dayFor(scheduledDate)?.exercises?.firstOrNull { it.id == exerciseId }?.completed ?: return
+        val day = mutable.value.dayFor(scheduledDate) ?: return
+        val before = day.exercises.firstOrNull { it.id == exerciseId }?.completed ?: return
+        val attendedBefore = day.attended
         if (!inFlight.add(key)) return
-        setCompleted(scheduledDate, exerciseId, !before)
+        // The server counts a day as attended when it is flagged or has any log, so a log marks it at once.
+        setCompleted(scheduledDate, exerciseId, !before, attended = if (!before) true else attendedBefore)
         viewModelScope.launch {
             val result = repository.setExercise(member, scheduledDate, exerciseId, !before)
-            inFlight.remove(key)
             if (result is DataResult.Failure) {
-                setCompleted(scheduledDate, exerciseId, before)
+                setCompleted(scheduledDate, exerciseId, before, attended = attendedBefore)
                 fail(member, result.reason)
             }
+            writeFinished(key)
         }
     }
 
@@ -113,7 +139,6 @@ class TrainingViewModel @Inject constructor(
         setAttended(scheduledDate, !before)
         viewModelScope.launch {
             val result = repository.setAttendance(member, scheduledDate, !before)
-            inFlight.remove(key)
             when (result) {
                 is DataResult.Success -> setAttended(scheduledDate, result.value)
                 is DataResult.Failure -> {
@@ -121,13 +146,23 @@ class TrainingViewModel @Inject constructor(
                     fail(member, result.reason)
                 }
             }
+            writeFinished(key)
         }
     }
 
     fun dismissMessage() = mutable.update { it.copy(message = null) }
 
-    private fun setCompleted(date: LocalDate, exerciseId: String, completed: Boolean) =
-        mutable.update { it.withDay(date) { day -> day.withCompleted(exerciseId, completed) } }
+    private fun writeFinished(key: String) {
+        inFlight.remove(key)
+        writesFinished++
+        if (inFlight.isEmpty() && refreshQueued) {
+            refreshQueued = false
+            refresh()
+        }
+    }
+
+    private fun setCompleted(date: LocalDate, exerciseId: String, completed: Boolean, attended: Boolean) =
+        mutable.update { it.withDay(date) { day -> day.withCompleted(exerciseId, completed).copy(attended = attended) } }
 
     private fun setAttended(date: LocalDate, attended: Boolean) = mutable.update { it.withDay(date) { day -> day.copy(attended = attended) } }
 
