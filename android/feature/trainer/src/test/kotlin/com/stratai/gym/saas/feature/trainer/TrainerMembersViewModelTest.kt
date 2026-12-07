@@ -66,6 +66,16 @@ class TrainerMembersViewModelTest {
     }
 
     @Test
+    fun `a first load that fails is not left refreshing`() {
+        repository.members = DataResult.Failure(FailureReason.NETWORK)
+
+        val state = viewModel().state.value
+
+        assertEquals(MembersStatus.FAILED, state.status)
+        assertFalse(state.refreshing)
+    }
+
+    @Test
     fun `search filters by name or username, ignoring case and spaces around`() {
         repository.members = DataResult.Success(listOf(ana, bruno, carla))
         val viewModel = viewModel()

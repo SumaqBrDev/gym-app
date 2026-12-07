@@ -94,7 +94,7 @@ class TrainerMembersViewModel @Inject constructor(private val repository: Traine
                     mutable.update { it.copy(status = MembersStatus.READY, members = result.value, refreshing = false, refreshFailed = false) }
                 is DataResult.Failure ->
                     mutable.update {
-                        if (it.status == MembersStatus.LOADING) it.copy(status = MembersStatus.FAILED) else it.copy(refreshing = false, refreshFailed = true)
+                        if (it.status == MembersStatus.LOADING) it.copy(status = MembersStatus.FAILED, refreshing = false) else it.copy(refreshing = false, refreshFailed = true)
                     }
             }
         }
