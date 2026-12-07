@@ -78,6 +78,9 @@ class SessionManager @Inject constructor(
         reload.update { it + 1 }
     }
 
+    /** Reads `/me` again, e.g. after the member chose another program. A failed read keeps what the session already knows. */
+    fun refreshProfile() = reload.update { it + 1 }
+
     private suspend fun resolve(authState: AuthState, sessionState: SessionState): AppSession {
         authFailed = authState == AuthState.FAILED
         return route(authState, sessionState)

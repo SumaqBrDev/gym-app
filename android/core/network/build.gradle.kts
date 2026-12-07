@@ -29,7 +29,8 @@ openApiGenerate {
 // openapi-generator 7.14 emits two constructs that do not compile for this contract. The contract is shared with
 // the backend and web, so the generated sources are patched instead:
 //  - an enum query parameter default is emitted unqualified (`= WEEK`) instead of `= ProgressPeriodKind.WEEK`;
-//  - a boolean schema with `enum: [true]` becomes an enum class whose constructor takes a Boolean literal "true".
+//  - a boolean schema with `enum: [true]` becomes an enum class whose constructor takes a Boolean literal "true";
+//  - BigDecimalAdapter writes decimals as JSON strings, while the contract types them as JSON numbers.
 // The patch fails the build when a pattern matches nothing (the generator changed and the patch is stale) and when a
 // forbidden construct is still present afterwards (a new occurrence the patch does not cover).
 
@@ -44,6 +45,35 @@ tasks.named("openApiGenerate") {
         val booleanEnumClass = Regex("""enum class \w+\(val value: kotlin\.Boolean\)""")
         val completedEnumBlock = Regex("""\n\) \{.*enum class Completed.*\}\s*$""", RegexOption.DOT_MATCHES_ALL)
         val completedType = "val completed: LoggedExercise.Completed"
+        // The text the generated adapter is replaced with: an unquoted JSON number on write, a number or string on read.
+        val numericDecimalAdapter = """
+            package com.stratai.gym.saas.core.network.api.infrastructure
+
+            import java.math.BigDecimal
+            import kotlinx.serialization.ExperimentalSerializationApi
+            import kotlinx.serialization.KSerializer
+            import kotlinx.serialization.descriptors.PrimitiveKind
+            import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+            import kotlinx.serialization.descriptors.SerialDescriptor
+            import kotlinx.serialization.encoding.Decoder
+            import kotlinx.serialization.encoding.Encoder
+            import kotlinx.serialization.json.JsonDecoder
+            import kotlinx.serialization.json.JsonEncoder
+            import kotlinx.serialization.json.JsonPrimitive
+            import kotlinx.serialization.json.JsonUnquotedLiteral
+            import kotlinx.serialization.json.jsonPrimitive
+
+            @OptIn(ExperimentalSerializationApi::class)
+            object BigDecimalAdapter : KSerializer<BigDecimal> {
+                override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("BigDecimal", PrimitiveKind.STRING)
+                override fun deserialize(decoder: Decoder): BigDecimal = BigDecimal((decoder as JsonDecoder).decodeJsonElement().jsonPrimitive.content)
+                override fun serialize(encoder: Encoder, value: BigDecimal) = (encoder as JsonEncoder).encodeJsonElement(JsonUnquotedLiteral(value.toPlainString()))
+            }
+        """.trimIndent()
+
+        val decimalAdapter = outputRoot.walkTopDown().firstOrNull { it.name == "BigDecimalAdapter.kt" }
+        val quotesDecimals = decimalAdapter?.readText()?.contains("encoder.encodeString(value.toPlainString())") == true
+        if (decimalAdapter != null && quotesDecimals) decimalAdapter.writeText(numericDecimalAdapter)
         val sources = outputRoot.walkTopDown().filter { it.extension == "kt" }.toList()
         var enumDefaults = 0
         var completedTypes = 0
@@ -68,6 +98,7 @@ tasks.named("openApiGenerate") {
             "unqualified enum query default" to enumDefaults,
             "boolean enum property type" to completedTypes,
             "boolean enum class" to completedEnums,
+            "quoted decimal adapter" to if (quotesDecimals) 1 else 0,
         ).filter { it.second == 0 }.map { it.first }
         if (stale.isNotEmpty()) {
             throw GradleException(

@@ -78,6 +78,7 @@ class ChangePasswordViewModelTest {
             PasswordChangeOutcome.CurrentPasswordInvalid to ChangePasswordError.CURRENT_INVALID,
             PasswordChangeOutcome.PasswordRejected to ChangePasswordError.REJECTED,
             PasswordChangeOutcome.Conflict to ChangePasswordError.CONFLICT,
+            PasswordChangeOutcome.TooManyAttempts to ChangePasswordError.TOO_MANY_ATTEMPTS,
             PasswordChangeOutcome.Failed to ChangePasswordError.UNAVAILABLE,
         ).forEach { (outcome, error) ->
             account.outcome = outcome

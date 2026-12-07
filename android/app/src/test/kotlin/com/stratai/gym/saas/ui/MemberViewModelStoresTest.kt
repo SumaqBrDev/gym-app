@@ -56,7 +56,8 @@ class MemberViewModelStoresTest {
         override suspend fun setAttendance(memberId: String, scheduledDate: LocalDate, attended: Boolean) = DataResult.Success(attended)
     }
 
-    private val stores = MemberViewModelStores()
+    private var cleanings = 0
+    private val stores = MemberViewModelStores(ImageCacheCleaner { cleanings++ })
 
     private fun <T : ViewModel> ViewModelProvider.Factory.of(memberId: String, type: Class<T>): T =
         ViewModelProvider.create(stores.storeFor(memberId), this).get(type)
@@ -179,5 +180,34 @@ class MemberViewModelStoresTest {
         assertNull(homeB.state.value.today)
         assertNull(trainingB.state.value.today)
         assertNull(trainingB.state.value.program)
+    }
+
+    @Test
+    fun `signing out wipes the image caches`() {
+        probeFactory().of("a", Probe::class.java)
+
+        stores.clear()
+
+        assertEquals(1, cleanings)
+    }
+
+    @Test
+    fun `switching member wipes the image caches once the switch is committed, not while composing`() {
+        probeFactory().of("a", Probe::class.java)
+        probeFactory().of("b", Probe::class.java)
+        assertEquals(0, cleanings)
+
+        stores.releaseRetired()
+
+        assertEquals(1, cleanings)
+    }
+
+    @Test
+    fun `releasing with nothing retired leaves the image caches alone`() {
+        probeFactory().of("a", Probe::class.java)
+
+        stores.releaseRetired()
+
+        assertEquals(0, cleanings)
     }
 }

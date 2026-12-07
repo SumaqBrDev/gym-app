@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,11 +39,12 @@ import java.util.Locale
 
 /** The active program and the days the member can log. It reloads whenever it enters the screen. */
 @Composable
-fun TrainingScreen(viewModel: TrainingViewModel = viewModel()) {
+fun TrainingScreen(onOpenPrograms: () -> Unit = {}, viewModel: TrainingViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
     LaunchedEffect(Unit) { viewModel.onScreenShown() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = onOpenPrograms, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.programs_title)) }
         if (state.readOnly) Notice(stringResource(R.string.membership_expired_title), stringResource(R.string.membership_expired_body))
         state.message?.let { message ->
             Row(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.SpaceBetween, Alignment.CenterVertically) {

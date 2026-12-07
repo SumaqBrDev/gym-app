@@ -36,7 +36,8 @@ paths:
         alone cannot take over the account. Clerk then validates the new password (8 to 128 characters, not breached).
         On success every session of the user is signed out, the current one included (the client must sign in again),
         and `flags.mustChangePassword` is cleared. Allowed while a password change is pending, which is its purpose.
-        The request body is limited to 4 KB. If an administrator resets the password while the change runs, the flag
+        The request body is limited to 4 KB. Attempts, failed ones included, are limited per user to 5 every 15 minutes:
+        the next one is `429` with a `Retry-After` header until the window ends. If an administrator resets the password while the change runs, the flag
         stays set and the response is `409 CONFLICT`: the user must change the password again.
       tags: [identity]
       requestBody:
@@ -58,6 +59,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/PasswordChangeRejected"
+        "429":
+          $ref: "#/components/responses/TooManyPasswordAttempts"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /gym:
@@ -493,6 +496,8 @@ paths:
           $ref: "#/components/responses/ForbiddenOrBlocked"
         "409":
           $ref: "#/components/responses/ProvisioningConflict"
+        "422":
+          $ref: "#/components/responses/UsernameRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
     get:
@@ -1511,6 +1516,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/ProvisioningConflict"
+        "422":
+          $ref: "#/components/responses/UsernameRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /platform/users/{id}/password-reset:
@@ -1774,8 +1781,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -1793,8 +1802,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -2839,6 +2850,27 @@ components:
         code:
           type: string
           enum: [TOO_MANY_PENDING_UPLOADS]
+    TooManyPasswordAttemptsProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 429 by `changeMyPassword` when the caller used up the attempts
+        of the current window. It has its own `code` enum so that `ErrorCode` stays closed. Same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [TOO_MANY_PASSWORD_ATTEMPTS]
     TooManyProgramsProblem:
       type: object
       description: >-
@@ -2952,6 +2984,28 @@ components:
         code:
           type: string
           enum: [USERNAME_TAKEN, IDEMPOTENCY_KEY_REUSED]
+    UsernameRejectedProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 422 by `createUser` and `createGymAdmin` when the identity
+        provider refuses the username (for example a character it does not accept) although it passed the request
+        pattern. Nothing is created. Own `code` enum so that `ErrorCode` stays closed; same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [USERNAME_REJECTED]
     PasswordRejectedProblem:
       type: object
       description: >-
@@ -3070,6 +3124,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/LogDateNotAllowedProblem"
+    UsernameRejected:
+      description: The identity provider refuses the username (character set or length); nothing was created and a different username may be tried
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/UsernameRejectedProblem"
     PasswordRejected:
       description: The identity provider refused the new password; the problem `detail` states why
       content:
@@ -3086,6 +3146,18 @@ components:
             oneOf:
               - $ref: "#/components/schemas/CurrentPasswordInvalidProblem"
               - $ref: "#/components/schemas/PasswordRejectedProblem"
+    TooManyPasswordAttempts:
+      description: The caller used up the password change attempts of the current window; retry after the indicated delay
+      headers:
+        Retry-After:
+          description: Seconds until the window ends
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/TooManyPasswordAttemptsProblem"
     ServiceUnavailable:
       description: A dependency is temporarily unavailable; retry after the indicated delay
       headers:

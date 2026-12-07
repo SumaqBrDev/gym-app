@@ -66,4 +66,23 @@ class IsolationCoverageTest {
         assertTrue(IsolationOutcome.fromProblem(403, "FORBIDDEN") is IsolationOutcome.Leaked)
         assertTrue(IsolationOutcome.fromProblem(200, null) is IsolationOutcome.Leaked)
     }
+
+    @Test
+    fun `only operations that take no tenant input may be exempt, and each says why`() {
+        val exempt = IsolationRegistry.cases.filterValues { it is IsolationCase.Exempt }.mapValues { it.value as IsolationCase.Exempt }
+
+        assertEquals(setOf("getMe", "changeMyPassword"), exempt.keys, "a new exemption must be reviewed: update this allow-list on purpose")
+        assertTrue(exempt.values.all { it.reason.length >= MIN_REASON_LENGTH }, "every exemption needs a real reason")
+    }
+
+    @Test
+    fun `the committed contract is fully covered by the registry`() {
+        val report = IsolationCoverage.check(OpenApiOperations.read(Path.of("../contracts/openapi/openapi.yaml")), IsolationRegistry.cases)
+
+        assertTrue(report.complete, "missing: ${report.missing}; stale: ${report.stale}")
+    }
+
+    private companion object {
+        const val MIN_REASON_LENGTH = 30
+    }
 }

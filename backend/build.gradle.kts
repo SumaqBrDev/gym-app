@@ -22,6 +22,8 @@ extra["springModulithVersion"] = "2.2.0"
 extra["awsSdkVersion"] = "2.60.0"
 
 dependencies {
+    // Only the health endpoint is exposed (see application.yml); the container probes it.
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
