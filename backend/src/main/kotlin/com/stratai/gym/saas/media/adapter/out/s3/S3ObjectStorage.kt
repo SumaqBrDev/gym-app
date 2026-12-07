@@ -68,7 +68,7 @@ class S3ObjectStorage(
     override fun head(key: String): StoredObject? =
         try {
             val head = client.headObject { it.bucket(properties.bucket).key(key) }
-            StoredObject(head.contentLength(), head.contentType())
+            StoredObject(head.contentLength(), head.contentType(), head.eTag())
         } catch (_: NoSuchKeyException) {
             null
         } catch (e: S3Exception) {

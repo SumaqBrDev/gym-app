@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.media.api
 
 import com.stratai.gym.saas.shared.GymId
+import com.stratai.gym.saas.shared.UserId
 import java.util.UUID
 import org.springframework.modulith.NamedInterface
 
@@ -8,9 +9,17 @@ import org.springframework.modulith.NamedInterface
 @NamedInterface("api")
 enum class MediaPurpose { GYM_LOGO, EXERCISE_MEDIA, PROGRESS_PHOTO, AVATAR }
 
-/** A media object as other modules see it: whose it is, what it is for, and whether its upload finished. */
+/** A media object as other modules see it: whose it is, what it is for, and whether its upload finished, and the MIME type it was announced with. */
 @NamedInterface("api")
-data class MediaRef(val id: UUID, val gymId: GymId?, val purpose: MediaPurpose, val ready: Boolean)
+data class MediaRef(
+    val id: UUID,
+    val gymId: GymId?,
+    val purpose: MediaPurpose,
+    val ready: Boolean,
+    val contentType: String? = null,
+    /** Who announced the upload; null for global media. A module that attaches a member's own media checks it is that member. */
+    val ownerUserId: UserId? = null,
+)
 
 /**
  * Read access to media for the modules that attach it to their own data (a gym's logo, an exercise's video, a
@@ -25,4 +34,25 @@ interface MediaReader {
 
     /** A short-lived URL to read the media with [id]; null unless it exists, is visible and its upload is complete. */
     fun signedGetUrl(id: UUID): String?
+}
+
+/**
+ * Removes a media that its owner has just stopped referencing and will never use again (a deleted progress photo or a
+ * replaced avatar), so the private object does not outlive the record. It must run inside the caller's transaction (it
+ * fails fast otherwise): the media row is deleted with that transaction, so a rollback restores it, and the object is
+ * deleted only after the commit. A storage failure after the commit is logged (ids only) and never reaches the caller;
+ * the object then stays orphaned in the storage, because the row the cleanup of unused media works from is already gone.
+ * The caller must have removed its own reference first.
+ *
+ * Only the media of an owner-bound purpose ([MediaPurpose.PROGRESS_PHOTO], [MediaPurpose.AVATAR]) can be discarded, and
+ * only when it has the purpose and owner the caller names; anything else is refused and nothing is deleted. A media that
+ * another module still references cannot be deleted either: its foreign key refuses the statement.
+ */
+@NamedInterface("api")
+interface MediaDiscarder {
+    /**
+     * Deletes the media with [id], when the caller's tenant sees it. Throws [IllegalArgumentException] when its purpose is
+     * not [purpose], [purpose] is not discardable, or its owner is not [ownerUserId].
+     */
+    fun discard(id: UUID, purpose: MediaPurpose, ownerUserId: UserId)
 }
