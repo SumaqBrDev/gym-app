@@ -19,6 +19,8 @@ import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
 import java.util.UUID
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.PermissionDeniedDataAccessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -106,15 +108,36 @@ internal fun requirePage(limit: Int, offset: Int) {
     if (offset < 0) throw ExerciseException.Invalid("offset must not be negative")
 }
 
+/** The signed URLs of a page of exercises: the main media of each and every image of its gallery. */
+internal class ExerciseMedia(val galleries: Map<UUID, List<ImageView>>, private val urls: Map<UUID, String>) {
+    fun gallery(exerciseId: UUID): List<ImageView> = galleries[exerciseId].orEmpty()
+
+    fun url(mediaId: UUID?): String? = mediaId?.let(urls::get)
+}
+
 /**
- * The galleries of [exerciseIds] with their signed URLs, from one query for the media and one for the URLs. Images keep the
- * position they have in the gallery; one that has no URL (not complete, or changed since) is left out. Exercises without
- * images are absent.
+ * The galleries of [exerciseIds] and the URL of each of their [mainMediaIds], from one query for the gallery rows and one
+ * for all the media, so a page of 100 costs the same as one exercise. Images keep the position they have in the gallery;
+ * one that has no URL (not complete, or changed since) is left out. Exercises without images have an empty gallery.
  */
-internal fun galleryViews(images: ExerciseImageRepository, media: MediaReader, exerciseIds: Set<UUID>): Map<UUID, List<ImageView>> {
+internal fun exerciseMedia(images: ExerciseImageRepository, media: MediaReader, exerciseIds: Set<UUID>, mainMediaIds: Collection<UUID?>): ExerciseMedia {
     val galleries = images.findByExercises(exerciseIds)
-    val urls = media.signedGetUrls(galleries.values.flatten())
-    return galleries.mapValues { (_, mediaIds) -> mediaIds.mapIndexedNotNull { index, id -> urls[id]?.let { ImageView(index + 1, id, it) } } }
+    val wanted = galleries.values.flatten() + mainMediaIds.filterNotNull()
+    val urls = if (wanted.isEmpty()) emptyMap() else media.signedGetUrls(wanted.toSet())
+    return ExerciseMedia(galleries.mapValues { (_, mediaIds) -> mediaIds.mapIndexedNotNull { index, id -> urls[id]?.let { ImageView(index + 1, id, it) } } }, urls)
+}
+
+/**
+ * Runs the locked part of a gallery replacement. The database can still refuse it when the world moved after the checks: a
+ * write the policy does not allow means the exercise is not the caller's to write (not found), and a media that was reaped
+ * meanwhile breaks its foreign key (a bad request, like any media that is not there).
+ */
+internal fun <T> refusingStaleGalleryWrite(block: () -> T): T = try {
+    block()
+} catch (_: PermissionDeniedDataAccessException) {
+    throw ExerciseException.NotFound()
+} catch (_: DataIntegrityViolationException) {
+    throw ExerciseException.Invalid("an image is no longer available")
 }
 
 /** Runs [block] turning the domain's validation failures into [ExerciseException.Invalid]. */
@@ -162,18 +185,18 @@ class BrowseExercisesUseCase(
         requirePage(limit, offset)
         val caller = TenantContextHolder.require()
         val page = exercises.search(caller.gymId, languageOf(caller), filter, limit, offset)
-        val galleries = galleryViews(images, media, page.items.map { it.id }.toSet())
-        return Page(page.items.map { view(it, galleries[it.id].orEmpty()) }, page.total, page.limit, page.offset)
+        val loaded = exerciseMedia(images, media, page.items.map { it.id }.toSet(), page.items.map { it.mediaId })
+        return Page(page.items.map { view(it, loaded) }, page.total, page.limit, page.offset)
     }
 
     fun get(id: UUID): ExerciseView {
         val caller = TenantContextHolder.require()
-        return exercises.findLocalized(id, caller.gymId, languageOf(caller))?.let { view(it, galleryViews(images, media, setOf(id))[id].orEmpty()) } ?: throw ExerciseException.NotFound()
+        return exercises.findLocalized(id, caller.gymId, languageOf(caller))?.let { view(it, exerciseMedia(images, media, setOf(id), listOf(it.mediaId))) } ?: throw ExerciseException.NotFound()
     }
 
     private fun languageOf(caller: TenantContext): String = caller.gymId?.let(languages::languageOf) ?: CatalogLocales.DEFAULT
 
-    private fun view(exercise: LocalizedExercise, gallery: List<ImageView>) = ExerciseView(exercise, exercise.mediaId?.let(media::signedGetUrl), gallery)
+    private fun view(exercise: LocalizedExercise, loaded: ExerciseMedia) = ExerciseView(exercise, loaded.url(exercise.mediaId), loaded.gallery(exercise.id))
 }
 
 /**
@@ -248,9 +271,12 @@ class ManageCustomExercisesUseCase(
     fun replaceImages(id: UUID, mediaIds: List<UUID>): ExerciseView {
         val gymId = adminGym()
         editable(id, gymId)
-        exercises.lock(id)
-        val gallery = validating { ExerciseGallery.of(mediaIds).also { g -> g.mediaIds.forEach { media.requireExerciseImage(gymId, it) } } }
-        images.replace(id, gallery)
+        refusingStaleGalleryWrite {
+            exercises.lock(id)
+            editable(id, gymId) // read again: it may have been deleted or retired while this waited for the lock
+            val gallery = validating { ExerciseGallery.of(mediaIds).also { g -> g.mediaIds.forEach { media.requireExerciseImage(gymId, it) } } }
+            images.replace(id, gallery)
+        }
         return view(id, gymId, languages.languageOf(gymId) ?: CatalogLocales.DEFAULT)
     }
 
@@ -280,7 +306,8 @@ class ManageCustomExercisesUseCase(
 
     private fun view(id: UUID, gymId: GymId, language: String): ExerciseView {
         val saved = checkNotNull(exercises.findLocalized(id, gymId, language))
-        return ExerciseView(saved, saved.mediaId?.let(media::signedGetUrl), galleryViews(images, media, setOf(id))[id].orEmpty())
+        val loaded = exerciseMedia(images, media, setOf(id), listOf(saved.mediaId))
+        return ExerciseView(saved, loaded.url(saved.mediaId), loaded.gallery(id))
     }
 }
 
@@ -312,8 +339,8 @@ class ManageGlobalExercisesUseCase(
         requireSuperadmin()
         requirePage(limit, offset)
         val page = exercises.listGlobal(limit, offset)
-        val galleries = galleryViews(images, media, page.items.map { it.id }.toSet())
-        return Page(page.items.map { view(it, galleries[it.id].orEmpty()) }, page.total, page.limit, page.offset)
+        val loaded = exerciseMedia(images, media, page.items.map { it.id }.toSet(), page.items.map { it.mediaId })
+        return Page(page.items.map { view(it, loaded) }, page.total, page.limit, page.offset)
     }
 
     fun create(command: GlobalExerciseCommand): PlatformExerciseView {
@@ -331,7 +358,7 @@ class ManageGlobalExercisesUseCase(
             )
         }
         exercises.insert(created)
-        return view(created, emptyList())
+        return view(created)
     }
 
     fun update(id: UUID, command: GlobalExerciseCommand): PlatformExerciseView {
@@ -347,17 +374,21 @@ class ManageGlobalExercisesUseCase(
             )
         }
         exercises.update(updated)
-        return view(updated, galleryViews(images, media, setOf(id))[id].orEmpty())
+        return view(updated)
     }
 
     /** Makes [mediaIds] the whole gallery of the global exercise [id]; the media must be global images. */
     fun replaceImages(id: UUID, mediaIds: List<UUID>): PlatformExerciseView {
         requireSuperadmin()
-        val current = global(id)
-        exercises.lock(id)
-        val gallery = validating { ExerciseGallery.of(mediaIds).also { g -> g.mediaIds.forEach { media.requireExerciseImage(null, it) } } }
-        images.replace(id, gallery)
-        return view(current, galleryViews(images, media, setOf(id))[id].orEmpty())
+        global(id)
+        val current = refusingStaleGalleryWrite {
+            exercises.lock(id)
+            val locked = global(id) // read again: it may have been deleted or retired while this waited for the lock
+            val gallery = validating { ExerciseGallery.of(mediaIds).also { g -> g.mediaIds.forEach { media.requireExerciseImage(null, it) } } }
+            images.replace(id, gallery)
+            locked
+        }
+        return view(current)
     }
 
     fun retire(id: UUID) {
@@ -380,7 +411,9 @@ class ManageGlobalExercisesUseCase(
         }
     }
 
-    private fun view(exercise: Exercise, gallery: List<ImageView>) = PlatformExerciseView(exercise, exercise.mediaId?.let(media::signedGetUrl), gallery)
+    private fun view(exercise: Exercise) = view(exercise, exerciseMedia(images, media, setOf(exercise.id), listOf(exercise.mediaId)))
+
+    private fun view(exercise: Exercise, loaded: ExerciseMedia) = PlatformExerciseView(exercise, loaded.url(exercise.mediaId), loaded.gallery(exercise.id))
 }
 
 /** [ExerciseLookup] over the exercise tables, naming the exercises in the language of the caller's gym. */

@@ -44,7 +44,7 @@ class GalleryViewsTest {
     fun `images keep their gallery position, one URL lookup serves the whole page and an image without URL is left out`() {
         val media = Media(emptyMap(), mapOf(first to "https://u/1", third to "https://u/3"))
 
-        val views = galleryViews(images, media, setOf(exercise, UUID.randomUUID()))
+        val views = exerciseMedia(images, media, setOf(exercise, UUID.randomUUID()), emptyList()).galleries
 
         assertEquals(setOf(exercise), views.keys, "exercises without a gallery are absent")
         assertEquals(listOf(1 to first, 3 to third), views.getValue(exercise).map { it.position to it.mediaId })
@@ -53,7 +53,7 @@ class GalleryViewsTest {
 
     @Test
     fun `no exercises means no lookups`() {
-        assertTrue(galleryViews(images, Media(emptyMap(), emptyMap()), emptySet()).isEmpty())
+        assertTrue(exerciseMedia(images, Media(emptyMap(), emptyMap()), emptySet(), emptyList()).galleries.isEmpty())
     }
 
     @Test
