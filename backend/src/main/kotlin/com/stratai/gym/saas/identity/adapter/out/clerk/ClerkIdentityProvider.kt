@@ -1,7 +1,9 @@
 package com.stratai.gym.saas.identity.adapter.out.clerk
 
+import com.stratai.gym.saas.identity.application.BanResult
 import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.IdentityProvider
+import com.stratai.gym.saas.identity.application.IdentityProviderMisconfiguredException
 import com.stratai.gym.saas.identity.application.IdentityProviderUnavailableException
 import com.stratai.gym.saas.identity.application.ProviderUser
 import com.stratai.gym.saas.identity.application.UpdatePasswordResult
@@ -80,6 +82,19 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         if (!response.status.is2xxSuccessful && response.status.value() != NOT_FOUND) unexpected("delete user", response.status)
     }
 
+    override fun banUser(providerUserId: String): BanResult {
+        val response = call("ban user") {
+            client.post().uri("/v1/users/{id}/ban", providerUserId)
+                .exchange { _, res -> Response(res.statusCode, res.body.readAllBytes().decodeToString()) }
+        }
+        return when {
+            response.status.is2xxSuccessful || response.status.value() == NOT_FOUND -> BanResult.Banned
+            // Clerk answers 402 when the instance's plan does not include banning.
+            response.status.value() == PAYMENT_REQUIRED -> BanResult.NotAvailable
+            else -> unexpected("ban user", response.status)
+        }
+    }
+
     override fun verifyPassword(providerUserId: String, password: String): Boolean {
         val body = json.writeValueAsString(mapOf("password" to password))
         val response = call("verify password") {
@@ -115,11 +130,17 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         return when {
             "form_identifier_exists" in errors.codes -> CreateUserResult.UsernameTaken
             "password" in errors.params -> CreateUserResult.PasswordRejected
+            "form_data_missing" in errors.codes -> throw IdentityProviderMisconfiguredException(
+                "Clerk instance requires fields the platform does not send: ${errors.missing.joinToString()}. " +
+                    "Configure Clerk: username sign-in on, email/phone not required",
+            )
+            // form_username_invalid_character (a dot, for one), form_username_invalid_length, ...
+            errors.codes.any { it.startsWith("form_username_") } -> CreateUserResult.UsernameRejected
             else -> throw IdentityProviderUnavailableException("Clerk rejected create user with an unrecognised 422")
         }
     }
 
-    private class FieldErrors(val codes: List<String>, val params: List<String>)
+    private class FieldErrors(val codes: List<String>, val params: List<String>, val missing: List<String> = emptyList())
 
     private fun fieldErrors(body: String, operation: String): FieldErrors {
         // toList() first: JsonNode declares its own `map`, which would shadow the Kotlin one.
@@ -127,6 +148,8 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         return FieldErrors(
             codes = errors.map { it.stringField("code").orEmpty() },
             params = errors.map { it.path("meta").stringField("param_name").orEmpty() },
+            // form_data_missing lists the fields the instance requires in meta.param_names.
+            missing = errors.flatMap { error -> error.path("meta").path("param_names").toList().mapNotNull { name -> name.takeIf { it.isString }?.asString() } },
         )
     }
 
@@ -155,5 +178,6 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         const val UNPROCESSABLE = 422
         const val NOT_FOUND = 404
         const val BAD_REQUEST = 400
+        const val PAYMENT_REQUIRED = 402
     }
 }

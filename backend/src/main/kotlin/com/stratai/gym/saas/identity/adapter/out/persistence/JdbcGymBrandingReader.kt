@@ -19,13 +19,14 @@ class JdbcGymBrandingReader(private val jdbc: JdbcTemplate) : GymBrandingReader 
 
     override fun findById(gymId: GymId): GymBranding? =
         jdbc.query(
-            "select code, name, logo_media_id, language from gym where id = ?",
+            "select code, name, logo_media_id, language, timezone from gym where id = ?",
             { rs, _ ->
                 GymBranding(
                     code = rs.getString("code"),
                     name = rs.getString("name"),
                     logoMediaId = rs.getObject("logo_media_id", UUID::class.java),
                     language = rs.getString("language"),
+                    timezone = rs.getString("timezone"),
                 )
             },
             gymId.value,
