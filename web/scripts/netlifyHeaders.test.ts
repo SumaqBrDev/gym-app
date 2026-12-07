@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 // @ts-expect-error the build script is plain ESM JavaScript without type declarations
 import { buildCsp, buildHeadersFile, clerkFrontendApiHost, resolveBuildConfig, writeHeadersFile } from "./netlifyHeaders.mjs";
@@ -30,6 +31,7 @@ describe("resolveBuildConfig", () => {
     expect(resolveBuildConfig({ ...env, CONTEXT: "production" })).toEqual({
       apiOrigin: "https://api.gym.example.com",
       clerkHost: "clerk.gym.example.com",
+      r2Host: null,
     });
   });
 
@@ -50,12 +52,73 @@ describe("resolveBuildConfig", () => {
   });
 
   it("tolerates missing values outside production and omits those sources", () => {
-    expect(resolveBuildConfig({ CONTEXT: "deploy-preview" })).toEqual({ apiOrigin: null, clerkHost: null });
-    expect(resolveBuildConfig({})).toEqual({ apiOrigin: null, clerkHost: null });
+    expect(resolveBuildConfig({ CONTEXT: "deploy-preview" })).toEqual({ apiOrigin: null, clerkHost: null, r2Host: null });
+    expect(resolveBuildConfig({})).toEqual({ apiOrigin: null, clerkHost: null, r2Host: null });
   });
 
   it("still rejects a present but malformed key outside production", () => {
     expect(() => resolveBuildConfig({ ...env, VITE_CLERK_PUBLISHABLE_KEY: "oops", CONTEXT: "deploy-preview" })).toThrow(/publishable key/i);
+  });
+});
+
+describe("resolveBuildConfig hardening", () => {
+  const env = { VITE_API_BASE_URL: "https://api.gym.example.com", VITE_CLERK_PUBLISHABLE_KEY: LIVE_KEY };
+
+  it("requires https for the API origin in a production build but allows http elsewhere", () => {
+    expect(() => resolveBuildConfig({ ...env, VITE_API_BASE_URL: "http://api.gym.example.com", CONTEXT: "production" })).toThrow(/https/);
+    expect(resolveBuildConfig({ ...env, VITE_API_BASE_URL: "http://localhost:8080" }).apiOrigin).toBe("http://localhost:8080");
+  });
+
+  it("refuses an API URL that could inject CSP directives", () => {
+    for (const bad of ["https://a.com;sandbox", "https://a.com';x", "https://a.com,b.com", "https://a_b.com"]) {
+      expect(() => resolveBuildConfig({ ...env, VITE_API_BASE_URL: bad })).toThrow(/VITE_API_BASE_URL/);
+    }
+  });
+
+  it("refuses credentials in the API URL", () => {
+    expect(() => resolveBuildConfig({ ...env, VITE_API_BASE_URL: "https://user:pw@api.gym.example.com" })).toThrow(/VITE_API_BASE_URL/);
+  });
+
+  it("accepts an exact R2 host and rejects anything else", () => {
+    expect(resolveBuildConfig({ ...env, VITE_R2_HOST: "abc123.r2.cloudflarestorage.com" }).r2Host).toBe("abc123.r2.cloudflarestorage.com");
+    expect(resolveBuildConfig(env).r2Host).toBeNull();
+    for (const bad of ["*.r2.cloudflarestorage.com", "xr2ycloudflarestoragezcom", "evil.com", "a.r2.cloudflarestorage.com;x", "https://a.r2.cloudflarestorage.com"]) {
+      expect(() => resolveBuildConfig({ ...env, VITE_R2_HOST: bad })).toThrow(/VITE_R2_HOST/);
+    }
+  });
+});
+
+describe("buildCsp with an exact R2 host", () => {
+  it("replaces the R2 wildcard in img, media and connect sources", () => {
+    const csp = buildCsp({ apiOrigin: null, clerkHost: null, r2Host: "abc123.r2.cloudflarestorage.com" });
+    expect(csp).toContain("https://abc123.r2.cloudflarestorage.com");
+    expect(csp).not.toContain("*.r2.cloudflarestorage.com");
+  });
+
+  it("keeps the wildcard without it", () => {
+    expect(buildCsp({ apiOrigin: null, clerkHost: null })).toContain("https://*.r2.cloudflarestorage.com");
+  });
+});
+
+describe("netlify.toml", () => {
+  const toml = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "netlify.toml"), "utf8");
+  const redirects = toml
+    .split("[[redirects]]")
+    .slice(1)
+    .map((chunk) => chunk.split("[[")[0]);
+  const field = (block: string, name: string) => new RegExp(`^\\s*${name}\\s*=\\s*"?([^"\\n]+)"?`, "m").exec(block)?.[1];
+
+  it("answers a missing asset with 404 before the SPA fallback, without force", () => {
+    const froms = redirects.map((r) => field(r, "from"));
+    const assets = froms.indexOf("/assets/*");
+    expect(assets).toBeGreaterThanOrEqual(0);
+    expect(assets).toBeLessThan(froms.indexOf("/*"));
+    expect(field(redirects[assets], "status")).toBe("404");
+    expect(redirects[assets]).not.toMatch(/force\s*=\s*true/);
+  });
+
+  it("revalidates the shell at / as well as /index.html", () => {
+    expect(toml).toMatch(/for = "\/"\n\s+\[headers\.values\]\n\s+Cache-Control = "no-cache"/);
   });
 });
 

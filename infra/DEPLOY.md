@@ -176,7 +176,11 @@ Environment variables (Netlify: Site configuration > Environment variables):
 |----------|-------|-------|
 | `VITE_API_BASE_URL` | `https://{API_DOMAIN}` | Required. Baked into the bundle and the CSP |
 | `VITE_CLERK_PUBLISHABLE_KEY` | `pk_live_...` for production | Required, not a secret. Scope a `pk_test_...` key to Deploy Previews if previews should use the Clerk development instance |
+| `VITE_R2_HOST` | `<account>.r2.cloudflarestorage.com` | Optional. When set, the CSP allows that exact R2 host instead of the `*.r2.cloudflarestorage.com` wildcard. Must be the exact host, nothing else is accepted |
 | `NODE_VERSION` | `22` | Also set in `netlify.toml` |
+
+`VITE_API_BASE_URL` must be a plain origin (scheme, host, optional port; no credentials or path characters that could
+alter the policy) and, in production, `https`. A missing `/assets/*` file answers 404 rather than the shell.
 
 Contexts:
 
