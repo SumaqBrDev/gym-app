@@ -31,7 +31,9 @@ class ProgramBuilderViewModelTest {
     private val row = CatalogExercise("cat-row", "Row", "back", "barbell")
     private val squat = CatalogExercise("cat-squat", "Squat", "quadriceps", "barbell")
 
-    private fun viewModel() = ProgramBuilderViewModel(repository, { member }, membership)
+    private var current: String? = member
+
+    private fun viewModel() = ProgramBuilderViewModel(repository, { current }, membership)
 
     private fun existing(source: ProgramSource = ProgramSource.SELF) = Program(
         id = "p1", name = "Plan", daysPerWeek = 1, source = source,
@@ -418,6 +420,42 @@ class ProgramBuilderViewModelTest {
 
         assertTrue(viewModel.state.value.picker!!.failed)
         assertEquals(listOf(row), viewModel.state.value.picker!!.results)
+    }
+
+    @Test
+    fun `a search without a signed-in member stops loading and offers a retry`() {
+        val viewModel = viewModel()
+        viewModel.start(null)
+        viewModel.addDay(1)
+        current = null
+
+        viewModel.openPicker(1)
+
+        assertFalse(viewModel.state.value.picker!!.loading)
+        assertTrue(viewModel.state.value.picker!!.failed)
+        viewModel.search("sq")
+        main.scheduler.advanceTimeBy(301)
+        main.scheduler.runCurrent()
+        assertFalse(viewModel.state.value.picker!!.loading)
+    }
+
+    @Test
+    fun `results that arrived before a keystroke are kept by it`() {
+        repository.catalog = DataResult.Success(listOf(row))
+        val viewModel = viewModel()
+        viewModel.start(null)
+        viewModel.addDay(1)
+        viewModel.openPicker(1)
+        viewModel.search("s")
+        main.scheduler.advanceTimeBy(301)
+        main.scheduler.runCurrent()
+        assertEquals(listOf(row), viewModel.state.value.picker!!.results)
+
+        viewModel.search("sq")
+
+        assertEquals("sq", viewModel.state.value.picker!!.query)
+        assertEquals(listOf(row), viewModel.state.value.picker!!.results)
+        assertTrue(viewModel.state.value.picker!!.loading)
     }
 
     @Test

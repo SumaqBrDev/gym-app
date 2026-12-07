@@ -149,8 +149,8 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /** Searches [text] once the typing pauses; only the last text is searched. */
     fun search(text: String) {
-        val picker = mutable.value.picker ?: return
-        mutable.update { it.copy(picker = picker.copy(query = text, loading = true, failed = false)) }
+        if (mutable.value.picker == null) return
+        mutable.update { state -> state.copy(picker = state.picker?.copy(query = text, loading = true, failed = false)) }
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             delay(SEARCH_PAUSE_MS)
@@ -159,9 +159,9 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun retrySearch() {
-        val picker = mutable.value.picker ?: return
-        mutable.update { it.copy(picker = picker.copy(loading = true, failed = false)) }
-        loadResults(picker.query)
+        val query = mutable.value.picker?.query ?: return
+        mutable.update { state -> state.copy(picker = state.picker?.copy(loading = true, failed = false)) }
+        loadResults(query)
     }
 
     private fun loadResults(text: String) {
@@ -170,7 +170,11 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     private suspend fun runSearch(text: String) {
-        val member = currentMember.id() ?: return
+        val member = currentMember.id()
+        if (member == null) {
+            mutable.update { state -> state.copy(picker = state.picker?.copy(loading = false, failed = true)) }
+            return
+        }
         val result = repository.exercises(member, text)
         mutable.update { state ->
             val picker = state.picker ?: return@update state
