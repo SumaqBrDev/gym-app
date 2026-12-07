@@ -1,6 +1,8 @@
 package com.stratai.gym.saas.core.data
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** A scripted programs repository: set the results, inspect the writes. */
 class FakeProgramsRepository : ProgramsRepository {
@@ -32,6 +34,9 @@ class FakeProgramsRepository : ProgramsRepository {
     /** When set, [list] answers with what was scripted when it was called, but only once this completes. */
     var listGate: CompletableDeferred<Unit>? = null
 
+    /** Makes the wait on [listGate] ignore cancellation, like a request that cannot be interrupted: only the screen can drop its answer. */
+    var listIgnoresCancellation = false
+
     /** When set, [get] answers with what was scripted when it was called, but only once this completes. */
     var getGate: CompletableDeferred<Unit>? = null
 
@@ -39,7 +44,7 @@ class FakeProgramsRepository : ProgramsRepository {
         calls += "list" to memberId
         listCalls++
         val answer = list
-        listGate?.await()
+        if (listIgnoresCancellation) withContext(NonCancellable) { listGate?.await() } else listGate?.await()
         return answer
     }
 
