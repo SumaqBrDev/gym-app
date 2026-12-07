@@ -31,12 +31,12 @@ Strict TDD: in every group, RED (failing test) precedes GREEN (implementation), 
 
 ## PR 1: Schema, domain, checker, limit
 
-- [ ] 1.1 RED: unit tests for `ExerciseGallery` (size<=3, distinct, contiguous) and `MAX_DESCRIPTION = 2000` (gallery spec).
-- [ ] 1.2 GREEN: `ExerciseGallery`, `IMAGE_TYPES`, `ExerciseText.MAX_DESCRIPTION = 2000` in `catalog.domain`.
-- [ ] 1.3 RED: Testcontainers tests for RLS on `exercise_image`, cascade on custom delete, checker keeps linked gallery media.
-- [ ] 1.4 GREEN: Flyway `V{A}` (table, constraints, index, RLS); `ExerciseImageRepository` port and `JdbcExerciseImageRepository`.
-- [ ] 1.5 GREEN: `JdbcExerciseMediaReferences` = exercise UNION exercise_image; replaced images reaped.
-- [ ] 1.6 Verify V1-V15 checksums unchanged.
+- [x] 1.1 RED: unit tests for `ExerciseGallery` (size<=3, distinct, contiguous) and `MAX_DESCRIPTION = 2000` (gallery spec).
+- [x] 1.2 GREEN: `ExerciseGallery`, `IMAGE_TYPES`, `ExerciseText.MAX_DESCRIPTION = 2000` in `catalog.domain`.
+- [x] 1.3 RED: Testcontainers tests for RLS on `exercise_image`, cascade on custom delete, checker keeps linked gallery media.
+- [x] 1.4 GREEN: Flyway `V{A}` (table, constraints, index, RLS); `ExerciseImageRepository` port and `JdbcExerciseImageRepository`.
+- [x] 1.5 GREEN: `JdbcExerciseMediaReferences` = exercise UNION exercise_image; replaced images reaped.
+- [x] 1.6 Verify V1-V15 checksums unchanged.
 
 ## PR 2: Contract and endpoints
 

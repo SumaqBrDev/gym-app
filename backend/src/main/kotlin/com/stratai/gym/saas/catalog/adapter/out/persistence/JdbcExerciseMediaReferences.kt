@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 
-/** The media exercises claim, retired ones included (their programs and logs still show them); read as `SYSTEM`. */
+/** The media exercises claim as their video or gallery image, retired ones included (their programs and logs still show them); read as `SYSTEM`. */
 @Repository
 @Transactional(propagation = Propagation.MANDATORY)
 class JdbcExerciseMediaReferences(private val jdbc: JdbcTemplate) : MediaReferenceChecker {
@@ -15,6 +15,10 @@ class JdbcExerciseMediaReferences(private val jdbc: JdbcTemplate) : MediaReferen
     override fun referenced(ids: Set<UUID>): Set<UUID> {
         if (ids.isEmpty()) return emptySet()
         val marks = ids.joinToString { "?" }
-        return jdbc.query("select media_id from exercise where media_id in ($marks)", { rs, _ -> rs.getObject(1, UUID::class.java) }, *ids.toTypedArray()).toSet()
+        val args = ids.toTypedArray()
+        return jdbc.query(
+            "select media_id from exercise where media_id in ($marks) union select media_id from exercise_image where media_id in ($marks)",
+            { rs, _ -> rs.getObject(1, UUID::class.java) }, *args, *args,
+        ).toSet()
     }
 }

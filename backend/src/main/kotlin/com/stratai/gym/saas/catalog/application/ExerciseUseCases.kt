@@ -6,6 +6,7 @@ import com.stratai.gym.saas.catalog.api.ExerciseUsage
 import com.stratai.gym.saas.catalog.domain.CatalogLocales
 import com.stratai.gym.saas.catalog.domain.Equipment
 import com.stratai.gym.saas.catalog.domain.Exercise
+import com.stratai.gym.saas.catalog.domain.ExerciseGallery
 import com.stratai.gym.saas.catalog.domain.ExerciseMediaType
 import com.stratai.gym.saas.catalog.domain.ExerciseText
 import com.stratai.gym.saas.catalog.domain.MuscleGroup
@@ -334,4 +335,13 @@ class ExerciseLookupService(private val exercises: ExerciseRepository, private v
         val gymId = TenantContextHolder.require().gymId ?: return emptyMap()
         return exercises.refs(ids, gymId, languages.languageOf(gymId) ?: CatalogLocales.DEFAULT).associateBy { it.id }
     }
+}
+
+/** Persistence port of the image gallery of an exercise. */
+interface ExerciseImageRepository {
+    /** The media of each exercise among [ids] that has a gallery, in position order; exercises without images are absent. */
+    fun findByExercises(ids: Set<UUID>): Map<UUID, List<UUID>>
+
+    /** Atomically makes [gallery] the whole gallery of [exerciseId], dropping what it had. */
+    fun replace(exerciseId: UUID, gallery: ExerciseGallery)
 }
