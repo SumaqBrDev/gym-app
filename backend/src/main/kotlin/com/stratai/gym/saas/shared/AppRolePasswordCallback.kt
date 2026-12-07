@@ -21,7 +21,8 @@ import org.slf4j.LoggerFactory
  * - Idempotent: it runs on every start, so a rotated secret takes effect on the next restart.
  * - By default never sends the plaintext: the server receives a SCRAM-SHA-256 verifier, so neither the statement log
  *   nor the catalog ever holds the password. Servers that refuse verifiers (Neon) need [AppPasswordFormat.PLAINTEXT],
- *   which is refused unless the session is TLS, so the secret never travels in the clear. The statement is composed by the server with `format('%I ... %L')`, so no value
+ *   which is refused unless the client enforces TLS (sslmode) or the server reports a TLS session. The statement is
+ *   composed by the server with `format('%I ... %L')`, so no value
  *   is ever spliced into SQL text by hand.
  * - Never logs the secret, and no failure message carries it.
  * - A role the owner may not alter (created by someone else, password managed by ops) is left untouched with a warning.
@@ -58,7 +59,7 @@ class AppRolePasswordCallback(
     override fun handle(event: Event, context: Context) {
         val connection = context.connection
         try {
-            if (format == AppPasswordFormat.PLAINTEXT && !isTlsSession(connection)) {
+            if (format == AppPasswordFormat.PLAINTEXT && !isTlsEnforced(connection)) {
                 throw IllegalStateException(
                     "Refusing to send the application role password in plaintext over a connection without TLS: " +
                         "use sslmode=require (or verify-full) in DB_URL, or switch ${AppPasswordFormat.PROPERTY} to scram-verifier",
@@ -83,6 +84,16 @@ class AppRolePasswordCallback(
         }
     }
 
+    /**
+     * Plaintext is only sent when the hop from this client is encrypted. The decisive signal is the client's own
+     * `sslmode`: with `require`, `verify-ca` or `verify-full` (or `ssl=true` without a weaker `sslmode`) pgjdbc
+     * refuses to connect without TLS. The server's `pg_stat_ssl` is only an extra accept path (direct TLS to
+     * Postgres): behind a TLS-terminating proxy (Neon, PgBouncer) the proxy-to-Postgres hop is not TLS, so the server
+     * reports false for a session whose client connection is encrypted.
+     */
+    private fun isTlsEnforced(connection: java.sql.Connection): Boolean =
+        clientEnforcesTls(connection.metaData?.url) || isTlsSession(connection)
+
     /** Whether the server reports this very session as TLS (`pg_stat_ssl`); false when it cannot tell. */
     private fun isTlsSession(connection: java.sql.Connection): Boolean =
         connection.createStatement().use {
@@ -101,6 +112,20 @@ class AppRolePasswordCallback(
 
 
         val log = LoggerFactory.getLogger(AppRolePasswordCallback::class.java)
+
+        private val ENFORCING_SSL_MODES = setOf("require", "verify-ca", "verify-full")
+
+        /** Reads `sslmode` / `ssl` from the query of a pgjdbc URL; true only when the driver refuses non-TLS. */
+        fun clientEnforcesTls(jdbcUrl: String?): Boolean {
+            val query = jdbcUrl?.substringAfter('?', "").orEmpty()
+            val params = query.split('&').filter { it.contains('=') }
+                .associate { it.substringBefore('=').lowercase() to it.substringAfter('=').lowercase() }
+            val sslMode = params["sslmode"]
+            return when {
+                sslMode != null -> sslMode in ENFORCING_SSL_MODES
+                else -> params["ssl"] == "true"
+            }
+        }
 
         /** RFC 5802 / PostgreSQL `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>`. */
         fun scramVerifier(password: String): String {

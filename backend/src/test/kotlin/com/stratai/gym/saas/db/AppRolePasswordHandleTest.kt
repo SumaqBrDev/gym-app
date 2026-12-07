@@ -9,6 +9,7 @@ import com.stratai.gym.saas.shared.AppRolePasswordCallback
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
 import java.sql.Connection
+import java.sql.DatabaseMetaData
 import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.SQLException
@@ -51,7 +52,7 @@ class AppRolePasswordHandleTest {
     }
 
     /** A context whose connection reports [tls] for the session and throws [executeFailure] on the ALTER ROLE. */
-    private fun context(tls: Boolean, executeFailure: SQLException?): Context {
+    private fun context(tls: Boolean, executeFailure: SQLException?, url: String = "jdbc:postgresql://db.example.com/gym"): Context {
         val resultSet = proxy<ResultSet> { name, args ->
             when (name) {
                 "next" -> true
@@ -81,8 +82,15 @@ class AppRolePasswordHandleTest {
                 else -> error("unexpected PreparedStatement.$name")
             }
         }
+        val metaData = proxy<DatabaseMetaData> { name, _ ->
+            when (name) {
+                "getURL" -> url
+                else -> error("unexpected DatabaseMetaData.$name")
+            }
+        }
         val connection = proxy<Connection> { name, _ ->
             when (name) {
+                "getMetaData" -> metaData
                 "createStatement" -> statement
                 "prepareStatement" -> prepared
                 else -> error("unexpected Connection.$name")
@@ -163,5 +171,41 @@ class AppRolePasswordHandleTest {
         assertEquals(1, executed.size)
         assertTrue(appender.list.isNotEmpty())
         assertTrue(appender.list.none { it.formattedMessage.contains(CANARY) })
+    }
+
+    private fun plaintextRun(url: String, serverTls: Boolean) =
+        callback(AppPasswordFormat.PLAINTEXT).handle(Event.AFTER_MIGRATE, context(tls = serverTls, executeFailure = null, url = url))
+
+    @Test
+    fun `a client enforced TLS mode is accepted even when the server session reports no TLS, as behind Neon`() {
+        for (mode in listOf("require", "verify-ca", "verify-full")) {
+            executed.clear()
+            plaintextRun("jdbc:postgresql://ep-x.neon.tech/gym?user=a&sslmode=$mode", serverTls = false)
+            assertEquals(1, executed.size)
+        }
+    }
+
+    @Test
+    fun `ssl true without a weaker sslmode counts as enforced TLS`() {
+        plaintextRun("jdbc:postgresql://h/gym?ssl=true", serverTls = false)
+        assertEquals(1, executed.size)
+
+        assertFailsWith<IllegalStateException> { plaintextRun("jdbc:postgresql://h/gym?ssl=true&sslmode=prefer", serverTls = false) }
+    }
+
+    @Test
+    fun `a missing or non enforcing sslmode is refused when the server reports no TLS either`() {
+        for (url in listOf("jdbc:postgresql://h/gym", "jdbc:postgresql://h/gym?sslmode=prefer", "jdbc:postgresql://h/gym?sslmode=allow", "jdbc:postgresql://h/gym?sslmode=disable")) {
+            val failure = assertFailsWith<IllegalStateException> { plaintextRun(url, serverTls = false) }
+            assertTrue(failure.message.orEmpty().contains("TLS"))
+            assertTrue(allMessages(failure).none { it.contains(CANARY) })
+        }
+        assertTrue(executed.isEmpty())
+    }
+
+    @Test
+    fun `a server reporting TLS is still an accepted path`() {
+        plaintextRun("jdbc:postgresql://h/gym?sslmode=prefer", serverTls = true)
+        assertEquals(1, executed.size)
     }
 }
