@@ -1713,6 +1713,28 @@ components:
           $ref: "#/components/schemas/MeGym"
         flags:
           $ref: "#/components/schemas/MeFlags"
+        membership:
+          $ref: "#/components/schemas/MeMembership"
+        activeProgramId:
+          type: [string, "null"]
+          format: uuid
+          description: >-
+            The program the member follows (the `isActive` one of their programs); absent for anybody but a MEMBER and for a
+            member who follows none; clients treat absent and null alike.
+    MeMembership:
+      type: object
+      description: >-
+        A member's membership, read on the calendar of their gym. Absent for anybody but a MEMBER. An expired member can still
+        read (`GET`); every write is refused with `MEMBERSHIP_EXPIRED`.
+      required: [validUntil, expired]
+      properties:
+        validUntil:
+          type: string
+          format: date
+          description: The last day the membership is valid, inclusive.
+        expired:
+          type: boolean
+          description: True once today, in the gym's timezone, is after `validUntil`.
     MeGym:
       type: object
       description: >-
