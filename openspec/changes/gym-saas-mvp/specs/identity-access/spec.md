@@ -43,9 +43,28 @@ Every authenticated request MUST be mapped from the verified Clerk `sub` to a lo
 
 The backend MUST verify the Clerk session JWT signature, expiry and issuer via JWKS. Requests with missing, expired or invalid tokens MUST be rejected with 401.
 
+The token MUST also carry `exp`, `iat` and `sub`, MUST be signed with RS256, and MUST NOT belong to a Clerk session whose status is `pending`. When the `azp` claim is present it MUST be one of the configured allowed parties; an **absent `azp` is accepted** (Clerk omits it for some token types, and tokens minted from a JWT template share the signing key and issuer). `azp` is therefore not an authorisation gate: the gate is the `sub` -> local `app_user` lookup, and a valid token whose `sub` has no active local user MUST be refused. The `iss` claim MUST match the configured issuer exactly. A 401 carries a bare `WWW-Authenticate: Bearer` challenge without error details.
+
 #### Scenario: Missing or tampered token
 - WHEN a request has no bearer token or a modified signature
 - THEN the response is 401
+
+#### Scenario: Token without expiry or from a pending session
+- WHEN a validly signed token has no `exp` or `iat`, or carries `sts` = `pending`
+- THEN the response is 401
+
+#### Scenario: Key set unavailable
+- WHEN the Clerk key set cannot be fetched within the timeout, or the refetch for an unknown `kid` is refused while Clerk is backing off after a failure
+- THEN the response is 503 with code `SERVICE_UNAVAILABLE` and a `Retry-After` header, the request does not hang, and a malformed or otherwise bad token is still 401
+- AND an unknown `kid` whose refetch is merely throttled while Clerk is healthy is answered from the cached key set: no matching key, so 401, not 503
+
+#### Scenario: Known keys survive a Clerk outage
+- WHEN the key cache expires while Clerk is unreachable
+- THEN tokens of already known keys keep validating from the last good key set (for up to one hour)
+
+#### Scenario: Forged key ids cannot block a key rotation
+- WHEN tokens with random `kid` values flood the API and Clerk publishes a new signing key
+- THEN tokens of the new key validate within one refetch interval
 
 ### Requirement: Roles
 
@@ -159,5 +178,5 @@ A user with `active = false` MUST be rejected on every request with 403.
 - A1: SUPERADMIN uses a reserved Clerk identifier (e.g. username `superadmin` without gym prefix); gym codes MUST NOT equal reserved words. Exact scheme is a design decision.
 - A2: Trainer/admin actions on an expired member are allowed; only the member's own writes are blocked.
 - A3: Trainer deactivation unassigns members (explore Q13, open).
-- A4: Clerk username character set and length constraints (min length, allowed characters) MUST be verified at design time; gym code and username are constrained to a safe subset of it.
+- A4: Clerk username character set and length constraints (min length, allowed characters) MUST be verified at design time; gym code and username are constrained to a safe subset of it. Verified on a Clerk dev instance: dots are refused (`form_username_invalid_character`), so the username is limited to lowercase letters, digits and `-`; `_` stays reserved as the separator.
 - A5: Wrong role/tenant returns 404 vs 403 is a design choice, but MUST be consistent within an endpoint.
