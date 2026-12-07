@@ -50,6 +50,9 @@ interface MediaRepository {
 
     fun findById(id: UUID): MediaObject?
 
+    /** The media among [ids] that the caller's tenant sees; unknown and invisible ids are simply absent. */
+    fun findByIds(ids: Set<UUID>): List<MediaObject>
+
     /** Like [findById] but holds a row lock until the transaction ends, so competing completions are serialized. */
     fun findByIdForUpdate(id: UUID): MediaObject?
 
@@ -215,9 +218,13 @@ class MediaReaderService(private val media: MediaRepository, private val storage
     override fun find(id: UUID): MediaRef? =
         media.findById(id)?.let { MediaRef(it.id, it.gymId, it.purpose, it.status == MediaStatus.READY, it.contentType, it.ownerUserId) }
 
-    override fun signedGetUrl(id: UUID): String? =
-        media.findById(id)?.takeIf { it.status == MediaStatus.READY && (!it.inUploadWindow(clock.instant()) || intact(it)) }
-            ?.let { storage.presignDownload(it.storageKey) }
+    override fun signedGetUrl(id: UUID): String? = media.findById(id)?.let(::urlOf)
+
+    override fun signedGetUrls(ids: Collection<UUID>): Map<UUID, String> =
+        media.findByIds(ids.toSet()).mapNotNull { found -> urlOf(found)?.let { found.id to it } }.toMap()
+
+    private fun urlOf(media: MediaObject): String? =
+        media.takeIf { it.status == MediaStatus.READY && (!it.inUploadWindow(clock.instant()) || intact(it)) }?.let { storage.presignDownload(it.storageKey) }
 
     private fun intact(media: MediaObject): Boolean = try {
         media.etag != null && storage.head(media.storageKey)?.etag == media.etag

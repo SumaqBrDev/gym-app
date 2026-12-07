@@ -34,6 +34,12 @@ interface MediaReader {
 
     /** A short-lived URL to read the media with [id]; null unless it exists, is visible and its upload is complete. */
     fun signedGetUrl(id: UUID): String?
+
+    /**
+     * The URLs [signedGetUrl] would give for [ids], looked up together so a page of items costs one query. An id with no
+     * URL (unknown, invisible or not complete) is absent from the result.
+     */
+    fun signedGetUrls(ids: Collection<UUID>): Map<UUID, String>
 }
 
 /**
