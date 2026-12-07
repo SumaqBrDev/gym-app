@@ -9,7 +9,7 @@ import { TextField } from "../../../shared/ui/TextField";
 import type { ExerciseValues } from "./exerciseRequests";
 
 const MAX_NAME_LENGTH = 100;
-const MAX_DESCRIPTION_LENGTH = 1000;
+const MAX_DESCRIPTION_LENGTH = 2000;
 
 interface ExerciseFormProps {
   /** The exercise being edited; absent when creating. */

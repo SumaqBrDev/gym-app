@@ -10,7 +10,7 @@ import type { PlatformExerciseValues } from "./platformExerciseRequests";
 import { EXERCISE_LANGUAGES, type ExerciseLanguage } from "./translationFor";
 
 const MAX_NAME_LENGTH = 100;
-const MAX_DESCRIPTION_LENGTH = 1000;
+const MAX_DESCRIPTION_LENGTH = 2000;
 const EMPTY: ExerciseTranslation = { name: "", description: "" };
 
 interface PlatformExerciseFormProps {

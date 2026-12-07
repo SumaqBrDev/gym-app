@@ -2803,7 +2803,7 @@ components:
         description:
           type: string
           minLength: 1
-          maxLength: 1000
+          maxLength: 2000
     ExerciseTranslations:
       type: object
       additionalProperties: false
@@ -2815,33 +2815,6 @@ components:
           $ref: "#/components/schemas/ExerciseTranslation"
         pt-BR:
           $ref: "#/components/schemas/ExerciseTranslation"
-    ExerciseTranslationInput:
-      type: object
-      description: >-
-        What the superadmin sends for one language. It is the request side of `ExerciseTranslation`, kept apart so that
-        raising the description limit to 2000 does not widen a response schema (oasdiff flags that as breaking).
-      additionalProperties: false
-      required: [name, description]
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 100
-        description:
-          type: string
-          minLength: 1
-          maxLength: 2000
-    ExerciseTranslationsInput:
-      type: object
-      additionalProperties: false
-      required: [es, en, pt-BR]
-      properties:
-        es:
-          $ref: "#/components/schemas/ExerciseTranslationInput"
-        en:
-          $ref: "#/components/schemas/ExerciseTranslationInput"
-        pt-BR:
-          $ref: "#/components/schemas/ExerciseTranslationInput"
     ExerciseImage:
       type: object
       required: [position, mediaId, url]
@@ -2876,7 +2849,7 @@ components:
       required: [translations, muscleGroup, equipment]
       properties:
         translations:
-          $ref: "#/components/schemas/ExerciseTranslationsInput"
+          $ref: "#/components/schemas/ExerciseTranslations"
         muscleGroup:
           $ref: "#/components/schemas/MuscleGroup"
         equipment:
@@ -2890,7 +2863,7 @@ components:
       additionalProperties: false
       properties:
         translations:
-          $ref: "#/components/schemas/ExerciseTranslationsInput"
+          $ref: "#/components/schemas/ExerciseTranslations"
         muscleGroup:
           $ref: "#/components/schemas/MuscleGroup"
         equipment:
