@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.adapter.`in`.web
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.stratai.gym.saas.TestJwts
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.FakeIdentityProvider
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCaseTest
 import com.stratai.gym.saas.identity.application.UpdatePasswordResult
@@ -234,6 +235,28 @@ class AccountEndpointsTest @Autowired constructor(
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.code").value("USERNAME_TAKEN"))
         createUser(admin, memberBody(unique("m")), key).andExpect(status().isConflict).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"))
+    }
+
+    @Test
+    fun `a username the identity provider refuses is a 422 with its own code and leaves nothing behind`() {
+        val admin = seedUser(seedGym(), "GYM_ADMIN")
+        val username = unique("m")
+        val key = UUID.randomUUID().toString()
+        clerk.script += { CreateUserResult.UsernameRejected }
+        clerk.script += { CreateUserResult.UsernameRejected }
+
+        createUser(admin, memberBody(username), key)
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
+
+        assertEquals(1, clerk.created.size, "a rejected username is not retried")
+        assertEquals(0, asSystem { jdbc.queryForObject("select count(*) from app_user where username = ?", Int::class.java, username) })
+        // The key was not consumed: the same request is decided again, not replayed and not a server error.
+        createUser(admin, memberBody(username), key)
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
+        assertEquals(2, clerk.created.size)
     }
 
     @Test
