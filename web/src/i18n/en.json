@@ -6,7 +6,22 @@
   "common": {
     "loading": "Loading...",
     "retry": "Try again",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "cancel": "Cancel",
+    "userStatus": {
+      "ACTIVE": "Active",
+      "PENDING": "Pending",
+      "DISABLED": "Disabled",
+      "FAILED": "Failed"
+    },
+    "passwordReset": {
+      "title": "Generate new password",
+      "intro": "Generate a new password for {{username}}? It signs them out of every session and they must change it at their next sign-in.",
+      "generate": "Generate new password",
+      "generating": "Generating...",
+      "doneTitle": "New password generated",
+      "warning": "This password will not be shown again. Copy it and hand it over now; it must be changed at the next sign-in."
+    }
   },
   "auth": {
     "login": {
@@ -51,19 +66,430 @@
       "newPasswordHint": "Between 8 and 128 characters.",
       "submit": "Change password",
       "submitting": "Changing...",
+      "signOutFailed": "We could not sign you out. Try again.",
       "tooShort": "The new password must have at least 8 characters.",
       "tooLong": "The new password must have at most 128 characters.",
       "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
-      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches."
+      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches.",
+      "TOO_MANY_PASSWORD_ATTEMPTS": "Too many attempts. Wait a few minutes and try again."
     }
   },
   "platform": {
     "title": "Platform administration",
-    "placeholder": "Gym management and the platform dashboard are coming soon."
+    "nav": {
+      "label": "Platform",
+      "dashboard": "Dashboard",
+      "gyms": "Gyms",
+      "exercises": "Exercises"
+    },
+    "gyms": {
+      "title": "Gyms",
+      "new": "New gym",
+      "empty": "No gyms yet. Create the first one to get started.",
+      "validUntil": "Valid until {{date}}",
+      "status": {
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "edit": "Edit {{name}}",
+      "editShort": "Edit",
+      "activate": "Activate {{name}}",
+      "activateShort": "Activate",
+      "deactivate": "Deactivate {{name}}",
+      "deactivateShort": "Deactivate",
+      "confirmActivate": "Activate {{name}}? Its users will be able to sign in again.",
+      "confirmDeactivate": "Deactivate {{name}}? Its users lose access until it is activated again. No data is deleted.",
+      "confirm": "Confirm",
+      "form": {
+        "createTitle": "New gym",
+        "editTitle": "Edit gym",
+        "code": "Gym code",
+        "codeHint": "3 to 20 lowercase letters or digits. It cannot be changed later.",
+        "codeHintEdit": "The gym code cannot be changed.",
+        "name": "Name",
+        "language": "Language",
+        "languages": {
+          "es": "Español",
+          "en": "English",
+          "pt-BR": "Português (Brasil)"
+        },
+        "timezone": "Time zone",
+        "timezonePlaceholder": "Choose a time zone",
+        "validUntil": "Valid until",
+        "create": "Create gym",
+        "save": "Save changes",
+        "saving": "Saving...",
+        "staleNotice": "This gym was updated elsewhere. Reload to see the latest values; your unsaved changes will be lost.",
+        "reload": "Reload",
+        "errors": {
+          "codeInvalid": "Use 3 to 20 lowercase letters or digits.",
+          "codeReserved": "This code is reserved.",
+          "codeTaken": "This code is already in use. Choose another one.",
+          "nameRequired": "Enter a name.",
+          "nameTooLong": "The name must have at most 100 characters.",
+          "timezoneRequired": "Choose a time zone.",
+          "validUntilRequired": "Choose the last valid day."
+        }
+      }
+    },
+    "dashboard": {
+      "gyms": "Gyms",
+      "total": "Total",
+      "active": "Active",
+      "inactive": "Inactive",
+      "expired": "Expired",
+      "expiringSoon": "Expiring soon",
+      "users": "Users",
+      "gymAdmins": "Gym admins",
+      "trainers": "Trainers",
+      "members": "Members",
+      "membersByGym": "Members by gym",
+      "membersEmpty": "No gyms yet.",
+      "expiringTitle": "Expiring soon",
+      "expiringEmpty": "No gym expires in the next 15 days.",
+      "daysLeft_one": "{{count}} day left",
+      "daysLeft_other": "{{count}} days left",
+      "today": "Expires today",
+      "validUntil": "Valid until {{date}}",
+      "admins": "Admins: {{names}}",
+      "noAdmin": "No admin yet"
+    },
+    "admins": {
+      "create": "Create admin",
+      "createFor": "Create admin for {{name}}",
+      "title": "Create gym admin",
+      "intro": "Creates the administrator account of {{name}}. A one-time password is generated.",
+      "username": "Username",
+      "usernameHint": "3 to 30 lowercase letters, digits or hyphens; no hyphen at the start or end.",
+      "displayName": "Display name",
+      "submit": "Create admin",
+      "submitting": "Creating...",
+      "usernameInvalid": "Use 3 to 30 lowercase letters, digits or hyphens, not starting or ending with a hyphen.",
+      "displayNameRequired": "Enter a display name.",
+      "createdTitle": "Admin created",
+      "resetTitle": "New password generated",
+      "replayTitle": "Admin already created",
+      "password": "Password for {{username}}",
+      "warning": "This password will not be shown again. Copy it and give it to the admin now; they must change it at their first sign-in.",
+      "copy": "Copy password",
+      "copied": "Copied to the clipboard.",
+      "clipboardHint": "The password is now on your clipboard. Clear it after you use it.",
+      "copyFailed": "Could not copy automatically. Select the password and copy it manually.",
+      "saved": "I've saved it",
+      "closeBlocked": "Copy the password before closing. Press \"I've saved it\" when you have.",
+      "replay": "The admin {{username}} was already created by this request, so the password is not shown again. If it was lost, generate a new one.",
+      "reset": "Generate new password",
+      "resetting": "Generating...",
+      "resetWarning": "Generating a new password signs the admin out of every session.",
+      "close": "Close",
+      "listTitle": "Gym admins",
+      "listEmpty": "This gym has no admin yet.",
+      "resetFor": "Generate new password for {{username}}"
+    },
+    "exercises": {
+      "title": "Exercises",
+      "new": "New exercise",
+      "empty": "No exercises yet.",
+      "range": "Showing {{from}}-{{to}} of {{total}}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "retired": "Retired",
+      "language": {
+        "es": "Spanish",
+        "en": "English",
+        "pt-BR": "Portuguese (Brazil)"
+      },
+      "back": "Back to exercises",
+      "edit": "Edit",
+      "form": {
+        "createTitle": "New global exercise",
+        "editTitle": "Edit {{name}}",
+        "name": "Name",
+        "nameRequired": "Enter a name.",
+        "description": "Description",
+        "descriptionRequired": "Enter a description.",
+        "muscleGroup": "Muscle group",
+        "equipment": "Equipment",
+        "media": "Image or video",
+        "mediaHint": "MP4 up to 50 MB; JPEG, PNG, WebP or GIF up to 5 MB.",
+        "mediaReplaceHint": "Upload a file to replace the current media. The media cannot be removed, only replaced.",
+        "mediaReady": "Media ready.",
+        "uploadInProgress": "Wait for the upload to finish before saving.",
+        "create": "Create exercise",
+        "save": "Save changes",
+        "staleNotice": "This exercise was updated elsewhere. Reload to see the latest values; your unsaved changes will be lost.",
+        "reload": "Reload",
+        "conflictNotice": "Another superadmin changed a language you also edited. Reload to see it before saving."
+      },
+      "retire": {
+        "button": "Retire",
+        "title": "Retire exercise",
+        "intro": "Retire {{name}}? It disappears from browsing in every gym, but gyms keep it in their history: programs and records that already use it stay as they are.",
+        "confirm": "Retire exercise",
+        "confirming": "Retiring..."
+      },
+      "retiredNotice": "This exercise was retired elsewhere, so editing was closed and your unsaved changes were discarded."
+    }
   },
   "admin": {
-    "title": "Gym administration",
-    "placeholder": "Members, trainers and gym settings are coming soon."
+    "nav": {
+      "label": "Gym administration",
+      "members": "Members",
+      "trainers": "Trainers",
+      "settings": "Settings",
+      "exercises": "Exercises"
+    },
+    "settings": {
+      "title": "Gym settings",
+      "branding": "Branding",
+      "name": "Name",
+      "language": "Language",
+      "platformFields": "Managed by the platform",
+      "code": "Gym code",
+      "timezone": "Time zone",
+      "save": "Save changes",
+      "saving": "Saving...",
+      "saved": "Changes saved.",
+      "nameRequired": "Enter a name.",
+      "nameTooLong": "The name must have at most 100 characters.",
+      "logo": {
+        "title": "Logo",
+        "none": "No logo yet.",
+        "choose": "Choose a logo",
+        "hint": "PNG, JPEG or WebP, up to 2 MB.",
+        "saved": "Logo updated."
+      }
+    },
+    "users": {
+      "roles": {
+        "MEMBER": {
+          "title": "Members",
+          "create": "New member",
+          "empty": "No members yet.",
+          "noResults": "No members match your search.",
+          "back": "Back to members",
+          "createTitle": "Create member",
+          "createIntro": "Creates the member's account. A one-time password is generated."
+        },
+        "TRAINER": {
+          "title": "Trainers",
+          "create": "New trainer",
+          "empty": "No trainers yet.",
+          "noResults": "No trainers match your search.",
+          "back": "Back to trainers",
+          "createTitle": "Create trainer",
+          "createIntro": "Creates the trainer's account. A one-time password is generated."
+        }
+      },
+      "list": {
+        "search": "Search",
+        "status": "Status",
+        "statusAll": "All statuses",
+        "range": "Showing {{from}}-{{to}} of {{total}}",
+        "previous": "Previous page",
+        "next": "Next page"
+      },
+      "detail": {
+        "username": "Username",
+        "status": "Status",
+        "mustChange": "Must change password",
+        "yes": "Yes",
+        "no": "No",
+        "trainer": "Trainer",
+        "trainerNone": "Not assigned",
+        "trainerAssigned": "Assigned",
+        "membershipUntil": "Membership valid until",
+        "notSet": "Not set",
+        "displayName": "Display name",
+        "save": "Save name",
+        "saving": "Saving...",
+        "saved": "Name saved.",
+        "displayNameRequired": "Enter a display name.",
+        "displayNameTooLong": "The display name must have at most 100 characters."
+      },
+      "create": {
+        "username": "Username",
+        "usernameHint": "3 to 30 lowercase letters, digits or hyphens; no hyphen at the start or end.",
+        "usernameInvalid": "Use 3 to 30 lowercase letters, digits or hyphens, not starting or ending with a hyphen.",
+        "displayName": "Display name",
+        "displayNameRequired": "Enter a display name.",
+        "membershipValidUntil": "Membership valid until",
+        "membershipRequired": "Enter the last day of the membership.",
+        "submit": "Create",
+        "submitting": "Creating...",
+        "createdTitle": "User created",
+        "warning": "This password will not be shown again. Copy it and hand it over now; it must be changed at the first sign-in.",
+        "replayTitle": "User already created",
+        "replay": "{{username}} was already created by this request, so the password is not shown again. Open the user and generate a new password if it was lost.",
+        "close": "Close"
+      },
+      "deactivate": {
+        "button": "Deactivate",
+        "again": "Deactivate again",
+        "title": "Deactivate user",
+        "intro": "Deactivate {{username}}? They are blocked right away and cannot sign in. Their data is kept and there is no way to reactivate them.",
+        "trainerNote": "Their members will be left without a trainer.",
+        "confirm": "Deactivate",
+        "confirming": "Deactivating...",
+        "doneTitle": "User deactivated",
+        "done": "{{username}} was deactivated and can no longer use the app.",
+        "banWarning": "The identity provider ban could not be applied. Access is still blocked by the app. Try again later by deactivating this user again.",
+        "close": "Close"
+      },
+      "delete": {
+        "button": "Delete member",
+        "title": "Delete member",
+        "intro": "This permanently deletes {{username}} with their account and data. It cannot be undone.",
+        "typeLabel": "Type {{username}} to confirm",
+        "confirm": "Delete permanently",
+        "confirming": "Deleting...",
+        "unavailable": "The identity provider could not be reached. The member is already blocked; try again to finish the deletion.",
+        "partial": "The account was already deleted in the identity provider. Try again to finish removing it here."
+      },
+      "trainerAssign": {
+        "title": "Assign trainer",
+        "search": "Search trainers",
+        "select": "Trainer",
+        "none": "No trainer",
+        "save": "Save trainer",
+        "saving": "Saving...",
+        "saved": "Trainer saved.",
+        "unavailable": "That trainer is not available. Choose another one.",
+        "tooMany": "Showing the first {{count}} trainers. Narrow the search to find others.",
+        "noMatches": "No active trainers match your search."
+      },
+      "membership": {
+        "title": "Membership",
+        "label": "New end date",
+        "hint": "Last day the member may write, from 2000-01-01 to 2100-12-31.",
+        "save": "Save date",
+        "saving": "Saving...",
+        "saved": "Membership date saved.",
+        "invalid": "Enter a date between 2000-01-01 and 2100-12-31.",
+        "past": "This date has passed: the member will be read-only right away (can read, cannot write)."
+      }
+    },
+    "logoAlt": "{{name}} logo",
+    "exercises": {
+      "title": "Exercises",
+      "search": "Search",
+      "muscleGroup": "Muscle group",
+      "muscleGroupAll": "All muscle groups",
+      "equipment": "Equipment",
+      "equipmentAll": "All equipment",
+      "empty": "No exercises yet.",
+      "noResults": "No exercises match your search.",
+      "global": "Global",
+      "custom": "Custom",
+      "range": "Showing {{from}}-{{to}} of {{total}}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "back": "Back to exercises",
+      "description": "Description",
+      "noDescription": "No description.",
+      "readOnly": "This exercise belongs to the shared catalog and cannot be changed.",
+      "new": "New exercise",
+      "edit": "Edit",
+      "form": {
+        "createTitle": "New exercise",
+        "editTitle": "Edit {{name}}",
+        "name": "Name",
+        "nameRequired": "Enter a name.",
+        "media": "Image or video",
+        "mediaHint": "MP4 up to 50 MB; JPEG, PNG, WebP or GIF up to 5 MB.",
+        "mediaReady": "Media ready.",
+        "clearMedia": "Remove the current media",
+        "create": "Create exercise",
+        "save": "Save changes",
+        "uploadInProgress": "Wait for the upload to finish before saving.",
+        "descriptionRequired": "A description cannot be removed; edit it instead.",
+        "staleNotice": "This exercise was updated elsewhere. Reload to see the latest values; your unsaved changes will be lost.",
+        "reload": "Reload"
+      },
+      "delete": {
+        "button": "Delete",
+        "title": "Delete exercise",
+        "intro": "Delete {{name}}? If programs use it, it is archived instead: it disappears from the catalog but stays in those programs.",
+        "confirm": "Delete exercise",
+        "confirming": "Deleting..."
+      }
+    },
+    "programs": {
+      "title": "Programs",
+      "empty": "This member has no programs yet.",
+      "active": "Active",
+      "source": {
+        "TRAINER": "Trainer",
+        "SELF": "Self"
+      },
+      "weekday": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "view": {
+        "back": "Back to member",
+        "readOnly": "The member made this program, so it cannot be changed here.",
+        "removed": "Removed from the catalog",
+        "unnamed": "Unnamed exercise",
+        "edit": "Edit"
+      },
+      "new": "New program",
+      "builder": {
+        "createTitle": "New program",
+        "create": "Create program",
+        "saving": "Saving...",
+        "name": "Program name",
+        "weekdayToAdd": "Weekday to add",
+        "addDay": "Add day",
+        "dayLabel": "{{day}} label",
+        "remove": "Remove",
+        "removeDay": "Remove {{day}}",
+        "addExercise": "Add exercise to {{day}}",
+        "search": "Search exercises",
+        "pick": "Add {{name}}",
+        "noExercises": "No exercises match your search.",
+        "closeSearch": "Close search",
+        "sets": "Sets for {{name}}",
+        "reps": "Reps for {{name}}",
+        "moveUp": "Move {{name}} up",
+        "moveDown": "Move {{name}} down",
+        "removeExercise": "Remove {{name}}",
+        "errors": {
+          "nameRequired": "Enter a program name.",
+          "nameTooLong": "The name can have at most 100 characters.",
+          "daysRequired": "Add at least one day.",
+          "labelRequired": "Enter a label for this day.",
+          "labelTooLong": "The label can have at most 50 characters.",
+          "exercisesRequired": "Add at least one exercise to this day.",
+          "exercisesTooMany": "A day can have at most 30 exercises.",
+          "setsInvalid": "Sets must be a whole number from 1 to 20.",
+          "repsInvalid": "Reps must be a whole number from 1 to 100."
+        },
+        "maybeCreated": "We lost the connection before confirming, so the program may have been created. Check the member's programs before trying again.",
+        "checkPrograms": "Check the member's programs",
+        "editTitle": "Edit program",
+        "save": "Save changes",
+        "staleNotice": "This program was updated elsewhere. Reload to see the latest version; your unsaved changes will be lost.",
+        "reload": "Reload",
+        "saveBlocked": "Saving is disabled until you reload the latest version, because saving replaces the whole program.",
+        "maybeNotSaved": "The program was not saved. Saving replaces the whole program, so it is safe to try again.",
+        "deletedNotice": "This program was deleted elsewhere, so it can no longer be saved. Go back to the member."
+      },
+      "delete": {
+        "button": "Delete program",
+        "title": "Delete program",
+        "intro": "Delete \"{{name}}\"? It will disappear from the member's programs. Its history is kept.",
+        "activeWarning": "The member follows this program, so they will have no active program after it is deleted.",
+        "confirm": "Delete",
+        "confirming": "Deleting...",
+        "gone": "This program was already deleted."
+      }
+    }
   },
   "errors": {
     "UNAUTHENTICATED": "Your session has expired. Please sign in again.",
@@ -73,6 +499,55 @@
     "CONFLICT": "This action conflicts with the current state. Please refresh and try again.",
     "INTERNAL_ERROR": "Something went wrong. Please try again later.",
     "NETWORK": "We could not connect. Check your connection and try again.",
-    "UNKNOWN":"Something went wrong. Please try again later."
+    "UNKNOWN": "Something went wrong. Please try again later.",
+    "USERNAME_TAKEN": "This username is already taken in this gym.",
+    "USERNAME_REJECTED": "The identity service does not accept this username. Choose a different one.",
+    "IDEMPOTENCY_KEY_REUSED": "This request key was already used with different data. Close this dialog and try again.",
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment.",
+    "TOO_MANY_PROGRAMS": "This member already has the maximum number of programs from trainers. Delete one first.",
+    "MEMBERSHIP_EXPIRED": "This member's membership has expired, so their programs cannot be changed."
+  },
+  "media": {
+    "errors": {
+      "badType": "This file type is not accepted here.",
+      "tooLarge": "This file is too large.",
+      "empty": "This file is empty.",
+      "tooManyPending": "You have too many unfinished uploads. Wait a few minutes and try again.",
+      "putFailed": "The file could not be uploaded. Check your connection and try again.",
+      "notUploaded": "The upload did not finish. Choose the file again.",
+      "mismatch": "The uploaded file does not match the one you chose. Choose it again."
+    },
+    "uploading": "Uploading... {{percent}}%"
+  },
+  "catalog": {
+    "muscleGroup": {
+      "chest": "Chest",
+      "back": "Back",
+      "shoulders": "Shoulders",
+      "biceps": "Biceps",
+      "triceps": "Triceps",
+      "forearms": "Forearms",
+      "abs": "Abs",
+      "glutes": "Glutes",
+      "quadriceps": "Quadriceps",
+      "hamstrings": "Hamstrings",
+      "calves": "Calves",
+      "full_body": "Full body",
+      "cardio": "Cardio"
+    },
+    "equipment": {
+      "barbell": "Barbell",
+      "dumbbell": "Dumbbell",
+      "machine": "Machine",
+      "cable": "Cable",
+      "bodyweight": "Bodyweight",
+      "kettlebell": "Kettlebell",
+      "band": "Band",
+      "other": "Other"
+    },
+    "media": {
+      "none": "No media.",
+      "noCaptions": "This video has no captions."
+    }
   }
 }

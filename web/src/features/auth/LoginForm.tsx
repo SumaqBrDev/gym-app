@@ -1,16 +1,17 @@
 import { useSignIn } from "@clerk/react";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Button } from "../../shared/ui/Button";
 import { TextField } from "../../shared/ui/TextField";
 import { composeIdentifier } from "./composeIdentifier";
+import { clearSignOutReloadFlag, useSignOut } from "./useSignOut";
 
 type Failure = "invalid" | "tooManyAttempts" | "unsupported";
 
 interface LoginFormProps {
   /** One-off message shown above the form, for example after a forced password change. */
-  readonly notice?: "passwordChanged";
+  readonly notice?: "passwordChanged" | "unsupported";
 }
 
 /** Maps any Clerk error to a generic message so the form never reveals which credential was wrong. */
@@ -26,22 +27,39 @@ export function LoginForm({ notice }: LoginFormProps) {
   const { t } = useTranslation();
   const { signIn, errors, fetchStatus } = useSignIn();
   const navigate = useNavigate();
+  const signOut = useSignOut();
   const [gymCode, setGymCode] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [edited, setEdited] = useState(false);
   const submitting = fetchStatus === "fetching";
 
+  // Reaching the login screen means the previous failure redirect worked, so re-arm the one-shot fallback.
+  useEffect(() => {
+    clearSignOutReloadFlag();
+  }, []);
+
   const fieldFailed = Boolean(errors.fields.identifier || errors.fields.password);
-  const shownFailure: Failure | null = failure ?? (fieldFailed ? "invalid" : null);
+  const shownFailure: Failure | null = edited ? null : (failure ?? (fieldFailed ? "invalid" : null));
+
+  /** Editing any field dismisses the previous failure message. */
+  function edit(update: (value: string) => void) {
+    return (event: ChangeEvent<HTMLInputElement>) => {
+      setEdited(true);
+      update(event.target.value);
+    };
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setFailure(null);
+    setEdited(false);
 
     const { error } = await signIn.password({ identifier: composeIdentifier(gymCode, username), password });
     if (error) {
       setFailure(failureFor(error));
+      setPassword("");
       return;
     }
 
@@ -51,10 +69,13 @@ export function LoginForm({ notice }: LoginFormProps) {
       return;
     }
 
+    clearSignOutReloadFlag();
     await signIn.finalize({
       navigate: ({ session, decorateUrl }) => {
         if (session?.currentTask) {
+          // End the half-open session so a retry does not fail with "session exists".
           setFailure("unsupported");
+          void signOut("/?notice=unsupported");
           return;
         }
         const target = decorateUrl("/");
@@ -70,16 +91,16 @@ export function LoginForm({ notice }: LoginFormProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-gutter-md px-page-margin">
       <h1 className="font-headline text-headline-lg text-light-primary">{t("auth.login.title")}</h1>
-      {notice === "passwordChanged" ? (
+      {notice ? (
         <p role="status" className="rounded-md bg-light-secondary-container p-gutter-sm text-body-md text-light-on-secondary-container">
-          {t("auth.login.passwordChanged")}
+          {notice === "passwordChanged" ? t("auth.login.passwordChanged") : t("auth.errors.unsupported")}
         </p>
       ) : null}
       <form onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-gutter-md" noValidate>
         <TextField
           label={t("auth.login.gymCode")}
           value={gymCode}
-          onChange={(event) => setGymCode(event.target.value)}
+          onChange={edit(setGymCode)}
           autoComplete="organization"
           autoCapitalize="none"
           autoCorrect="off"
@@ -89,7 +110,7 @@ export function LoginForm({ notice }: LoginFormProps) {
         <TextField
           label={t("auth.login.username")}
           value={username}
-          onChange={(event) => setUsername(event.target.value)}
+          onChange={edit(setUsername)}
           autoComplete="username"
           autoCapitalize="none"
           autoCorrect="off"
@@ -100,7 +121,7 @@ export function LoginForm({ notice }: LoginFormProps) {
           label={t("auth.login.password")}
           type="password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={edit(setPassword)}
           autoComplete="current-password"
           required
         />

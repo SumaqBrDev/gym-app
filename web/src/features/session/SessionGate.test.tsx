@@ -10,21 +10,42 @@ import { SessionGate } from "./SessionGate";
 const BASE = "http://api.test";
 const signOut = vi.hoisted(() => vi.fn());
 
-vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut }));
+vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut, clearSignOutReloadFlag: () => undefined }));
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+beforeAll(async () => {
+  server.listen({ onUnhandledFrame: "error" });
+  // The areas are lazy chunks: the first import transforms their whole module tree, which can outlast a findBy timeout when the
+  // machine is loaded. Loading them here, under the hook timeout, keeps that cost out of the assertions.
+  await Promise.all([import("../platform/PlatformHome"), import("../admin/AdminHome")]);
+}, 60_000);
 afterAll(() => server.close());
-beforeEach(() => configureApi({ baseUrl: BASE, getToken: async () => "tok" }));
+beforeEach(() => {
+  configureApi({ baseUrl: BASE, getToken: async () => "tok" });
+  signOut.mockResolvedValue(true);
+  // The gym admin landing page lists members.
+  server.use(http.get(`${BASE}/users`, () => HttpResponse.json({ items: [], total: 0, limit: 20, offset: 0 })));
+  // The real platform shell mounts the dashboard, which loads its metrics.
+  server.use(
+    http.get(`${BASE}/platform/dashboard`, () =>
+      HttpResponse.json({
+        gyms: { total: 0, active: 0, inactive: 0, expired: 0, expiringSoon: 0 },
+        users: { gymAdmins: 0, trainers: 0, members: 0 },
+        membersByGym: [],
+        expiringSoon: [],
+      }),
+    ),
+  );
+});
 afterEach(() => {
   server.resetHandlers();
-  signOut.mockReset();
+  signOut.mockReset().mockResolvedValue(true);
 });
 
 function me(overrides: Record<string, unknown> = {}) {
   server.use(
     http.get(`${BASE}/me`, () =>
-      HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: "en", flags: { mustChangePassword: false }, ...overrides }),
+      HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: "en", flags: { mustChangePassword: false }, gym: { code: "fitcentral", name: "Fit Central", logoMediaId: null, timezone: "America/Lima" }, ...overrides }),
     ),
   );
 }
@@ -61,14 +82,14 @@ describe("SessionGate routing by role", () => {
     me({ role: "GYM_ADMIN" });
     await renderGate("/");
 
-    expect(await screen.findByRole("heading", { name: "Gym administration" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();
   });
 
   it("keeps a gym admin out of /platform", async () => {
     me({ role: "GYM_ADMIN" });
     await renderGate("/platform");
 
-    expect(await screen.findByRole("heading", { name: "Gym administration" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();
   });
 
   it("keeps a superadmin out of /admin", async () => {
@@ -135,5 +156,54 @@ describe("SessionGate language", () => {
 
     expect(await screen.findByRole("heading", { name: "Administração da plataforma" })).toBeInTheDocument();
     expect(i18n.language).toBe("pt-BR");
+  });
+});
+
+describe("SessionGate sign-out failure on 401", () => {
+  it("shows the error screen with a retry instead of looping when sign-out fails", async () => {
+    problem(401, "UNAUTHENTICATED");
+    signOut.mockResolvedValue(false);
+    await renderGate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your session has expired");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SessionGate language attribute", () => {
+  it("sets the document language from /me even when i18n already uses that language", async () => {
+    document.documentElement.lang = "es";
+    me({ role: "SUPERADMIN", locale: "en" });
+    await renderGate();
+
+    await screen.findByRole("heading", { name: "Platform administration" });
+    expect(document.documentElement.lang).toBe("en");
+  });
+});
+
+describe("SessionGate background refetch", () => {
+  it("keeps the working UI when a later /me refetch fails", async () => {
+    me({ role: "SUPERADMIN" });
+    const { queryClient } = await renderGate();
+    await screen.findByRole("heading", { name: "Platform administration" });
+
+    problem(403, "FORBIDDEN");
+    await queryClient.refetchQueries();
+    await waitFor(() => expect(queryClient.getQueryCache().getAll()[0]?.state.error).not.toBeNull());
+
+    expect(screen.getByRole("heading", { name: "Platform administration" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("still blocks the user when a later /me refetch reports a blocked gym", async () => {
+    me({ role: "SUPERADMIN" });
+    const { queryClient } = await renderGate();
+    await screen.findByRole("heading", { name: "Platform administration" });
+
+    problem(403, "GYM_EXPIRED");
+    await queryClient.refetchQueries();
+
+    expect(await screen.findByRole("heading", { name: "This gym's subscription has expired" })).toBeInTheDocument();
   });
 });
