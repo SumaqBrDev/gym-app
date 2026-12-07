@@ -93,6 +93,7 @@ This applies to `POSTGRES_SUPERUSER_PASSWORD`, `DB_OWNER_PASSWORD` and `DB_APP_P
 | `DB_OWNER_USER` | yes | Migration owner, created by `infra/postgres/init-roles.sh` (LOGIN, CREATEROLE, not superuser); Flyway runs as it |
 | `DB_OWNER_PASSWORD` | yes | Its password |
 | `DB_APP_PASSWORD` | yes | Password of the runtime role `gym_app` (name fixed by migration V1, not configurable here; subject to row level security). The backend applies it after every migration run (see below) |
+| `DB_APP_PASSWORD_FORMAT` | no (`scram-verifier`) | How the backend sends the `gym_app` password: `scram-verifier` or `plaintext`; anything else fails startup. `plaintext` is only for Neon (see below) |
 | `S3_ENDPOINT` | yes | R2 S3 API endpoint, `https://<account-id>.r2.cloudflarestorage.com` |
 | `S3_BUCKET` | yes | R2 bucket name |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | yes | R2 API token credentials scoped to that bucket |
@@ -114,6 +115,37 @@ the plaintext never reaches the server's statement log and nothing is written to
 application log. It is idempotent, so **rotating the password is: change `DB_APP_PASSWORD`, then restart the
 backend**. If `gym_app` was created by someone else (the migration owner cannot administer it) the backend logs a
 warning and leaves its password alone.
+
+#### Neon + Render
+
+Neon refuses a client-side verifier (`ALTER ROLE ... PASSWORD` fails with `Neon only supports being given plaintext
+passwords`), so on Neon set `DB_APP_PASSWORD_FORMAT=plaintext`. The backend then sends the secret itself, still
+composed server-side with bound parameters, and Postgres stores it hashed as SCRAM-SHA-256 anyway
+(`password_encryption=scram-sha-256`). Because the plaintext crosses the wire once per start, the connection must use
+`sslmode=require` (`DB_URL=jdbc:postgresql://<host>/<db>?sslmode=require`), so it only travels over TLS. The backend
+enforces this on the **client** side: in `plaintext` mode it reads the effective `sslmode` from the JDBC URL and only
+sends the password when it is `require`, `verify-ca` or `verify-full` (or `ssl=true` without a weaker `sslmode`),
+because then the driver refuses to connect without TLS. The server's own view (`pg_stat_ssl`) is deliberately not the
+gate: Neon (like PgBouncer) terminates TLS at its proxy and talks to Postgres without it, so the server reports no TLS
+for a session whose client connection is encrypted. It is only an extra accept path for direct TLS to Postgres. With no
+`sslmode`, or `disable`, `allow` or `prefer`, and no server-side TLS, startup fails instead of leaking the password.
+Set `sslmode` in the URL itself (not through other driver properties). Prefer `sslmode=verify-full`, which also authenticates
+the server. Neon serves certificates from a public CA, and pgjdbc validates against the JDK default trust store when
+no `sslrootcert` is given, so `verify-full` should need no extra files; this was reasoned from the driver and Neon
+documentation, not exercised against Neon, so try it in a preview first and fall back to `require` if the handshake
+fails. The same variable is passed by `compose.prod.yml` (default `scram-verifier`; an empty value fails startup with a
+message).
+
+Do not let statement logging record the password: in `plaintext` mode the `ALTER ROLE` statement carries it. Keep
+`log_statement` at `none` (`ddl`, `mod` and `all` all log it), and keep `log_min_duration_statement`,
+`log_min_error_statement` and `log_parameter_max_length` from capturing statement text (leave them at their defaults,
+which do not log DDL).
+
+- Use the **direct** (non-pooled) endpoint for both Flyway and the app. The app relies on transaction-scoped
+  `set_config` (row level security) and JDBC prepared statements, neither of which is safe behind the pooled endpoint.
+- Create the Neon project in `aws-us-east-1`, next to Render `virginia`.
+- The role `gym_owner`, created with the Neon CLI, is a member of `neon_superuser` (so it has CREATEROLE and
+  BYPASSRLS). That is acceptable: the runtime connects as `gym_app`, which stays subject to row level security.
 
 ## 3. First run
 
@@ -205,6 +237,18 @@ Create the production instance (not a copy of the development one: users do not 
   an `azp` error on the production instance, add the origin named in the error.
 - **Sessions**: keep the defaults; the backend validates issuer, signature, expiry and `azp` itself.
 
+### Clerk instance settings checklist
+
+Clerk answers 422 `form_data_missing` (`meta.param_names`, for example `email_address`) when the instance requires more than
+the platform sends. The backend reports it as a server-side misconfiguration, logs "Clerk instance requires fields the
+platform does not send: ..." at ERROR and answers 503; the superadmin bootstrap prints the same message. Check on every
+instance (development and production), under User & authentication:
+
+- [ ] **Username**: on and required (sign-in identifier).
+- [ ] **Email address** and **Phone number**: not required (or off).
+- [ ] **Password**: on.
+- [ ] **Maximum username length**: at least 51 (the longest login is `{gymCode}_{username}`, 20 + 1 + 30).
+
 ### Username length (Clerk username rules)
 
 The login username is `{gymCode}_{username}` for gym users and `platform_{username}` for the superadmin. From the code:
@@ -212,7 +256,7 @@ The login username is `{gymCode}_{username}` for gym users and `platform_{userna
 | Part | Rule (source) | Length |
 |------|---------------|--------|
 | gym code | `^[a-z0-9]{3,20}$` (`GymCode.kt`, `gym_code_format` in V1); `platform` is reserved | 3-20 |
-| username | `^[a-z0-9.]{3,30}$` (`Username.kt`) | 3-30 |
+| username | `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` (`Username.kt`, `app_user_username_format` since V15) | 3-30 |
 | `_` separator | | 1 |
 | **gym user login** | | **7 to 51** |
 | `platform_` + username | | 12 to 39 |
@@ -221,12 +265,14 @@ The longest login is **51** characters (20 + 1 + 30). The "up to 47" in `design.
 approximation that is lower than the real maximum. Clerk documents usernames of **4 to 64** characters (from Clerk's
 docs as recalled when this was written; the page could not be fetched while writing it, so confirm it in the
 dashboard under User & authentication > Username), which comfortably contains 7-51, so no code change is needed.
-Two things to confirm on the production instance before launch, because the failure is only visible when a gym admin
+Things to confirm on the production instance before launch, because the failure is only visible when a gym admin
 creates a user (the backend answers with a provisioning error):
 
 1. The username maximum length shown in the dashboard is **at least 51** and the minimum is **at most 7**.
-2. Usernames with a `.` are accepted (the backend allows dots in the username part). If the instance rejects them,
-   restrict the username regex to `^[a-z0-9]{3,30}$` in `Username.kt` and the web/Android forms.
+2. Already verified, nothing to confirm: dots are **not** accepted. Verified live on a Clerk dev instance, `POST /v1/users` answers 422
+   `form_username_invalid_character` ("Username can only contain letters, numbers and - or _."). That is why the username
+   rule has no dot and allows `-`; `_` stays the separator between gym code and username. If Clerk ever refuses a
+   username that passes our rule, the API answers `422 USERNAME_REJECTED` instead of a 503.
 
 Smoke test: onboard a gym with a 20-character code and create a member with a 30-character username.
 
@@ -335,6 +381,24 @@ sudo /usr/local/sbin/gym-backup pre-upgrade \
   && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml up -d --build \
   && docker compose --env-file infra/.env.prod -f infra/compose.prod.yml ps
 ```
+
+Before an upgrade that carries a migration, run the check its constraint needs. For V15 (usernames without dots) no
+`app_user` row may violate the new rule, or the migration aborts naming `app_user_username_format` (V15 is already
+applied on a database that went through it; this is for any database still below it):
+
+```sql
+select id, gym_id, username from app_user
+where username !~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$';
+```
+
+It must return no rows. Rename or remove the ones it lists first (a rename also needs the matching Clerk user changed,
+because the Clerk username is `{gymCode}_{username}`). Run it as the migration owner or as `SYSTEM`: row level security
+hides other gyms' rows from a plain application session.
+
+Lock note for constraint migrations: Flyway runs each file in one transaction, so an `ALTER TABLE ... ADD CONSTRAINT ... NOT VALID`
+followed by `VALIDATE CONSTRAINT` in the same file holds the exclusive lock until the end. The comment in V15 that says
+the split keeps the lock short is wrong in that respect (V15 is applied and its checksum must not change, so the
+correction lives here and in `design.md`). On a large table use `-- flyway:executeInTransaction=false` or two migrations.
 
 Rollback:
 

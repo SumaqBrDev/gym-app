@@ -5,10 +5,12 @@ import com.stratai.gym.saas.db.TestRoles.BOOTSTRAP_PASSWORD
 import com.stratai.gym.saas.db.TestRoles.BOOTSTRAP_USER
 import com.stratai.gym.saas.db.TestRoles.OWNER_PASSWORD
 import com.stratai.gym.saas.db.TestRoles.OWNER_USER
+import com.stratai.gym.saas.shared.AppPasswordFormat
 import com.stratai.gym.saas.shared.AppRolePasswordCallback
 import java.sql.DriverManager
 import java.sql.SQLException
 import kotlin.test.assertFailsWith
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.flywaydb.core.Flyway
@@ -44,13 +46,23 @@ class AppRolePasswordCallbackTest {
     @AfterEach
     fun stop() = container.stop()
 
-    private fun migrate(password: String) {
+    private fun migrate(password: String, format: AppPasswordFormat = AppPasswordFormat.SCRAM_VERIFIER) {
         Flyway.configure()
             .dataSource(container.jdbcUrl, OWNER_USER, OWNER_PASSWORD)
-            .callbacks(AppRolePasswordCallback(APP_USER, password))
+            .callbacks(AppRolePasswordCallback(APP_USER, password, format))
             .load()
             .migrate()
     }
+
+    private fun storedRolePassword(): String =
+        DriverManager.getConnection(container.jdbcUrl, BOOTSTRAP_USER, BOOTSTRAP_PASSWORD).use { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("select rolpassword from pg_authid where rolname = 'gym_app'").use { rs ->
+                    rs.next()
+                    rs.getString(1)
+                }
+            }
+        }
 
     private fun canConnectAsApp(password: String): Boolean = try {
         DriverManager.getConnection(container.jdbcUrl, APP_USER, password).use { it.isValid(2) }
@@ -123,5 +135,42 @@ class AppRolePasswordCallbackTest {
         val secret = "pásswörd-nonascii"
         val failure = assertFailsWith<RuntimeException> { migrate(secret) }
         assertTrue(generateSequence<Throwable>(failure) { it.cause }.none { it.message.orEmpty().contains(secret) })
+    }
+
+    @Test
+    fun `plaintext format is refused over a connection without TLS and sets nothing`() {
+        val secret = "plaintext-canary-77"
+        val failure = assertFailsWith<RuntimeException> { migrate(secret, AppPasswordFormat.PLAINTEXT) }
+
+        val messages = generateSequence<Throwable>(failure) { it.cause }.map { it.message.orEmpty() }.toList()
+        assertTrue(messages.any { it.contains("TLS") })
+        assertTrue(messages.none { it.contains(secret) })
+        assertFalse(canConnectAsApp(secret))
+    }
+
+    @Test
+    fun `the default format works over a connection without TLS and stores a SCRAM verifier`() {
+        migrate("default-format-secret")
+
+        assertTrue(canConnectAsApp("default-format-secret"))
+        assertTrue(storedRolePassword().startsWith("SCRAM-SHA-256$"))
+    }
+
+    @Test
+    fun `format names parse and an unknown name is rejected with a clear message`() {
+        assertEquals(AppPasswordFormat.SCRAM_VERIFIER, AppPasswordFormat.parse("scram-verifier"))
+        assertEquals(AppPasswordFormat.PLAINTEXT, AppPasswordFormat.parse("plaintext"))
+
+        val failure = assertFailsWith<IllegalArgumentException> { AppPasswordFormat.parse("md5") }
+        assertTrue(failure.message.orEmpty().contains("gym.database.app-password-format"))
+        assertTrue(failure.message.orEmpty().contains("scram-verifier"))
+        assertTrue(failure.message.orEmpty().contains("plaintext"))
+    }
+
+    @Test
+    fun `an empty format value gets a friendly message`() {
+        val failure = assertFailsWith<IllegalArgumentException> { AppPasswordFormat.parse("  ") }
+        assertTrue(failure.message.orEmpty().contains("empty"))
+        assertTrue(failure.message.orEmpty().contains("DB_APP_PASSWORD_FORMAT"))
     }
 }
