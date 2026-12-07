@@ -77,6 +77,16 @@ class OwnGymEndpointsTest @Autowired constructor(
         return Account(id, clerkId)
     }
 
+    /** A media row of [gym] (null: global), inserted as SYSTEM, as an upload that already completed would leave it. */
+    private fun seedMedia(gym: UUID?, purpose: String = "GYM_LOGO", status: String = "READY"): UUID = checkNotNull(
+        asSystem {
+            jdbc.queryForObject(
+                "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status) values (?, ?, ?, 'image/png', 1000, ?) returning id",
+                UUID::class.java, gym, "seed/${UUID.randomUUID()}", purpose, status,
+            )
+        },
+    )
+
     private fun updateGym(caller: Account, body: String): ResultActions = mvc.perform(
         patch("/gym").header(HttpHeaders.AUTHORIZATION, "Bearer ${TestJwts.token(jwks.baseUrl(), subject = caller.clerkId)}")
             .contentType(MediaType.APPLICATION_JSON).content(body),
@@ -149,12 +159,61 @@ class OwnGymEndpointsTest @Autowired constructor(
         val before = row(gym)
 
         listOf(
-            """{"name":"Leak","logoMediaId":"${UUID.randomUUID()}"}""",
             """{"name":"Leak","id":"${UUID.randomUUID()}"}""",
             """{"name":"Leak","gymId":"${UUID.randomUUID()}"}""",
         ).forEach { body ->
             updateGym(admin, body).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         }
+
+        assertEquals(before, row(gym))
+    }
+
+    @Test
+    fun `a gym admin links a completed logo of their own gym and can replace it`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val first = seedMedia(gym)
+        val second = seedMedia(gym)
+
+        updateGym(admin, """{"logoMediaId":"$first"}""").andExpect(status().isOk).andExpect(jsonPath("$.logoMediaId").value(first.toString()))
+        assertEquals(first, row(gym)["logo_media_id"])
+        assertEquals(1L, (row(gym)["version"] as Number).toLong())
+
+        updateGym(admin, """{"name":"Renamed","logoMediaId":"$second"}""").andExpect(status().isOk).andExpect(jsonPath("$.logoMediaId").value(second.toString()))
+        assertEquals(second, row(gym)["logo_media_id"])
+        assertEquals("Renamed", row(gym)["name"])
+    }
+
+    @Test
+    fun `a null or absent logo leaves the current one as it is`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val logo = seedMedia(gym)
+        updateGym(admin, """{"logoMediaId":"$logo"}""").andExpect(status().isOk)
+
+        updateGym(admin, """{"name":"Same logo","logoMediaId":null}""").andExpect(status().isOk).andExpect(jsonPath("$.logoMediaId").value(logo.toString()))
+        updateGym(admin, """{"language":"es"}""").andExpect(status().isOk).andExpect(jsonPath("$.logoMediaId").value(logo.toString()))
+
+        assertEquals(logo, row(gym)["logo_media_id"])
+    }
+
+    @Test
+    fun `a logo that is not a completed logo of the gym is refused with 400 and changes nothing`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+        val before = row(gym)
+
+        listOf(
+            seedMedia(gym, status = "PENDING"),
+            seedMedia(gym, purpose = "EXERCISE_MEDIA"),
+            seedMedia(gym, purpose = "AVATAR"),
+            seedMedia(seedGym()),
+            seedMedia(null, purpose = "EXERCISE_MEDIA"),
+            UUID.randomUUID(),
+        ).forEach { media ->
+            updateGym(admin, """{"name":"Leak","logoMediaId":"$media"}""").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+        updateGym(admin, """{"logoMediaId":"not-a-uuid"}""").andExpect(status().isBadRequest)
 
         assertEquals(before, row(gym))
     }

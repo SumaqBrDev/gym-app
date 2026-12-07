@@ -148,6 +148,9 @@ class AppUserMigrationTest {
         rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "Upper", "MEMBER") }
         rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "ab", "MEMBER") }
         rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "has_underscore", "MEMBER") }
+        rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "has.dot", "MEMBER") }
+        rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "-lead", "MEMBER") }
+        rejected(CHECK_VIOLATION, "app_user_username_format") { insertUser(it, gymA, "trail-", "MEMBER") }
     }
 
     @Test

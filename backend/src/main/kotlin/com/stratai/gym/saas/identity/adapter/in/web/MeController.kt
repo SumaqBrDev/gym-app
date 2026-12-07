@@ -5,6 +5,7 @@ import com.stratai.gym.saas.identity.application.ChangeOwnPasswordUseCase
 import com.stratai.gym.saas.identity.application.GetMeUseCase
 import com.stratai.gym.saas.identity.application.MeProfile
 import com.stratai.gym.saas.shared.Role
+import java.time.LocalDate
 import java.util.UUID
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
@@ -25,11 +26,18 @@ data class MeResponse(
     val locale: String,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) val gym: GymResponse?,
     val flags: FlagsResponse,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) val membership: MembershipResponse?,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) val activeProgramId: UUID?,
 )
 
-data class GymResponse(val code: String, val name: String, val logoMediaId: UUID?, val timezone: String)
+data class GymResponse(val code: String, val name: String, val logoMediaId: UUID?, val logoUrl: String?, val timezone: String) {
+    /** The logo URL is a short-lived credential: it is never printed. */
+    override fun toString() = "GymResponse(code=$code)"
+}
 
 data class FlagsResponse(val mustChangePassword: Boolean)
+
+data class MembershipResponse(val validUntil: LocalDate, val expired: Boolean)
 
 /** Body of `POST /me/password`; mirrors the `ChangePasswordRequest` schema. */
 data class ChangePasswordRequest(val currentPassword: String, val newPassword: String) {
@@ -67,7 +75,9 @@ class MeController(private val getMe: GetMeUseCase, private val changeOwnPasswor
         gymId = gymId?.value,
         displayName = displayName,
         locale = locale,
-        gym = gym?.let { GymResponse(it.code, it.name, it.logoMediaId, it.timezone) },
+        gym = gym?.let { GymResponse(it.code, it.name, it.logoMediaId, it.logoUrl, it.timezone) },
         flags = FlagsResponse(mustChangePassword),
+        membership = membership?.let { MembershipResponse(it.validUntil, it.expired) },
+        activeProgramId = activeProgramId,
     )
 }

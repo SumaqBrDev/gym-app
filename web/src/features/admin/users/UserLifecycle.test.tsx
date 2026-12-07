@@ -29,6 +29,7 @@ beforeEach(() => {
   };
   listCalls = 0;
   server.use(
+    http.get(`${BASE}/members/:id/programs`, () => HttpResponse.json({ items: [] })),
     http.get(`${BASE}/users/:id`, ({ params }) => (users[String(params.id)] ? HttpResponse.json(users[String(params.id)]) : problem(404, "NOT_FOUND"))),
     http.get(`${BASE}/users`, () => {
       listCalls += 1;

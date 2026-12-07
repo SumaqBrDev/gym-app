@@ -6,6 +6,8 @@ import { DashboardPage } from "./DashboardPage";
 import { GymCreatePage } from "./GymCreatePage";
 import { GymEditPage } from "./GymEditPage";
 import { GymListPage } from "./GymListPage";
+import { PlatformCreateExercisePage } from "./exercises/PlatformCreateExercisePage";
+import { PlatformExercisesPage } from "./exercises/PlatformExercisesPage";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-12 items-center border-b-2 px-gutter-xs text-body-md font-label ${
@@ -29,6 +31,9 @@ export default function PlatformHome() {
             <NavLink to="/platform/gyms" className={navLinkClass}>
               {t("platform.nav.gyms")}
             </NavLink>
+            <NavLink to="/platform/exercises" className={navLinkClass}>
+              {t("platform.nav.exercises")}
+            </NavLink>
           </nav>
           <Button variant="secondary" onClick={() => void signOut()}>
             {t("common.signOut")}
@@ -41,6 +46,8 @@ export default function PlatformHome() {
           <Route path="gyms" element={<GymListPage />} />
           <Route path="gyms/new" element={<GymCreatePage />} />
           <Route path="gyms/:id" element={<GymEditPage />} />
+          <Route path="exercises" element={<PlatformExercisesPage />} />
+          <Route path="exercises/new" element={<PlatformCreateExercisePage />} />
           <Route path="*" element={<Navigate to="/platform" replace />} />
         </Routes>
       </main>
