@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes } from "react-router";
 import { useGetMe } from "../../shared/api/generated/identity/identity";
-import { BLOCKED_CODES } from "../../shared/api/apiErrors";
+import { BLOCKED_CODES, shouldRetry } from "../../shared/api/apiErrors";
 import { ApiError } from "../../shared/api/mutator";
 import { Button } from "../../shared/ui/Button";
 import { Screen } from "../../shared/ui/Screen";
@@ -14,14 +14,6 @@ import { MobileOnlyScreen } from "./MobileOnlyScreen";
 // Each role tree is its own chunk (design D14).
 const PlatformHome = lazy(() => import("../platform/PlatformHome"));
 const AdminHome = lazy(() => import("../admin/AdminHome"));
-
-const MAX_RETRIES = 2;
-
-/** Only transient failures (network, 5xx) are retried; 4xx answers are final. */
-function shouldRetry(failureCount: number, error: unknown): boolean {
-  const transient = error instanceof ApiError && (error.status === 0 || error.status >= 500);
-  return transient && failureCount < MAX_RETRIES;
-}
 
 /** Resolves `GET /me` and decides what the signed-in user sees: blocked, forced password change, role area or mobile-only. */
 export function SessionGate() {

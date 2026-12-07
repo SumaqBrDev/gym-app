@@ -19,7 +19,7 @@ describe("createQueryClient blocked-account handling", () => {
 
     await client.fetchQuery({ queryKey: ["users"], queryFn: () => Promise.reject(problem(403, code)), retry: false }).catch(() => undefined);
 
-    expect(refetch).toHaveBeenCalledWith({ queryKey: getGetMeQueryKey() });
+    expect(refetch).toHaveBeenCalledWith({ queryKey: getGetMeQueryKey() }, { cancelRefetch: false });
   });
 
   it("re-reads /me when a mutation is refused because the gym expired", async () => {
@@ -27,7 +27,7 @@ describe("createQueryClient blocked-account handling", () => {
 
     await client.getMutationCache().build(client, { mutationFn: () => Promise.reject(problem(403, "GYM_EXPIRED")) }).execute(undefined).catch(() => undefined);
 
-    expect(refetch).toHaveBeenCalledWith({ queryKey: getGetMeQueryKey() });
+    expect(refetch).toHaveBeenCalledWith({ queryKey: getGetMeQueryKey() }, { cancelRefetch: false });
   });
 
   it("does not loop when /me itself is the blocked request", async () => {
@@ -44,5 +44,42 @@ describe("createQueryClient blocked-account handling", () => {
     await client.fetchQuery({ queryKey: ["users"], queryFn: () => Promise.reject(problem(status, code)), retry: false }).catch(() => undefined);
 
     expect(refetch).not.toHaveBeenCalled();
+  });
+
+  it("re-reads /me once, not once per request, when several requests are blocked together", async () => {
+    const client = createQueryClient();
+    let meFetches = 0;
+    client.setQueryDefaults(getGetMeQueryKey(), {
+      queryFn: () => {
+        meFetches += 1;
+        return new Promise((resolve) => setTimeout(() => resolve({}), 20));
+      },
+    });
+    client.setQueryData(getGetMeQueryKey(), {});
+
+    await Promise.all(
+      [1, 2, 3, 4].map((n) => client.fetchQuery({ queryKey: ["users", n], queryFn: () => Promise.reject(problem(403, "GYM_EXPIRED")) }).catch(() => undefined)),
+    );
+    await client.isFetching({ queryKey: getGetMeQueryKey() });
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(meFetches).toBe(1);
+  });
+
+  it("re-reads /me when the account must change its password", async () => {
+    const { client, refetch } = clientWithMeSpy();
+
+    await client.fetchQuery({ queryKey: ["users"], queryFn: () => Promise.reject(problem(403, "PASSWORD_CHANGE_REQUIRED")) }).catch(() => undefined);
+
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("retries only transient failures by default, so a 4xx blocked answer is not delayed", () => {
+    const retry = createQueryClient().getDefaultOptions().queries?.retry as (count: number, error: unknown) => boolean;
+
+    expect(retry(0, problem(403, "GYM_EXPIRED"))).toBe(false);
+    expect(retry(0, problem(500, "INTERNAL_ERROR"))).toBe(true);
+    expect(retry(0, problem(0, "NETWORK"))).toBe(true);
+    expect(retry(2, problem(500, "INTERNAL_ERROR"))).toBe(false);
   });
 });
