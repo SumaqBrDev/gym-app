@@ -39,6 +39,29 @@ enum class ExerciseMediaType {
     }
 }
 
+/**
+ * The ordered images of an exercise: at most [MAX_IMAGES], no media twice. The list order is the position, from 1 and
+ * without gaps, so contiguity cannot be broken by construction.
+ */
+data class ExerciseGallery(val mediaIds: List<UUID>) {
+    init {
+        require(mediaIds.size <= MAX_IMAGES) { "an exercise can have at most $MAX_IMAGES images" }
+        require(mediaIds.toSet().size == mediaIds.size) { "an image can appear only once in a gallery" }
+    }
+
+    /** The 1-based positions of the images, in order. */
+    fun positions(): List<Int> = mediaIds.indices.map { it + 1 }
+
+    companion object {
+        const val MAX_IMAGES = 3
+
+        /** The MIME types a gallery image can have. */
+        val IMAGE_TYPES: Set<String> = setOf("image/png", "image/jpeg", "image/webp")
+
+        fun of(mediaIds: List<UUID>): ExerciseGallery = ExerciseGallery(mediaIds)
+    }
+}
+
 /** The languages of the product (localization: Supported languages) and how server content falls back among them. */
 object CatalogLocales {
     val ALL: Set<String> = linkedSetOf("es", "en", "pt-BR")
@@ -51,7 +74,7 @@ object CatalogLocales {
 data class ExerciseText(val name: String, val description: String?) {
     companion object {
         const val MAX_NAME = 100
-        const val MAX_DESCRIPTION = 1000
+        const val MAX_DESCRIPTION = 2000
 
         /** A validated text: the name is trimmed and mandatory, a blank description is no description. */
         fun of(name: String?, description: String?): ExerciseText {
