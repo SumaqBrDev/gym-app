@@ -2,6 +2,7 @@ package com.stratai.gym.saas.feature.training
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stratai.gym.saas.core.data.ActiveProgramHint
 import com.stratai.gym.saas.core.data.CurrentMember
 import com.stratai.gym.saas.core.data.DataResult
 import com.stratai.gym.saas.core.data.DayState
@@ -13,6 +14,9 @@ import com.stratai.gym.saas.core.data.WorkoutDay
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +54,7 @@ class TrainingViewModel @Inject constructor(
     private val repository: TrainingRepository,
     private val currentMember: CurrentMember,
     private val membership: MembershipStatus,
+    private val activeProgram: ActiveProgramHint = ActiveProgramHint { null },
 ) : ViewModel() {
     private val mutable = MutableStateFlow(TrainingState())
     val state: StateFlow<TrainingState> = mutable.asStateFlow()
@@ -92,9 +97,21 @@ class TrainingViewModel @Inject constructor(
         if (mutable.value.status == TrainingStatus.FAILED) mutable.update { it.copy(status = TrainingStatus.LOADING) }
         val writesBefore = writesFinished
         viewModelScope.launch {
-            val today = (repository.today(member) as? DataResult.Success)?.value
+            // The program `/me` named is fetched alongside today; today stays the judge of which program is active.
+            val (today, program) = coroutineScope {
+                val hinted = activeProgram.id()
+                val early = hinted?.let { id -> async(start = CoroutineStart.UNDISPATCHED) { repository.program(member, id) } }
+                val today = (repository.today(member) as? DataResult.Success)?.value
+                val programId = today?.programId
+                val loaded = when {
+                    programId == null -> null
+                    programId == hinted -> early?.await()
+                    else -> repository.program(member, programId)
+                }
+                early?.cancel()
+                today to (loaded as? DataResult.Success)?.value
+            }
             val programId = today?.programId
-            val program = if (programId != null) (repository.program(member, programId) as? DataResult.Success)?.value else null
             if (writesFinished != writesBefore || inFlight.isNotEmpty()) {
                 refresh()
                 return@launch

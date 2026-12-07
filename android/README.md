@@ -1,7 +1,7 @@
 # Android app
 
 Multi-module Android project (`:app`, `:core:network`, `:core:auth`, `:core:designsystem`, `:core:i18n`,
-`:core:analytics`, `:core:data`, `:feature:home`, `:feature:training`). The API client is generated from `contracts/openapi/openapi.yaml` at build time and is not
+`:core:analytics`, `:core:data`, `:feature:home`, `:feature:training`, `:feature:progress`). The API client is generated from `contracts/openapi/openapi.yaml` at build time and is not
 committed.
 
 ## Build
@@ -44,13 +44,16 @@ user id and the gym id, never a name or username. The app language comes from th
 
 ## Member data lifetime and expired memberships
 
-- Member screens (home, training) get their view models from a store that belongs to the signed-in member
+- Member screens (home, training, progress) get their view models from a store that belongs to the signed-in member
   (`MemberViewModelStores`). It survives rotation, and it is destroyed on sign-out or when another member signs in, so
   one member's data is never shown to the next. The repository keeps no cache; the expired-membership flag is kept per
   member.
-- The server decides about expired memberships: a tap is never blocked by the cached flag. A refused write (403
-  `MEMBERSHIP_EXPIRED`) rolls back and shows the renewal banner, and the next successful `today` read or write clears
-  it. The backend will expose an explicit membership flag on `/me`, and the app will read it from there.
+- The server decides about expired memberships: a tap is never blocked by the cached flag. `/me` reports
+  `membership.expired` for a member, and the app seeds the renewal banner from it when the session loads
+  (`MembershipStatus.seedFrom`). A refused write (403 `MEMBERSHIP_EXPIRED`) rolls back and sets the banner too, which
+  stays the fallback for a server that does not report it, and the next successful `today` read or write clears it.
+- `/me` also reports `activeProgramId`: the training screen requests that program alongside `today`, and `today` stays
+  the judge (a different program id there replaces it).
 
 ## Shrinking (R8)
 
