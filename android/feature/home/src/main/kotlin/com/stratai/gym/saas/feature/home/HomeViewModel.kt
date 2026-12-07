@@ -21,7 +21,7 @@ enum class HomeStatus { LOADING, FAILED, NO_PROGRAM, REST_DAY, SCHEDULED }
 
 /**
  * [makeUp] holds only yesterday's unfinished exercises, and is null when there is nothing left to make up.
- * [readOnly] means the membership expired: the screen explains it and offers no action.
+ * [readOnly] shows the renewal banner after the server refused a write; the member can still try again.
  */
 data class HomeState(
     val status: HomeStatus = HomeStatus.LOADING,

@@ -59,8 +59,8 @@ fun TrainingScreen(viewModel: TrainingViewModel = viewModel()) {
             }
             TrainingStatus.NO_PROGRAM -> Text(stringResource(R.string.home_no_program))
             TrainingStatus.READY -> {
-                state.makeUp?.let { DayLog(stringResource(R.string.training_makeup_title, Weekdays.name(it.scheduledDate, locale)), it, !state.readOnly, viewModel) }
-                state.today?.let { DayLog(stringResource(R.string.training_log_title), it, !state.readOnly, viewModel) }
+                state.makeUp?.let { DayLog(stringResource(R.string.training_makeup_title, Weekdays.name(it.scheduledDate, locale)), it, viewModel) }
+                state.today?.let { DayLog(stringResource(R.string.training_log_title), it, viewModel) }
                 state.program?.let { ProgramView(it, locale) }
             }
         }
@@ -73,16 +73,16 @@ private fun TrainingMessage.text(): Int = when (this) {
 }
 
 @Composable
-private fun DayLog(title: String, day: WorkoutDay, enabled: Boolean, viewModel: TrainingViewModel) {
+private fun DayLog(title: String, day: WorkoutDay, viewModel: TrainingViewModel) {
     Text(title, style = MaterialTheme.typography.titleLarge)
     Text(day.label, style = MaterialTheme.typography.titleMedium)
     day.exercises.forEach { exercise ->
         val name = exercise.name ?: stringResource(R.string.exercise_unavailable)
         Row(
-            Modifier.fillMaxWidth().toggleable(exercise.completed, enabled, Role.Checkbox) { viewModel.toggleExercise(day.scheduledDate, exercise.id) },
+            Modifier.fillMaxWidth().toggleable(exercise.completed, true, Role.Checkbox) { viewModel.toggleExercise(day.scheduledDate, exercise.id) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(checked = exercise.completed, onCheckedChange = null, enabled = enabled)
+            Checkbox(checked = exercise.completed, onCheckedChange = null)
             Column(Modifier.padding(start = 12.dp)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(R.string.exercise_sets_reps, exercise.sets, exercise.reps), style = MaterialTheme.typography.bodySmall)
@@ -90,10 +90,10 @@ private fun DayLog(title: String, day: WorkoutDay, enabled: Boolean, viewModel: 
         }
     }
     Row(
-        Modifier.fillMaxWidth().toggleable(day.attended, enabled, Role.Checkbox) { viewModel.toggleAttendance(day.scheduledDate) },
+        Modifier.fillMaxWidth().toggleable(day.attended, true, Role.Checkbox) { viewModel.toggleAttendance(day.scheduledDate) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = day.attended, onCheckedChange = null, enabled = enabled)
+        Checkbox(checked = day.attended, onCheckedChange = null)
         Text(stringResource(R.string.training_attendance), Modifier.padding(start = 12.dp))
     }
 }

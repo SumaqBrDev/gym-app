@@ -104,6 +104,37 @@ class TrainingRepositoryTest {
     }
 
     @Test
+    fun `a renewed member is let back in by the next successful today and can write again`() = runTest {
+        membership.markExpired(member)
+        server.enqueue(json(200, """{"date":"2026-12-05","state":"REST_DAY","programId":null,"today":null,"makeUp":null}"""))
+        server.enqueue(json(200, """{"scheduledDate":"2026-12-04","attended":true}"""))
+
+        assertTrue(repository().today(member) is DataResult.Success)
+        assertFalse(membership.isExpired(member).first())
+        assertEquals(DataResult.Success(true), repository().setAttendance(member, date, true))
+    }
+
+    @Test
+    fun `a failed today does not clear the expired flag`() = runTest {
+        membership.markExpired(member)
+        server.enqueue(json(500, "{}"))
+
+        assertTrue(repository().today(member) is DataResult.Failure)
+        assertTrue(membership.isExpired(member).first())
+    }
+
+    @Test
+    fun `a still expired member is refused again and stays read-only`() = runTest {
+        membership.markExpired(member)
+        server.enqueue(json(200, """{"date":"2026-12-05","state":"REST_DAY","programId":null,"today":null,"makeUp":null}"""))
+        server.enqueue(problem(403, "MEMBERSHIP_EXPIRED"))
+
+        repository().today(member)
+        assertEquals(DataResult.Failure(FailureReason.MEMBERSHIP_EXPIRED), repository().setAttendance(member, date, true))
+        assertTrue(membership.isExpired(member).first())
+    }
+
+    @Test
     fun `a dropped connection is a network failure`() = runTest {
         val repository = repository()
         server.close()

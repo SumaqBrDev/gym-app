@@ -160,7 +160,7 @@ class TrainingViewModelTest {
     }
 
     @Test
-    fun `a read-only screen sends nothing`() {
+    fun `a read-only screen still sends the attempt because the server decides`() {
         load()
         val viewModel = viewModel()
         membership.markExpired(member)
@@ -168,8 +168,36 @@ class TrainingViewModelTest {
         viewModel.toggleExercise(serverToday, "e-$serverToday-0")
         viewModel.toggleAttendance(serverToday)
 
-        assertTrue(repository.logs.isEmpty())
-        assertTrue(repository.attendances.isEmpty())
+        assertEquals(1, repository.logs.size)
+        assertEquals(1, repository.attendances.size)
+        assertEquals(listOf(true, true), viewModel.completed(serverToday))
+    }
+
+    @Test
+    fun `a renewed member whose write is accepted keeps the change`() {
+        load()
+        val viewModel = viewModel()
+        membership.markExpired(member)
+
+        viewModel.toggleExercise(serverToday, "e-$serverToday-0")
+        membership.markActive(member)
+
+        assertFalse(viewModel.state.value.readOnly)
+        assertEquals(listOf(true, true), viewModel.completed(serverToday))
+        assertNull(viewModel.state.value.message)
+    }
+
+    @Test
+    fun `a member that is still expired is refused, rolled back and shown the banner again`() {
+        load()
+        val viewModel = viewModel()
+        membership.markExpired(member)
+        repository.exercise = DataResult.Failure(FailureReason.MEMBERSHIP_EXPIRED)
+
+        viewModel.toggleExercise(serverToday, "e-$serverToday-0")
+
+        assertTrue(viewModel.state.value.readOnly)
+        assertEquals(listOf(false, true), viewModel.completed(serverToday))
     }
 
     @Test

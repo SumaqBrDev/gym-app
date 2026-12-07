@@ -32,8 +32,12 @@ class RetrofitTrainingRepository @Inject constructor(
     private val programs: ProgramsApi,
     private val membership: MembershipStatus,
 ) : TrainingRepository {
-    override suspend fun today(memberId: String) =
-        send(memberId, write = false) { training.getMemberToday(UUID.fromString(memberId)) }.require { it.toDomain() }
+    override suspend fun today(memberId: String): DataResult<Today> {
+        val result = send(memberId, write = false) { training.getMemberToday(UUID.fromString(memberId)) }.require { it.toDomain() }
+        // A read the server accepted proves the member is let in; writes stay the judge of an expired membership.
+        if (result is DataResult.Success) membership.markActive(memberId)
+        return result
+    }
 
     override suspend fun program(memberId: String, programId: String) =
         send(memberId, write = false) { programs.getMemberProgram(UUID.fromString(memberId), UUID.fromString(programId)) }.require { it.toDomain() }

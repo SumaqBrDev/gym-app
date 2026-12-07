@@ -26,7 +26,7 @@ enum class TrainingMessage { LOG_FAILED, DATE_NOT_ALLOWED }
 
 /**
  * [today] and [makeUp] are the days the server says can be logged, with the server's own dates: a log always carries
- * the [WorkoutDay.scheduledDate] of the day it belongs to. [readOnly] means the membership expired.
+ * the [WorkoutDay.scheduledDate] of the day it belongs to. [readOnly] shows the renewal banner after the server refused a write; it never blocks a tap, the server decides.
  */
 data class TrainingState(
     val status: TrainingStatus = TrainingStatus.LOADING,
@@ -92,7 +92,7 @@ class TrainingViewModel @Inject constructor(
         val member = currentMember.id() ?: return
         val key = "$scheduledDate|$exerciseId"
         val before = mutable.value.dayFor(scheduledDate)?.exercises?.firstOrNull { it.id == exerciseId }?.completed ?: return
-        if (mutable.value.readOnly || !inFlight.add(key)) return
+        if (!inFlight.add(key)) return
         setCompleted(scheduledDate, exerciseId, !before)
         viewModelScope.launch {
             val result = repository.setExercise(member, scheduledDate, exerciseId, !before)
@@ -109,7 +109,7 @@ class TrainingViewModel @Inject constructor(
         val member = currentMember.id() ?: return
         val key = "attendance|$scheduledDate"
         val before = mutable.value.dayFor(scheduledDate)?.attended ?: return
-        if (mutable.value.readOnly || !inFlight.add(key)) return
+        if (!inFlight.add(key)) return
         setAttended(scheduledDate, !before)
         viewModelScope.launch {
             val result = repository.setAttendance(member, scheduledDate, !before)

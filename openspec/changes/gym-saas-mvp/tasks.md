@@ -195,6 +195,7 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 - [x] 16.1 `:feature:home` today's workout and make-up banner (ViewModel tests with Turbine)
 - [x] 16.2 `:feature:training` active program view and exercise logging
+  - Note: the app never blocks a tap on its cached expired flag. A refused write (403 MEMBERSHIP_EXPIRED) rolls back and shows the banner; a successful `today` read or write clears it. PR 16b replaces this with the explicit membership flag the backend will expose on `/me`.
 - [ ] 16.3 `:feature:progress` week/month percentage; expired-membership read-only banner
 
 ## Phase 17: Android member extras (PR 17)

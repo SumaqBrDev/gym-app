@@ -48,7 +48,7 @@ fun HomeScreen(onOpenTraining: () -> Unit, viewModel: HomeViewModel = viewModel(
         }
         state.makeUp?.let { MakeUpBanner(it) }
         val hasWork = state.status == HomeStatus.SCHEDULED || state.makeUp != null
-        if (hasWork) Button(onClick = onOpenTraining, enabled = !state.readOnly, modifier = Modifier.fillMaxWidth()) {
+        if (hasWork) Button(onClick = onOpenTraining, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.home_open_training))
         }
     }
