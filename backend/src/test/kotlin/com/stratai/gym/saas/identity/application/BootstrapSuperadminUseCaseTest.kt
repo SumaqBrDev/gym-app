@@ -2,6 +2,7 @@ package com.stratai.gym.saas.identity.application
 
 import com.stratai.gym.saas.TestcontainersConfiguration
 import com.stratai.gym.saas.identity.adapter.`in`.cli.SuperadminBootstrapRunner
+import com.stratai.gym.saas.identity.application.IdentityProviderMisconfiguredException
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserId
 import java.io.ByteArrayOutputStream
@@ -115,6 +116,17 @@ class BootstrapSuperadminUseCaseTest @Autowired constructor(
 
         assertTrue(failure.message.orEmpty().contains("refused the username"), failure.message)
         assertEquals(1, clerk.created.size)
+        assertTrue(superadmins().isEmpty())
+    }
+
+    @Test
+    fun `a Clerk instance that requires other fields surfaces its explicit message and leaves no local user`() {
+        val message = "Clerk instance requires fields the platform does not send: email_address. Configure Clerk: username sign-in on, email/phone not required"
+        clerk.script += { throw IdentityProviderMisconfiguredException(message) }
+
+        val failure = assertFailsWith<IdentityProviderMisconfiguredException> { useCase.bootstrap("root", "Platform Root") }
+
+        assertEquals(message, failure.message)
         assertTrue(superadmins().isEmpty())
     }
 

@@ -487,6 +487,24 @@ class ProvisionUserUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `a Clerk misconfiguration is a 503 for the caller but is logged by name`() {
+        val (gym, _) = seedGym()
+        val logger = org.slf4j.LoggerFactory.getLogger(ProvisionUserUseCase::class.java) as ch.qos.logback.classic.Logger
+        val appender = ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            clerk.script += { throw IdentityProviderMisconfiguredException("Clerk instance requires fields the platform does not send: email_address. Configure Clerk: username sign-in on, email/phone not required") }
+
+            assertFailsWith<ProvisioningException.Unavailable> { provision(gym) }
+
+            val errors = appender.list.filter { it.level == ch.qos.logback.classic.Level.ERROR }.map { it.formattedMessage }
+            assertTrue(errors.any { it.contains("email_address") && it.contains("Configure Clerk") }, errors.toString())
+        } finally {
+            logger.detachAppender(appender)
+        }
+    }
+
+    @Test
     fun `an earlier Clerk user of ours is replaced so the caller gets a password that works`() {
         val (gym, _) = seedGym()
         val key = UUID.randomUUID().toString()

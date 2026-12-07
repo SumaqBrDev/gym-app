@@ -42,7 +42,14 @@ data class ProviderUser(val providerUserId: String, val externalId: String?)
  * credentials, unexpected response). The call may or may not have taken effect on the provider.
  * Messages never contain credentials.
  */
-class IdentityProviderUnavailableException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+open class IdentityProviderUnavailableException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
+/**
+ * The provider is reachable but configured in a way this platform cannot work with (for example it requires an email
+ * the platform never sends). It is our configuration, not the caller's fault, so callers treat it like any
+ * unavailability (a 5xx); the message names the fix and holds no credentials.
+ */
+class IdentityProviderMisconfiguredException(message: String) : IdentityProviderUnavailableException(message)
 
 /**
  * Outbound port to the system that authenticates users (Clerk). Our own database stays the source

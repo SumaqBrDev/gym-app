@@ -319,6 +319,7 @@ class ProvisionUserUseCase(
 
     /** Marks the user FAILED for the reconciler and returns the retryable error to throw. */
     private fun failed(user: AppUser, cause: Exception): ProvisioningException.Unavailable {
+        if (cause is IdentityProviderMisconfiguredException) logger.error("Provisioning of user {} failed: {}", user.id, cause.message)
         logger.warn("Provisioning of user {} failed: {}", user.id, cause.javaClass.simpleName)
         markFailedBestEffort(user)
         return ProvisioningException.Unavailable("Identity provider unavailable")
