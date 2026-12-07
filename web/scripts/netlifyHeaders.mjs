@@ -76,8 +76,10 @@ export function resolveBuildConfig(env) {
 }
 
 /**
- * Builds the Content-Security-Policy value. Clerk JS loads from the Frontend API host, Turnstile may frame a
- * challenge, avatars come from img.clerk.com and media is read and uploaded through signed R2 URLs.
+ * Builds the Content-Security-Policy value, following Clerk's CSP guide. Clerk JS loads from the Frontend API
+ * host; Clerk's abuse and fraud protection (Clerk Protect) loads scripts and frames from `*.protect.clerk.com`
+ * and connects to it on non-443 ports, hence `:*`; Turnstile may frame a challenge; avatars come from
+ * img.clerk.com and media is read and uploaded through signed R2 URLs.
  * With `r2Host` set, R2 is allowed for that exact host only instead of every `*.r2.cloudflarestorage.com`.
  * @param {{ apiOrigin: string | null, clerkHost: string | null, r2Host?: string | null }} config
  * @returns {string}
@@ -86,16 +88,25 @@ export function buildCsp({ apiOrigin, clerkHost, r2Host = null }) {
   const clerk = clerkHost ? [`https://${clerkHost}`] : [];
   const api = apiOrigin ? [apiOrigin] : [];
   const r2 = r2Host ? `https://${r2Host}` : "https://*.r2.cloudflarestorage.com";
+  const clerkProtect = "https://*.protect.clerk.com";
   const directives = [
     "default-src 'self'",
-    ["script-src 'self'", ...clerk, "https://challenges.cloudflare.com"].join(" "),
+    ["script-src 'self'", ...clerk, "https://challenges.cloudflare.com", clerkProtect].join(" "),
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https://img.clerk.com ${r2}`,
     `media-src 'self' blob: ${r2}`,
     "font-src 'self' data:",
-    ["connect-src 'self'", ...api, ...clerk, "https://clerk-telemetry.com", r2].join(" "),
+    [
+      "connect-src 'self'",
+      ...api,
+      ...clerk,
+      `${clerkProtect}:*`,
+      "https://clerk-telemetry.com",
+      "https://*.clerk-telemetry.com",
+      r2,
+    ].join(" "),
     "worker-src 'self' blob:",
-    "frame-src https://challenges.cloudflare.com",
+    `frame-src 'self' https://challenges.cloudflare.com ${clerkProtect}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
