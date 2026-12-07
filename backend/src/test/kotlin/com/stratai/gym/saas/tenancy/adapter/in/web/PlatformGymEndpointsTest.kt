@@ -237,6 +237,41 @@ class PlatformGymEndpointsTest @Autowired constructor(
         assertEquals("ACTIVE", row(id)["status"])
     }
 
+    private fun seedMedia(gym: UUID?, purpose: String = "GYM_LOGO", status: String = "READY"): UUID = checkNotNull(
+        asSystem {
+            jdbc.queryForObject(
+                "insert into media_object (gym_id, storage_key, purpose, content_type, size_bytes, status) values (?, ?, ?, 'image/png', 1000, ?) returning id",
+                UUID::class.java, gym, "seed/${UUID.randomUUID()}", purpose, status,
+            )
+        },
+    )
+
+    @Test
+    fun `the superadmin links a completed logo that belongs to that gym`() {
+        val gym = createGym()
+        val logo = seedMedia(gym)
+
+        call(superadmin, patch("/platform/gyms/$gym"), """{"logoMediaId":"$logo"}""")
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.logoMediaId").value(logo.toString()))
+
+        assertEquals(logo, checkNotNull(asSystem { jdbc.queryForObject("select logo_media_id from gym where id = ?", UUID::class.java, gym) }))
+    }
+
+    @Test
+    fun `a logo of another gym, a pending one, one of another purpose or an unknown one is refused with 400`() {
+        val gym = createGym()
+        val other = createGym()
+
+        listOf(seedMedia(other), seedMedia(gym, status = "PENDING"), seedMedia(gym, purpose = "AVATAR"), seedMedia(null, purpose = "EXERCISE_MEDIA"), UUID.randomUUID())
+            .forEach { media ->
+                call(superadmin, patch("/platform/gyms/$gym"), """{"logoMediaId":"$media"}""")
+                    .andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            }
+
+        assertEquals(null, asSystem { jdbc.queryForObject("select logo_media_id from gym where id = ?", UUID::class.java, gym) })
+    }
+
     @Test
     fun `a null property is treated as absent`() {
         val id = createGym()

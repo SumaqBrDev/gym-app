@@ -159,6 +159,16 @@ describe("ChangePasswordScreen", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This password is not accepted");
   });
 
+  it("tells the user to wait when there were too many attempts", async () => {
+    rejectWith(429, "TOO_MANY_PASSWORD_ATTEMPTS");
+    await renderWithProviders(<ChangePasswordScreen />);
+
+    await submit("old-pass-1", "new-pass-123");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts. Wait a few minutes");
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
   it("falls back to the generic error text for other codes", async () => {
     rejectWith(409, "CONFLICT");
     await renderWithProviders(<ChangePasswordScreen />);
