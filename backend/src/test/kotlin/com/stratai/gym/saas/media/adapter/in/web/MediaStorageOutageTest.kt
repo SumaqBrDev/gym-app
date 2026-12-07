@@ -54,6 +54,8 @@ class MediaStorageOutageTest @Autowired constructor(
 
             override fun head(key: String): StoredObject? = down()
 
+            override fun put(key: String, contentType: String, bytes: ByteArray): String? = down()
+
             override fun delete(key: String) = down()
         }
     }
