@@ -59,7 +59,7 @@ describe("CreateUserButton", () => {
     await fill(actor, "A!", "");
 
     const alerts = screen.getAllByRole("alert").map((node) => node.textContent);
-    expect(alerts).toEqual(["Use 3 to 30 lowercase letters, digits or dots.", "Enter a display name.", "Enter the last day of the membership."]);
+    expect(alerts).toEqual(["Use 3 to 30 lowercase letters, digits or hyphens, not starting or ending with a hyphen.", "Enter a display name.", "Enter the last day of the membership."]);
     expect(calls).toHaveLength(0);
   });
 
@@ -72,6 +72,25 @@ describe("CreateUserButton", () => {
     expect(calls[0]!.key).toMatch(/^[0-9a-f-]{36}$/);
     expect(calls[0]!.body).toEqual({ username: "bea", displayName: "Bea Diaz", role: "MEMBER", membershipValidUntil: "2027-01-31" });
     expect(screen.getByText(/will not be shown again/)).toBeInTheDocument();
+  });
+
+  it("refuses a username with a dot or a hyphen at an end without calling the API", async () => {
+    const calls = createReplies(() => HttpResponse.json(provisioned("TRAINER"), { status: 201 }));
+    const { actor } = await openDialog("TRAINER");
+    for (const username of ["bea.diaz", "-bea", "bea-"]) {
+      await fill(actor, username, "Bea");
+      expect(screen.getByRole("alert")).toHaveTextContent("hyphens");
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("explains a username the identity service rejects", async () => {
+    createReplies(() => problem(422, "USERNAME_REJECTED"));
+    const { actor } = await openDialog("TRAINER");
+    await fill(actor, "bea", "Bea");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The identity service does not accept this username. Choose a different one.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("hyphens");
   });
 
   it("creates a trainer without a membership field", async () => {

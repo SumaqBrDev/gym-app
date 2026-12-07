@@ -1,5 +1,7 @@
 package com.stratai.gym.saas.isolation
 
+import com.stratai.gym.saas.body.application.BodyChange
+import com.stratai.gym.saas.body.application.BodyException
 import com.stratai.gym.saas.catalog.application.CustomExerciseCommand
 import com.stratai.gym.saas.catalog.application.ExerciseException
 import com.stratai.gym.saas.catalog.application.ExerciseFilter
@@ -11,14 +13,20 @@ import com.stratai.gym.saas.identity.application.ProvisionUserCommand
 import com.stratai.gym.saas.identity.application.ProvisioningException
 import com.stratai.gym.saas.media.api.MediaPurpose
 import com.stratai.gym.saas.media.application.MediaException
+import com.stratai.gym.saas.programs.application.ProgramException
+import com.stratai.gym.saas.programs.domain.ProgramDraft
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.tenancy.application.CreateGymCommand
 import com.stratai.gym.saas.tenancy.application.GymException
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateGymCommand
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymCommand
+import com.stratai.gym.saas.training.application.TrainingException
+import com.stratai.gym.saas.training.domain.PeriodKind
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -147,6 +155,97 @@ object IsolationRegistry {
         "deleteExercise" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = ExerciseException.NotFound::class.java, leak = "deleted gym B's exercise") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.custom.delete(gyms.exerciseB) }
+            }
+        },
+        // Gym A's admin addresses gym B's member and program by id: as if they did not exist, and nothing is created or changed.
+        "listMemberPrograms" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "listed gym B's member's programs") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.list(gyms.userB) }
+            }
+        },
+        "createMemberProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "created a program for gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.create(gyms.userB, ProgramDraft(null, null, null)) }
+            }
+        },
+        "getMemberProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "read gym B's program") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.get(gyms.userB, gyms.programB) }
+            }
+        },
+        "replaceMemberProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "replaced gym B's program") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.update(gyms.userB, gyms.programB, ProgramDraft(null, null, null)) }
+            }
+        },
+        "deleteMemberProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "deleted gym B's program") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.programs.manage.delete(gyms.userB, gyms.programB) }
+            }
+        },
+        // A member of gym A chooses gym B's program for gym B's member: the member and the program do not exist for them.
+        "setMemberActiveProgram" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProgramException.NotFound::class.java, leak = "set gym B's member's active program") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.programs.active.choose(gyms.userB, gyms.programB) }
+            }
+        },
+        // Gym A addresses gym B's member by id: the member does not exist for them, so nothing is read, logged or toggled.
+        "getMemberToday" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "read gym B's member's workout") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.training.today.view(gyms.userB) }
+            }
+        },
+        "getMemberProgress" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "read gym B's member's progress") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.training.progress.view(gyms.userB, PeriodKind.WEEK, null) }
+            }
+        },
+        // A list has no id to aim at: gym B's trainer, in gym A's tenant, must see none of the members assigned to them there.
+        "listTrainerMembers" to IsolationCase.Covered { gyms ->
+            val asTrainerOfB = TenantContext(gyms.a.gymId, gyms.trainerB, Role.TRAINER)
+            val listed = TenantContextHolder.with(asTrainerOfB) { gyms.probes.training.trainerMembers.list(true) }
+            if (listed.any { it.memberId == gyms.userB }) IsolationOutcome.Leaked("listed gym B's member to a trainer of gym A")
+            else IsolationOutcome.NotFound
+        },
+        "getMemberBody" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "read the body data of gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.body.view.view(gyms.userB) }
+            }
+        },
+        "updateMemberBody" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "changed the body data of gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.body.update.update(gyms.userB, BodyChange(null, null, BigDecimal(80), null)) }
+            }
+        },
+        "listMemberPhotos" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "listed the photos of gym B's member") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.body.listPhotos.list(gyms.userB) }
+            }
+        },
+        // The media is gym B's own, so the refusal can only come from the member being out of reach.
+        "addMemberPhoto" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "added a photo to gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.body.addPhoto.add(gyms.userB, UUID.randomUUID(), null) }
+            }
+        },
+        "deleteMemberPhoto" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = BodyException.NotFound::class.java, leak = "deleted a photo of gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.body.deletePhoto.delete(gyms.userB, gyms.photoB) }
+            }
+        },
+        "logMemberExercise" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "logged an exercise for gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.training.log.log(gyms.userB, LocalDate.now(), UUID.randomUUID()) }
+            }
+        },
+        "unlogMemberExercise" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "removed a log of gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.training.log.unlog(gyms.userB, LocalDate.now(), UUID.randomUUID()) }
+            }
+        },
+        "setMemberAttendance" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = TrainingException.NotFound::class.java, leak = "set the attendance of gym B's member") {
+                TenantContextHolder.with(gyms.a) { gyms.probes.training.log.setAttendance(gyms.userB, LocalDate.now(), true) }
             }
         },
         // The global catalog belongs to the SUPERADMIN: a gym's own admin is refused by role before anything is looked up.

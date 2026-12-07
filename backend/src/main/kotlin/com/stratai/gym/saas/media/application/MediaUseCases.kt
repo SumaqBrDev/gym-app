@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.media.application
 
+import com.stratai.gym.saas.media.api.MediaDiscarder
 import com.stratai.gym.saas.media.api.MediaPurpose
 import com.stratai.gym.saas.media.api.MediaReader
 import com.stratai.gym.saas.media.api.MediaRef
@@ -14,10 +15,13 @@ import com.stratai.gym.saas.shared.UserId
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 
 /** Why a media operation was refused. [message] is written for the caller and never contains request data. */
@@ -54,6 +58,21 @@ interface MediaRepository {
 
     /** How many uploads of [owner] still wait to be completed and whose signed URL is still valid at [now]. */
     fun countLivePending(owner: UserId, now: Instant): Long
+
+    /**
+     * Up to [limit] media with [status] that became stale before [cutoff] (see [MediaObject.staleSince]), oldest first,
+     * continuing after [after] when given. Meant for the `SYSTEM` role, which sees every gym's rows.
+     */
+    fun findStale(status: MediaStatus, cutoff: Instant, after: MediaObject?, limit: Int): List<MediaObject>
+
+    /**
+     * Deletes the media only if it still has [status] and is still stale before [cutoff], so an upload that completed in
+     * the meantime survives. A row an owner references (a foreign key) cannot be deleted and fails the statement.
+     */
+    fun deleteIfStale(id: UUID, status: MediaStatus, cutoff: Instant): Boolean
+
+    /** Deletes the media with [id]; false when the caller's tenant has none. A row an owner still references fails the statement. */
+    fun deleteById(id: UUID): Boolean
 }
 
 /** A new PENDING media and the signed URL its file must be uploaded to. */
@@ -137,9 +156,16 @@ class CompleteMediaUploadUseCase(
 
     private fun matches(media: MediaObject, stored: StoredObject) = stored.sizeBytes == media.sizeBytes && stored.contentType == media.contentType
 
+    /**
+     * When nothing was marked the media is read again: another completion may have made it READY (answered as it is), or
+     * the cleanup may have reaped it meanwhile, which looks like any other upload that does not exist.
+     */
     private fun markReady(pending: MediaObject, stored: StoredObject): MediaObject {
-        tx.executeWithoutResult { media.markReady(pending.id, stored.etag) }
-        return pending.copy(status = MediaStatus.READY, etag = stored.etag)
+        val settled = tx.execute {
+            if (media.markReady(pending.id, stored.etag)) pending.copy(status = MediaStatus.READY, etag = stored.etag)
+            else media.findById(pending.id)?.takeIf { it.status == MediaStatus.READY }
+        }
+        return settled ?: throw MediaException.NotFound()
     }
 
     /**
@@ -186,7 +212,8 @@ class CompleteMediaUploadUseCase(
 @Transactional
 class MediaReaderService(private val media: MediaRepository, private val storage: ObjectStorage, private val clock: Clock) : MediaReader {
 
-    override fun find(id: UUID): MediaRef? = media.findById(id)?.let { MediaRef(it.id, it.gymId, it.purpose, it.status == MediaStatus.READY, it.contentType) }
+    override fun find(id: UUID): MediaRef? =
+        media.findById(id)?.let { MediaRef(it.id, it.gymId, it.purpose, it.status == MediaStatus.READY, it.contentType, it.ownerUserId) }
 
     override fun signedGetUrl(id: UUID): String? =
         media.findById(id)?.takeIf { it.status == MediaStatus.READY && (!it.inUploadWindow(clock.instant()) || intact(it)) }
@@ -196,5 +223,39 @@ class MediaReaderService(private val media: MediaRepository, private val storage
         media.etag != null && storage.head(media.storageKey)?.etag == media.etag
     } catch (_: ObjectStorageUnavailableException) {
         false
+    }
+}
+
+/**
+ * [MediaDiscarder] over the repository and the storage; it must join the caller's transaction (MANDATORY: no transaction
+ * means a fast failure, never an immediate delete). The row is deleted inside it and the object after it commits, so a
+ * rollback leaves both and a commit never leaves a record pointing at a missing object. When the storage fails after the
+ * commit the object stays orphaned: the cleanup of unused media starts from rows, and this row is gone. That trade
+ * (an unreachable private object, logged by id) is preferred over a record that points at nothing.
+ */
+@Service
+@Transactional(propagation = Propagation.MANDATORY)
+class MediaDiscardService(private val media: MediaRepository, private val storage: ObjectStorage) : MediaDiscarder {
+
+    override fun discard(id: UUID, purpose: MediaPurpose, ownerUserId: UserId) {
+        require(purpose in DISCARDABLE) { "Media of purpose $purpose cannot be discarded" }
+        val found = media.findById(id) ?: return
+        require(found.purpose == purpose && found.ownerUserId == ownerUserId) { "The media is not the $purpose of the owner" }
+        media.deleteById(id)
+        val key = found.storageKey
+        TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+            override fun afterCommit() {
+                try {
+                    storage.delete(key)
+                } catch (_: ObjectStorageUnavailableException) {
+                    logger.warn("Could not remove the object of discarded media {}; it stays orphaned in the storage", id)
+                }
+            }
+        })
+    }
+
+    private companion object {
+        val logger = LoggerFactory.getLogger(MediaDiscardService::class.java)
+        val DISCARDABLE = setOf(MediaPurpose.PROGRESS_PHOTO, MediaPurpose.AVATAR)
     }
 }

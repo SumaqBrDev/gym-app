@@ -56,6 +56,33 @@ class MediaCompleteRaceTest @Autowired constructor(
     private fun <T> asSystem(block: () -> T): T? = TenantContextHolder.with(system) { tx.execute { block() } }
 
     @Test
+    fun `a media reaped while its completion was verified is not found, never answered READY`() {
+        val suffix = UUID.randomUUID().toString().replace("-", "").take(8)
+        val gym = checkNotNull(asSystem {
+            jdbc.queryForObject("insert into gym (code, name, language, timezone, valid_until) values (?, 'Seed', 'en', 'UTC', current_date + 30) returning id", UUID::class.java, "g$suffix")
+        })
+        val clerkId = "user_$suffix"
+        asSystem {
+            jdbc.update("insert into app_user (gym_id, clerk_user_id, username, display_name, role, status) values (?, ?, ?, 'Ana', 'GYM_ADMIN', 'ACTIVE')", gym, clerkId, "u$suffix")
+        }
+        val bearer = "Bearer ${TestJwts.token(jwks.baseUrl(), subject = clerkId)}"
+        val created = JsonMapper().readTree(
+            mvc.perform(post("/media/uploads").header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("""{"purpose":"GYM_LOGO","contentType":"image/png","sizeBytes":1500}"""))
+                .andExpect(status().isCreated).andReturn().response.contentAsString,
+        )
+        val id = created["id"].asString()
+        // The file verifies fine, but the cleanup deletes the row before the completion marks it READY.
+        Mockito.doAnswer {
+            asSystem { jdbc.update("delete from media_object where id = ?::uuid", id) }
+            StoredObject(1500, "image/png", "etag")
+        }.`when`(storage).head(anyString())
+
+        mvc.perform(post("/media/uploads/$id:complete").header(HttpHeaders.AUTHORIZATION, bearer))
+            .andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("NOT_FOUND"))
+    }
+
+    @Test
     fun `a mismatch seen before another completion won does not delete the object it made READY`() {
         val suffix = UUID.randomUUID().toString().replace("-", "").take(8)
         val gym = checkNotNull(asSystem {

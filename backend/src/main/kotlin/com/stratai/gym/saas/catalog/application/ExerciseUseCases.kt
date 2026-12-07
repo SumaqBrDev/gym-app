@@ -1,5 +1,8 @@
 package com.stratai.gym.saas.catalog.application
 
+import com.stratai.gym.saas.catalog.api.ExerciseLookup
+import com.stratai.gym.saas.catalog.api.ExerciseRef
+import com.stratai.gym.saas.catalog.api.ExerciseUsage
 import com.stratai.gym.saas.catalog.domain.CatalogLocales
 import com.stratai.gym.saas.catalog.domain.Equipment
 import com.stratai.gym.saas.catalog.domain.Exercise
@@ -78,6 +81,12 @@ interface ExerciseRepository {
 
     fun delete(id: UUID)
 
+    /** The exercises among [ids] visible to [gymId] (global or its own), retired ones included, named in [language]. */
+    fun refs(ids: Set<UUID>, gymId: GymId, language: String): List<ExerciseRef>
+
+    /** Takes the row lock of the exercise, so a program that is being written with it and a delete of it are serialized. */
+    fun lock(id: UUID)
+
     /** Retires the exercise: it leaves the picker but stays readable by what already uses it. */
     fun archive(id: UUID)
 }
@@ -138,13 +147,17 @@ class BrowseExercisesUseCase(
     private fun view(exercise: LocalizedExercise) = ExerciseView(exercise, exercise.mediaId?.let(media::signedGetUrl))
 }
 
-/** What a gym admin sends to create or change a custom exercise; on a change a null field stays as it is. */
+/**
+ * What a gym admin sends to create or change a custom exercise; on a change a null field stays as it is. A null cannot
+ * tell "leave the media" from "remove it", so removing it is the explicit [clearMedia], which cannot come with a [mediaId].
+ */
 data class CustomExerciseCommand(
     val name: String? = null,
     val description: String? = null,
     val muscleGroup: String? = null,
     val equipment: String? = null,
     val mediaId: UUID? = null,
+    val clearMedia: Boolean = false,
 )
 
 /**
@@ -158,9 +171,11 @@ class ManageCustomExercisesUseCase(
     private val exercises: ExerciseRepository,
     private val media: MediaReader,
     private val languages: GymLanguageReader,
+    private val usages: List<ExerciseUsage>,
 ) {
     fun create(command: CustomExerciseCommand): ExerciseView {
         val gymId = adminGym()
+        if (command.clearMedia) throw ExerciseException.Invalid("clearMedia only applies when changing an exercise")
         val language = languages.languageOf(gymId) ?: throw ExerciseException.NotAllowed()
         val created = validating {
             Exercise(
@@ -181,13 +196,14 @@ class ManageCustomExercisesUseCase(
     fun update(id: UUID, command: CustomExerciseCommand): ExerciseView {
         val gymId = adminGym()
         val current = editable(id, gymId)
+        if (command.clearMedia && command.mediaId != null) throw ExerciseException.Invalid("clearMedia cannot come with a mediaId")
         val (locale, text) = current.translations.entries.first()
         val updated = validating {
             current.copy(
                 muscleGroup = command.muscleGroup?.let(MuscleGroup::parse) ?: current.muscleGroup,
                 equipment = command.equipment?.let(Equipment::parse) ?: current.equipment,
-                mediaId = command.mediaId ?: current.mediaId,
-                mediaType = command.mediaId?.let { media.requireExerciseMedia(gymId, it) } ?: current.mediaType,
+                mediaId = if (command.clearMedia) null else command.mediaId ?: current.mediaId,
+                mediaType = if (command.clearMedia) null else command.mediaId?.let { media.requireExerciseMedia(gymId, it) } ?: current.mediaType,
                 translations = mapOf(locale to ExerciseText.of(command.name ?: text.name, command.description ?: text.description)),
             )
         }
@@ -195,10 +211,16 @@ class ManageCustomExercisesUseCase(
         return view(id, gymId, languages.languageOf(gymId) ?: locale)
     }
 
+    /**
+     * An exercise nothing uses is deleted; one that programs reference is retired instead, so they and their logs stay
+     * valid and readable (exercise-catalog: Deletion and usage). The row is locked first: a program that is saved with it
+     * meanwhile either commits before the check (and the exercise is retired) or waits for this transaction.
+     */
     fun delete(id: UUID) {
         val gymId = adminGym()
         editable(id, gymId)
-        exercises.delete(id)
+        exercises.lock(id)
+        if (usages.any { it.used(id) }) exercises.archive(id) else exercises.delete(id)
     }
 
     private fun adminGym(): GymId {
@@ -301,4 +323,15 @@ class ManageGlobalExercisesUseCase(private val exercises: ExerciseRepository, pr
     }
 
     private fun view(exercise: Exercise) = PlatformExerciseView(exercise, exercise.mediaId?.let(media::signedGetUrl))
+}
+
+/** [ExerciseLookup] over the exercise tables, naming the exercises in the language of the caller's gym. */
+@Service
+@Transactional
+class ExerciseLookupService(private val exercises: ExerciseRepository, private val languages: GymLanguageReader) : ExerciseLookup {
+    override fun find(ids: Set<UUID>): Map<UUID, ExerciseRef> {
+        if (ids.isEmpty()) return emptyMap()
+        val gymId = TenantContextHolder.require().gymId ?: return emptyMap()
+        return exercises.refs(ids, gymId, languages.languageOf(gymId) ?: CatalogLocales.DEFAULT).associateBy { it.id }
+    }
 }

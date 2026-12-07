@@ -1,3 +1,5 @@
+-- Keep this migration transactional; do not set executeInTransaction=false: the seed lifts FORCE RLS and relies on the
+-- transaction ending with it back on.
 -- Starter global exercise catalog (exercise-catalog: Global catalog): every exercise has a name and a description in
 -- es, en and pt-BR, a muscle group and equipment, and no media (the SUPERADMIN adds media later).
 -- The owner is subject to row level security (FORCE), and nothing but the tenant transaction manager binds a tenant, so the

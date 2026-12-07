@@ -32,6 +32,8 @@ class CustomExerciseRequest(
     val muscleGroup: String? = null,
     val equipment: String? = null,
     val mediaId: UUID? = null,
+    /** On a change, true removes the media of the exercise; an absent or null `mediaId` leaves it as it is. */
+    val clearMedia: Boolean = false,
 ) : StrictRequest()
 
 /** One language of `PlatformExerciseRequest`; mirrors `ExerciseTranslation`. */

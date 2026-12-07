@@ -61,8 +61,8 @@ class ExerciseController(private val browse: BrowseExercisesUseCase, private val
     }
 
     private fun CustomExerciseRequest.toCommand(): CustomExerciseCommand {
-        requireNoUnknownProperties("{name, description, muscleGroup, equipment, mediaId}")
-        return CustomExerciseCommand(name, description, muscleGroup, equipment, mediaId)
+        requireNoUnknownProperties("{name, description, muscleGroup, equipment, mediaId, clearMedia}")
+        return CustomExerciseCommand(name, description, muscleGroup, equipment, mediaId, clearMedia)
     }
 
     private companion object {

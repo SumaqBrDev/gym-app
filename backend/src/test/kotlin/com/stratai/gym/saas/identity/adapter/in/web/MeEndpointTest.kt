@@ -38,6 +38,16 @@ class MeEndpointTest @Autowired constructor(
 
     private fun <T> asSystem(block: () -> T): T? = TenantContextHolder.with(system) { tx.execute { block() } }
 
+    /** A global media row: a gym logo is a foreign key, so it must exist. */
+    private fun seedMedia(status: String = "READY"): UUID = checkNotNull(
+        asSystem {
+            jdbc.queryForObject(
+                "insert into media_object (storage_key, purpose, content_type, size_bytes, status) values (?, 'GYM_LOGO', 'image/png', 3, ?) returning id",
+                UUID::class.java, "me-test/${UUID.randomUUID()}", status,
+            )
+        },
+    )
+
     private fun seedGym(language: String = "pt-BR", logo: UUID? = null): UUID {
         val code = unique("g")
         return checkNotNull(
@@ -81,7 +91,7 @@ class MeEndpointTest @Autowired constructor(
 
     @Test
     fun `a gym member gets their profile, the gym branding, the gym language and their flags`() {
-        val logo = UUID.randomUUID()
+        val logo = seedMedia()
         val gym = seedGym(language = "pt-BR", logo = logo)
         val clerkUser = unique("user_")
         val id = seedUser(gym, "MEMBER", clerkUser, mustChange = true)
@@ -127,8 +137,8 @@ class MeEndpointTest @Autowired constructor(
     }
 
     @Test
-    fun `a logo whose media is missing gives no URL`() {
-        val gym = seedGym(logo = UUID.randomUUID())
+    fun `a logo whose media is not completed gives no URL`() {
+        val gym = seedGym(logo = seedMedia(status = "PENDING"))
         val member = unique("user_").also { seedUser(gym, "MEMBER", it) }
 
         me(member).andExpect(status().isOk).andExpect(jsonPath("$.gym.logoUrl").value(org.hamcrest.Matchers.nullValue()))
