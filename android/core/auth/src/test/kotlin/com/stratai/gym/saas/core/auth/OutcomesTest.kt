@@ -40,6 +40,12 @@ class OutcomesTest {
     }
 
     @Test
+    fun `429 tells the user to wait before trying again`() {
+        assertEquals(PasswordChangeOutcome.TooManyAttempts, passwordChangeOutcome(429, """{"code":"TOO_MANY_PASSWORD_ATTEMPTS"}"""))
+        assertEquals(PasswordChangeOutcome.TooManyAttempts, passwordChangeOutcome(429, null))
+    }
+
+    @Test
     fun `anything else is a plain failure`() {
         assertEquals(PasswordChangeOutcome.Failed, passwordChangeOutcome(503, null))
         assertEquals(PasswordChangeOutcome.Failed, passwordChangeOutcome(422, "not json"))

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class ChangePasswordError { MISMATCH, LENGTH, CURRENT_INVALID, REJECTED, CONFLICT, UNAVAILABLE }
+enum class ChangePasswordError { MISMATCH, LENGTH, CURRENT_INVALID, REJECTED, CONFLICT, TOO_MANY_ATTEMPTS, UNAVAILABLE }
 
 data class ChangePasswordUiState(
     val current: String = "",
@@ -63,6 +63,7 @@ class ChangePasswordViewModel @Inject constructor(
         PasswordChangeOutcome.CurrentPasswordInvalid -> ChangePasswordError.CURRENT_INVALID
         PasswordChangeOutcome.PasswordRejected -> ChangePasswordError.REJECTED
         PasswordChangeOutcome.Conflict -> ChangePasswordError.CONFLICT
+        PasswordChangeOutcome.TooManyAttempts -> ChangePasswordError.TOO_MANY_ATTEMPTS
         PasswordChangeOutcome.Failed -> ChangePasswordError.UNAVAILABLE
     }
 
