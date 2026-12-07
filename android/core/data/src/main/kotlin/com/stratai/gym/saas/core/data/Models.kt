@@ -12,6 +12,8 @@ enum class FailureReason {
 
     /** The server refused the scheduled date: it is not today or yesterday, or not that exercise's weekday. */
     LOG_DATE_NOT_ALLOWED,
+    /** The server answered with a 5xx: not the member's doing, worth retrying later. */
+    SERVER,
     OTHER,
 }
 

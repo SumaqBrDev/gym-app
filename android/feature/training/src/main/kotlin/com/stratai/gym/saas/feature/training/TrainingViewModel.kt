@@ -174,7 +174,7 @@ class TrainingViewModel @Inject constructor(
                 mutable.update { it.copy(message = TrainingMessage.DATE_NOT_ALLOWED) }
                 refresh()
             }
-            FailureReason.NETWORK, FailureReason.OTHER -> mutable.update { it.copy(message = TrainingMessage.LOG_FAILED) }
+            FailureReason.NETWORK, FailureReason.SERVER, FailureReason.OTHER -> mutable.update { it.copy(message = TrainingMessage.LOG_FAILED) }
         }
     }
 }
