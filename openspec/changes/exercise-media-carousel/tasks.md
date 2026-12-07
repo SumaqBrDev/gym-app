@@ -40,13 +40,13 @@ Strict TDD: in every group, RED (failing test) precedes GREEN (implementation), 
 
 ## PR 2: Contract and endpoints
 
-- [ ] 2.1 FIRST: run oasdiff on `maxLength` 1000->2000 (request and response schemas); if `ExerciseTranslation` is flagged, split `ExerciseTranslationInput`.
-- [ ] 2.2 RED: integration tests for permissions (SUPERADMIN, GYM_ADMIN, global 403, cross-gym 404, trainer/member 403) and 400 cases (type, foreign, not-ready, 4 images, duplicate).
-- [ ] 2.3 GREEN: OpenAPI `ExerciseImage`, `ReplaceExerciseImagesRequest`, `images[]`, both PUT endpoints.
-- [ ] 2.4 GREEN: `requireExerciseImage`, `replaceImages` in both Manage use cases with `exercises.lock(id)`.
+- [x] 2.1 FIRST: run oasdiff on `maxLength` 1000->2000 (request and response schemas); if `ExerciseTranslation` is flagged, split `ExerciseTranslationInput`.
+- [x] 2.2 RED: integration tests for permissions (SUPERADMIN, GYM_ADMIN, global 403, cross-gym 404, trainer/member 403) and 400 cases (type, foreign, not-ready, 4 images, duplicate).
+- [x] 2.3 GREEN: OpenAPI `ExerciseImage`, `ReplaceExerciseImagesRequest`, `images[]`, both PUT endpoints.
+- [x] 2.4 GREEN: `requireExerciseImage`, `replaceImages` in both Manage use cases with `exercises.lock(id)`.
   Note: `requireExerciseImage` also validates `content_type` against `ExerciseGallery.IMAGE_TYPES`; the V16 policy only checks that media and exercise share a scope.
-- [ ] 2.5 GREEN: `MediaReader.signedGetUrls(ids)`; `images[]` ordered, `[]` when empty, null URLs omitted.
-- [ ] 2.6 RED/GREEN: oasdiff passes in CI; read-model tests.
+- [x] 2.5 GREEN: `MediaReader.signedGetUrls(ids)`; `images[]` ordered, `[]` when empty, null URLs omitted.
+- [x] 2.6 RED/GREEN: oasdiff passes in CI; read-model tests.
 
 ## PR 3: Description migration
 
