@@ -14,6 +14,11 @@ SUPERADMIN MUST create GYM_ADMIN accounts (during gym creation or afterwards). G
 - THEN a Clerk user `fitcentral_ana` and a local MEMBER user in that gym are created
 - AND `must_change_password = true`
 
+#### Scenario: Admin created before the gym is activated
+- GIVEN a gym that is INACTIVE (set up but not yet activated)
+- WHEN the SUPERADMIN creates its GYM_ADMIN
+- THEN the account is created (intended: the gym is prepared before activation; the admin stays blocked with `GYM_INACTIVE` until the gym is activated)
+
 #### Scenario: Trainer cannot create accounts
 - WHEN a TRAINER calls the create-user endpoint
 - THEN the response is 403
@@ -37,8 +42,13 @@ Usernames MUST be unique within a gym (case-insensitive). The same username MAY 
 - THEN it succeeds and Clerk holds both `fitcentral_ana` and `otherfit_ana`
 
 #### Scenario: Invalid username
-- WHEN a username contains spaces, `@`, or characters outside the allowed set, or is outside the length bounds
+- WHEN a username contains spaces, `@`, a dot, an underscore, or characters outside the allowed set (lowercase letters, digits and hyphen), starts or ends with a hyphen, or is outside the length bounds (3 to 30)
 - THEN the request is rejected with a validation error
+
+#### Scenario: Username refused by Clerk
+- GIVEN a username that passes our format but that Clerk refuses (`form_username_*`)
+- WHEN the account is provisioned
+- THEN the request is rejected with `422` `USERNAME_REJECTED`, nothing is left behind and Clerk is not asked again
 
 ### Requirement: Generated password
 

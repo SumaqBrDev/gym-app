@@ -1,5 +1,7 @@
 package com.stratai.gym.saas.identity.application
 
+import com.stratai.gym.saas.identity.api.AccessPolicy
+import com.stratai.gym.saas.identity.api.AccessPrincipal
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.PasswordGenerator
 import com.stratai.gym.saas.identity.domain.UserStatus
@@ -48,6 +50,9 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     /** The username is taken in the gym (locally or in Clerk). Nothing is left behind. */
     class UsernameTaken : ProvisioningException("Username is already taken")
 
+    /** The identity provider refuses the username although it passed our format. The local row is removed on a best-effort basis; a leftover is collected by the reconciler. */
+    class UsernameRejected : ProvisioningException("The identity provider does not accept this username")
+
     /** The command is malformed; nothing was written. The message is safe to show the caller. */
     class Invalid(message: String) : ProvisioningException(message)
 
@@ -55,6 +60,9 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     class IdempotencyKeyReused : ProvisioningException("Idempotency key was used for a different request")
 
     class GymNotFound : ProvisioningException("Gym not found")
+
+    /** The caller may not create this kind of account. */
+    class NotAllowed : ProvisioningException("Not allowed to create this account")
 
     /** The command targets a gym other than the tenant the request runs for; nothing was written. */
     class GymMismatch : ProvisioningException("The gym does not match the request's tenant")
@@ -67,7 +75,7 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
  * Mirrors `tenancy.domain.Username` (design D11), which this module cannot import until tenancy exposes it.
  * A test compares the two patterns, so a change on one side fails the build until the other follows.
  */
-internal val USERNAME_FORMAT = Regex("^[a-z0-9.]{3,30}$")
+internal val USERNAME_FORMAT = Regex("^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
 
 /**
  * SHA-256 of what identifies a request apart from its key. Fields are length-prefixed, not joined with a
@@ -115,23 +123,57 @@ class ProvisionUserUseCase(
     /** A PENDING user untouched for this long was abandoned (crash, lost failure mark) and may be resumed. */
     @Value("\${identity.provisioning.pending-timeout:PT2M}") private val pendingTimeout: Duration,
 ) {
+    /**
+     * The SUPERADMIN creates the GYM_ADMIN of [gymId] (account-provisioning: Who creates whom). The superadmin has no
+     * tenant, so the whole run is bound to the target gym, still as SUPERADMIN: the writes pass row level security as
+     * a privileged role and the gym check of [provision] holds. The caller's role is decided before anything is looked up.
+     *
+     * Keys are scoped per gym, and the gym's own admin keys live in the same scope, so the superadmin's keys are stored
+     * under [PLATFORM_KEY_PREFIX]: the same client key can never collide with, or replay, one of the gym admin's. The
+     * client key is validated first, against the room the prefix leaves in the 255 characters of the column.
+     */
+    fun provisionGymAdmin(gymId: GymId, username: String, displayName: String, idempotencyKey: String): ProvisionResult {
+        val caller = TenantContextHolder.require()
+        if (!AccessPolicy.canCreateGymAdmin(AccessPrincipal(caller.userId ?: throw ProvisioningException.NotAllowed(), caller.gymId, caller.role))) {
+            throw ProvisioningException.NotAllowed()
+        }
+        requireValidKey(idempotencyKey, MAX_KEY_LENGTH - PLATFORM_KEY_PREFIX.length)
+        val command = ProvisionUserCommand(gymId, Role.GYM_ADMIN, username, displayName.trim(), null, PLATFORM_KEY_PREFIX + idempotencyKey)
+        return TenantContextHolder.with(caller.copy(gymId = gymId)) { provisionValidated(command) }
+    }
+
+    /**
+     * The gym admin's own path (TRAINER and MEMBER accounts). Its keys may never start with [PLATFORM_KEY_PREFIX]:
+     * that namespace belongs to the superadmin's keys of the same gym, so a client key there could replay or collide with one.
+     */
     fun provision(command: ProvisionUserCommand): ProvisionResult {
+        if (command.idempotencyKey.startsWith(PLATFORM_KEY_PREFIX)) {
+            throw ProvisioningException.Invalid("The idempotency key must not start with \"$PLATFORM_KEY_PREFIX\"")
+        }
+        return provisionValidated(command)
+    }
+
+    private fun provisionValidated(command: ProvisionUserCommand): ProvisionResult {
         val username = command.username.trim().lowercase()
         if (command.role !in PROVISIONABLE_ROLES) throw ProvisioningException.Invalid("Role ${command.role} cannot be provisioned")
-        if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or dots")
+        if (!USERNAME_FORMAT.matches(username)) throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or hyphens, not starting or ending with a hyphen")
         if (command.displayName.isBlank()) throw ProvisioningException.Invalid("A display name is required")
         if (command.role == Role.MEMBER && command.membershipValidUntil == null) {
             throw ProvisioningException.Invalid("A member needs a membership end date")
         }
-        if (command.idempotencyKey.length !in 1..MAX_KEY_LENGTH || !command.idempotencyKey.all { it in PRINTABLE_ASCII }) {
-            throw ProvisioningException.Invalid("The idempotency key must have 1 to $MAX_KEY_LENGTH printable ASCII characters without spaces")
-        }
+        requireValidKey(command.idempotencyKey, MAX_KEY_LENGTH)
         // Row level security would turn a foreign gym into an opaque database error; refuse it explicitly.
         if (TenantContextHolder.get()?.gymId != command.gymId) throw ProvisioningException.GymMismatch()
         val start = checkNotNull(tx.execute { begin(command.copy(username = username)) })
         return when (start) {
             is Start.Existing -> ProvisionResult.Replayed(start.user)
             is Start.Register -> registerWithClerk(start.user, start.gymCode)
+        }
+    }
+
+    private fun requireValidKey(key: String, maxLength: Int) {
+        if (key.length !in 1..maxLength || !key.all { it in PRINTABLE_ASCII }) {
+            throw ProvisioningException.Invalid("The idempotency key must have 1 to $maxLength printable ASCII characters without spaces")
         }
     }
 
@@ -190,6 +232,10 @@ class ProvisionUserUseCase(
             when (result) {
                 is CreateUserResult.Created -> return link(user, result.providerUserId, password)
                 CreateUserResult.PasswordRejected -> Unit
+                CreateUserResult.UsernameRejected -> {
+                    removeLocal(user)
+                    throw ProvisioningException.UsernameRejected()
+                }
                 CreateUserResult.UsernameTaken -> if (!replaceOwnClerkUser(user)) return supersededReplay(user)
             }
         }
@@ -273,6 +319,7 @@ class ProvisionUserUseCase(
 
     /** Marks the user FAILED for the reconciler and returns the retryable error to throw. */
     private fun failed(user: AppUser, cause: Exception): ProvisioningException.Unavailable {
+        if (cause is IdentityProviderMisconfiguredException) logger.error("Provisioning of user {} failed: {}", user.id, cause.message)
         logger.warn("Provisioning of user {} failed: {}", user.id, cause.javaClass.simpleName)
         markFailedBestEffort(user)
         return ProvisioningException.Unavailable("Identity provider unavailable")
@@ -308,6 +355,9 @@ class ProvisionUserUseCase(
 
         /** Mirrors the `idempotency_key_length` check of the table. */
         const val MAX_KEY_LENGTH = 255
+
+        /** Namespace of the superadmin's keys within a gym; printable ASCII, so a prefixed key stays a valid key. */
+        const val PLATFORM_KEY_PREFIX = "platform:"
 
         /** Visible ASCII only: no whitespace, control or non-ASCII characters, so a key is safe in headers, logs and storage. */
         val PRINTABLE_ASCII = '!'..'~'

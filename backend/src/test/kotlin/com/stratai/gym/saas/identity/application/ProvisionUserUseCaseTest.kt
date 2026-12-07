@@ -48,16 +48,65 @@ class FakeIdentityProvider : IdentityProvider {
         created += Triple(username, password, externalId)
         onCreate?.invoke()
         if (down) throw IdentityProviderUnavailableException("down")
-        val result = script.removeFirstOrNull()?.invoke() ?: CreateUserResult.Created("user_${UUID.randomUUID()}")
+        val result = script.removeFirstOrNull()?.invoke()
+            ?: if (held.containsKey(username)) CreateUserResult.UsernameTaken else CreateUserResult.Created("user_${UUID.randomUUID()}")
         if (result is CreateUserResult.Created) existing[externalId] = result.providerUserId
         return result
     }
 
-    override fun findByExternalId(externalId: UserId): String? = existing[externalId]
+    /** Every external id looked up, in order. */
+    val lookups = CopyOnWriteArrayList<UserId>()
+
+    /** Makes only the lookup fail, so a test can let creation work and the reconciler see an outage. */
+    @Volatile var lookupDown = false
+
+    /** Runs inside every lookup before it answers; race tests slip a concurrent request in here. */
+    @Volatile var onFind: (() -> Unit)? = null
+
+    override fun findByExternalId(externalId: UserId): String? {
+        lookups += externalId
+        onFind?.invoke()
+        if (lookupDown) throw IdentityProviderUnavailableException("down")
+        return existing[externalId]
+    }
+
+    /** Users Clerk holds that nobody here created through the fake (an orphan of an earlier run), by username. */
+    val held = ConcurrentHashMap<String, ProviderUser>()
+
+    /** Every username looked up, in order. */
+    val usernameLookups = CopyOnWriteArrayList<String>()
+
+    /** Makes only the deletion fail, so a test can let creation work and cleanup break. */
+    @Volatile var deleteDown = false
+
+    override fun findByUsername(username: String): ProviderUser? {
+        usernameLookups += username
+        if (lookupDown) throw IdentityProviderUnavailableException("down")
+        return held[username]
+    }
+
+    /** Runs inside every `deleteUser` call after it is recorded; tests change the local rows here to simulate a concurrent request. */
+    @Volatile var onDelete: (() -> Unit)? = null
 
     override fun deleteUser(providerUserId: String) {
         deleted += providerUserId
+        onDelete?.invoke()
+        if (deleteDown) throw IdentityProviderUnavailableException("down")
         existing.values.remove(providerUserId)
+        held.values.removeIf { it.providerUserId == providerUserId }
+    }
+
+    /** Every provider id banned through [banUser], in order. */
+    val banned = CopyOnWriteArrayList<String>()
+
+    /** What [banUser] answers; set to throw by [banDown]. */
+    @Volatile var banResult = BanResult.Banned
+    @Volatile var banDown = false
+
+    override fun banUser(providerUserId: String): BanResult {
+        banned += providerUserId
+        if (banDown) throw IdentityProviderUnavailableException("down")
+        return banResult
     }
 
     /** Every password set through [updatePassword], in order, as (provider id, password). */
@@ -88,7 +137,10 @@ class FakeIdentityProvider : IdentityProvider {
 
     fun reset() {
         created.clear(); deleted.clear(); script.clear(); existing.clear(); down = false; onCreate = null
+        lookups.clear(); lookupDown = false; onFind = null
+        held.clear(); usernameLookups.clear(); deleteDown = false; onDelete = null
         updates.clear(); updateScript.clear(); verifications.clear(); currentPassword = null; onUpdate = null
+        banned.clear(); banResult = BanResult.Banned; banDown = false
     }
 }
 
@@ -424,6 +476,35 @@ class ProvisionUserUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `a username Clerk refuses is reported as such, is not retried and leaves nothing behind`() {
+        val (gym, _) = seedGym()
+        clerk.script += { CreateUserResult.UsernameRejected }
+
+        assertFailsWith<ProvisioningException.UsernameRejected> { provision(gym) }
+
+        assertEquals(1, clerk.created.size)
+        assertTrue(rows(gym).isEmpty())
+    }
+
+    @Test
+    fun `a Clerk misconfiguration is a 503 for the caller but is logged by name`() {
+        val (gym, _) = seedGym()
+        val logger = org.slf4j.LoggerFactory.getLogger(ProvisionUserUseCase::class.java) as ch.qos.logback.classic.Logger
+        val appender = ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            clerk.script += { throw IdentityProviderMisconfiguredException("Clerk instance requires fields the platform does not send: email_address. Configure Clerk: username sign-in on, email/phone not required") }
+
+            assertFailsWith<ProvisioningException.Unavailable> { provision(gym) }
+
+            val errors = appender.list.filter { it.level == ch.qos.logback.classic.Level.ERROR }.map { it.formattedMessage }
+            assertTrue(errors.any { it.contains("email_address") && it.contains("Configure Clerk") }, errors.toString())
+        } finally {
+            logger.detachAppender(appender)
+        }
+    }
+
+    @Test
     fun `an earlier Clerk user of ours is replaced so the caller gets a password that works`() {
         val (gym, _) = seedGym()
         val key = UUID.randomUUID().toString()
@@ -610,6 +691,8 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(role = Role.SUPERADMIN)) }
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(role = Role.SYSTEM)) }
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "a b", membershipValidUntil = LocalDate.now())) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "ana.silva", membershipValidUntil = LocalDate.now())) }
+        assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "-ana", membershipValidUntil = LocalDate.now())) }
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(displayName = "  ", membershipValidUntil = LocalDate.now())) }
     }
 }
