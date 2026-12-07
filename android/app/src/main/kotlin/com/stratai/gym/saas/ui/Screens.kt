@@ -157,6 +157,7 @@ private fun ChangePasswordError.message(): Int = when (this) {
     ChangePasswordError.CURRENT_INVALID -> R.string.change_password_error_current_invalid
     ChangePasswordError.REJECTED -> R.string.change_password_error_rejected
     ChangePasswordError.CONFLICT -> R.string.change_password_error_conflict
+    ChangePasswordError.TOO_MANY_ATTEMPTS -> R.string.change_password_error_too_many_attempts
     ChangePasswordError.UNAVAILABLE -> R.string.change_password_error_unavailable
 }
 
