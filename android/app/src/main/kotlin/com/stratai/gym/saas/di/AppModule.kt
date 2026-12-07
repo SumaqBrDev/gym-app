@@ -5,6 +5,7 @@ import com.stratai.gym.saas.core.auth.AppSession
 import com.stratai.gym.saas.core.auth.SessionManager
 import com.stratai.gym.saas.core.data.ActiveProgramHint
 import com.stratai.gym.saas.core.data.CurrentMember
+import com.stratai.gym.saas.core.data.ProfileRefresh
 import com.stratai.gym.saas.core.network.api.model.Role
 import com.stratai.gym.saas.ui.CoilImageCacheCleaner
 import com.stratai.gym.saas.ui.ImageCacheCleaner
@@ -46,4 +47,8 @@ object AppModule {
     fun activeProgramHint(sessionManager: SessionManager): ActiveProgramHint = ActiveProgramHint {
         (sessionManager.state.value as? AppSession.Ready)?.profile?.takeIf { it.role == Role.MEMBER }?.activeProgramId
     }
+
+    /** Lets the programs screens ask the session to read `/me` again once the member changed their active program. */
+    @Provides
+    fun profileRefresh(sessionManager: SessionManager): ProfileRefresh = ProfileRefresh { sessionManager.refreshProfile() }
 }

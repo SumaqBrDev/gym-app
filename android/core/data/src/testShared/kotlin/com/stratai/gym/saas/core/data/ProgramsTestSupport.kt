@@ -1,0 +1,64 @@
+package com.stratai.gym.saas.core.data
+
+import kotlinx.coroutines.CompletableDeferred
+
+/** A scripted programs repository: set the results, inspect the writes. */
+class FakeProgramsRepository : ProgramsRepository {
+    var list: DataResult<List<Program>> = DataResult.Success(emptyList())
+    var get: DataResult<Program> = DataResult.Failure(FailureReason.OTHER)
+    var create: DataResult<Program> = DataResult.Failure(FailureReason.OTHER)
+    var replace: DataResult<Program> = DataResult.Failure(FailureReason.OTHER)
+    var delete: DataResult<Unit> = DataResult.Success(Unit)
+
+    /** What the server answers when a program is chosen; by default the id that was sent. */
+    var setActive: DataResult<String?>? = null
+    var catalog: DataResult<List<CatalogExercise>> = DataResult.Success(emptyList())
+    var listCalls = 0
+    val created = mutableListOf<ProgramDraft>()
+    val replaced = mutableListOf<Pair<String, ProgramDraft>>()
+    val deleted = mutableListOf<String>()
+    val activations = mutableListOf<String?>()
+    val searches = mutableListOf<String>()
+
+    /** When set, [exercises] answers with what was scripted when it was called, but only once this completes. */
+    /** When set, [create] answers with what was scripted when it was called, but only once this completes. */
+    var createGate: CompletableDeferred<Unit>? = null
+
+    var searchGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun list(memberId: String): DataResult<List<Program>> {
+        listCalls++
+        return list
+    }
+
+    override suspend fun get(memberId: String, programId: String) = get
+
+    override suspend fun create(memberId: String, draft: ProgramDraft): DataResult<Program> {
+        created += draft
+        val answer = create
+        createGate?.await()
+        return answer
+    }
+
+    override suspend fun replace(memberId: String, programId: String, draft: ProgramDraft): DataResult<Program> {
+        replaced += programId to draft
+        return replace
+    }
+
+    override suspend fun delete(memberId: String, programId: String): DataResult<Unit> {
+        deleted += programId
+        return delete
+    }
+
+    override suspend fun setActive(memberId: String, programId: String?): DataResult<String?> {
+        activations += programId
+        return setActive ?: DataResult.Success(programId)
+    }
+
+    override suspend fun exercises(memberId: String, text: String): DataResult<List<CatalogExercise>> {
+        searches += text
+        val answer = catalog
+        searchGate?.await()
+        return answer
+    }
+}
