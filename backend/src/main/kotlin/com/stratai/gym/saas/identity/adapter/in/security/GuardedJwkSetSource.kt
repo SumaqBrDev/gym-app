@@ -30,9 +30,13 @@ import java.time.Duration
  *   outage.
  * - **Unknown `kid`**: any other evaluator. It may refetch at most once per [minRefetchInterval]. The
  *   window is spent when it opens, whether or not the fetch succeeds, so an outage is not hammered
- *   either. Other unknown key ids inside the window, and any lookup while Clerk is backing off,
- *   fail with [JWKSetUnavailableException] without calling Clerk. An unknown `kid` is never answered
- *   from the stale set.
+ *   either. Other unknown key ids inside the window are answered from the cached set without a
+ *   refresh while Clerk is healthy (the caller sees "no matching key", a 401); while Clerk is backing
+ *   off after a failure they fail with [JWKSetUnavailableException] (a 503), as does any lookup that
+ *   cannot be answered. An unknown `kid` is never answered from the stale set.
+ *
+ * Every time is read from a monotonic clock, not the wall clock handed in by the caller, so a clock
+ * step can neither reopen nor freeze the throttle.
  *
  * After a failed fetch Clerk is left alone for [minRefetchInterval] (stale set served, or the failure
  * rethrown when there is none), so a dead Clerk is not retried, with full timeouts, by every request.
@@ -45,13 +49,19 @@ internal class GuardedJwkSetSource(
     source: JWKSetSource<SecurityContext>,
     private val minRefetchInterval: Duration,
     private val staleTolerance: Duration,
+    private val nanoTime: () -> Long = System::nanoTime,
 ) : JWKSetSourceWrapper<SecurityContext>(source) {
 
     private val lock = Any()
-    private var nextWindowOpensAtMillis = Long.MIN_VALUE
-    private var lastFailureAtMillis = Long.MIN_VALUE
+    private val intervalNanos = minRefetchInterval.toNanos()
+    private val toleranceNanos = staleTolerance.toNanos()
+
+    // All times are readings of the monotonic [nanoTime] clock (compared by subtraction, which is
+    // overflow safe), so a wall clock step cannot reopen or freeze the throttle. Null means "never".
+    private var windowOpenedAt: Long? = null
+    private var lastFailureAt: Long? = null
     private var lastGood: JWKSet? = null
-    private var lastGoodAtMillis = 0L
+    private var lastGoodAt = 0L
 
     override fun getJWKSet(
         refreshEvaluator: JWKSetCacheRefreshEvaluator,
@@ -59,48 +69,60 @@ internal class GuardedJwkSetSource(
         context: SecurityContext?,
     ): JWKSet {
         val unknownKey = refreshEvaluator != JWKSetCacheRefreshEvaluator.noRefresh()
-        if (unknownKey && !openWindow(currentTime)) {
-            throw JWKSetUnavailableException("Refetching the key set is throttled")
+        if (unknownKey && !openWindow(nanoTime())) {
+            // Throttled. While Clerk is healthy the cached set answers, so a forged kid is simply
+            // "no matching key" (401); only a real outage (active backoff) is reported as unavailable.
+            if (backingOff(nanoTime())) throw JWKSetUnavailableException("Refetching the key set is throttled")
+            return lookup(JWKSetCacheRefreshEvaluator.noRefresh(), currentTime, context, serveStale = true)
         }
         return lookup(refreshEvaluator, currentTime, context, serveStale = !unknownKey)
     }
 
     private fun lookup(
         refreshEvaluator: JWKSetCacheRefreshEvaluator,
-        now: Long,
+        currentTime: Long,
         context: SecurityContext?,
         serveStale: Boolean,
     ): JWKSet {
-        if (backingOff(now)) {
-            return stale(now, serveStale) ?: throw JWKSetUnavailableException("The key set is unavailable, retrying later")
+        if (backingOff(nanoTime())) {
+            return stale(nanoTime(), serveStale) ?: throw JWKSetUnavailableException("The key set is unavailable, retrying later")
         }
         try {
-            return source.getJWKSet(refreshEvaluator, now, context).also { remember(it, now) }
+            return source.getJWKSet(refreshEvaluator, currentTime, context).also { remember(it, nanoTime()) }
         } catch (failure: KeySourceException) {
-            recordFailure(now)
-            return stale(now, serveStale) ?: throw failure
+            recordFailure(nanoTime())
+            return stale(nanoTime(), serveStale) ?: throw failure
         }
     }
 
     private fun openWindow(now: Long): Boolean = synchronized(lock) {
-        if (now < nextWindowOpensAtMillis) return false
-        nextWindowOpensAtMillis = now + minRefetchInterval.toMillis()
+        val opened = windowOpenedAt
+        if (opened != null && now - opened < intervalNanos) return false
+        windowOpenedAt = now
         true
     }
 
     private fun backingOff(now: Long): Boolean = synchronized(lock) {
-        lastFailureAtMillis != Long.MIN_VALUE && now - lastFailureAtMillis < minRefetchInterval.toMillis()
+        val failed = lastFailureAt
+        failed != null && now - failed < intervalNanos
     }
 
-    private fun recordFailure(now: Long) = synchronized(lock) { lastFailureAtMillis = now }
+    private fun recordFailure(now: Long) = synchronized(lock) { lastFailureAt = now }
 
+    /**
+     * A success clears the backoff. The last good set and its age change only when the source handed
+     * out a different set (a real fetch): the cache returns the same instance on every hit, and a hit
+     * must not make an old set look fresh, or the stale tolerance would never run out.
+     */
     private fun remember(keys: JWKSet, now: Long) = synchronized(lock) {
-        lastGood = keys
-        lastGoodAtMillis = now
-        lastFailureAtMillis = Long.MIN_VALUE
+        if (keys !== lastGood) {
+            lastGood = keys
+            lastGoodAt = now
+        }
+        lastFailureAt = null
     }
 
     private fun stale(now: Long, allowed: Boolean): JWKSet? = synchronized(lock) {
-        if (!allowed) null else lastGood?.takeIf { now - lastGoodAtMillis <= staleTolerance.toMillis() }
+        if (!allowed) null else lastGood?.takeIf { now - lastGoodAt <= toleranceNanos }
     }
 }

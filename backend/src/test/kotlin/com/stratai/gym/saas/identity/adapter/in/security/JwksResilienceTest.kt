@@ -79,7 +79,7 @@ class JwksResilienceTest {
     }
 
     @Test
-    fun `an unknown key id is an invalid token while Clerk answers and unavailable keys once the refetch is throttled`() {
+    fun `an unknown key id is an invalid token while Clerk answers, even when the refetch is throttled`() {
         clerkApi.stubFor(get(jwksUrl).willReturn(okJson(TestJwts.jwks())))
         val decoder = decoder()
 
@@ -87,8 +87,27 @@ class JwksResilienceTest {
         val throttled = assertFailsWith<BadJwtException> { decoder.decode(forgedToken()) }
 
         assertTrue(refetched !is SigningKeysUnavailableException, "no matching key is a bad token")
-        assertTrue(throttled is SigningKeysUnavailableException, "a throttled refetch is a key source failure")
+        assertTrue(throttled !is SigningKeysUnavailableException, "a throttle while Clerk is healthy is not an outage")
     }
+
+    @Test
+    fun `closing the decoder shuts down the key refresh threads`() {
+        clerkApi.stubFor(get(jwksUrl).willReturn(okJson(TestJwts.jwks())))
+        val others = refreshThreads()
+        val decoder = decoder()
+        decoder.decode(TestJwts.token(clerkApi.baseUrl()))
+        assertTrue((refreshThreads() - others).isNotEmpty(), "the refresh-ahead executors should be running")
+
+        (decoder as AutoCloseable).close()
+
+        val deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos()
+        while ((refreshThreads() - others).isNotEmpty() && System.nanoTime() < deadline) Thread.sleep(50)
+        assertTrue((refreshThreads() - others).isEmpty(), "leaked threads: ${(refreshThreads() - others).map { it.name }}")
+    }
+
+    /** Other tests and Spring contexts keep their own decoders open, so the test compares against a baseline. */
+    private fun refreshThreads(): Set<Thread> =
+        Thread.getAllStackTraces().keys.filter { it.name.startsWith("clerk-jwks-refresh") && it.isAlive }.toSet()
 
     @Test
     fun `a token that cannot be parsed or verified stays a plain invalid token`() {

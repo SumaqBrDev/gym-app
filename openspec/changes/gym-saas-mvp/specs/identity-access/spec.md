@@ -54,8 +54,9 @@ The token MUST also carry `exp`, `iat` and `sub`, MUST be signed with RS256, and
 - THEN the response is 401
 
 #### Scenario: Key set unavailable
-- WHEN the Clerk key set cannot be fetched within the timeout, or the refetch for an unknown `kid` is throttled
+- WHEN the Clerk key set cannot be fetched within the timeout, or the refetch for an unknown `kid` is refused while Clerk is backing off after a failure
 - THEN the response is 503 with code `SERVICE_UNAVAILABLE` and a `Retry-After` header, the request does not hang, and a malformed or otherwise bad token is still 401
+- AND an unknown `kid` whose refetch is merely throttled while Clerk is healthy is answered from the cached key set: no matching key, so 401, not 503
 
 #### Scenario: Known keys survive a Clerk outage
 - WHEN the key cache expires while Clerk is unreachable
@@ -177,5 +178,5 @@ A user with `active = false` MUST be rejected on every request with 403.
 - A1: SUPERADMIN uses a reserved Clerk identifier (e.g. username `superadmin` without gym prefix); gym codes MUST NOT equal reserved words. Exact scheme is a design decision.
 - A2: Trainer/admin actions on an expired member are allowed; only the member's own writes are blocked.
 - A3: Trainer deactivation unassigns members (explore Q13, open).
-- A4: Clerk username character set and length constraints (min length, allowed characters) MUST be verified at design time; gym code and username are constrained to a safe subset of it.
+- A4: Clerk username character set and length constraints (min length, allowed characters) MUST be verified at design time; gym code and username are constrained to a safe subset of it. Verified on a Clerk dev instance: dots are refused (`form_username_invalid_character`), so the username is limited to lowercase letters, digits and `-`; `_` stays reserved as the separator.
 - A5: Wrong role/tenant returns 404 vs 403 is a design choice, but MUST be consistent within an endpoint.

@@ -10,8 +10,14 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.github.tomakehurst.wiremock.client.WireMock.get as stubGet
 import com.stratai.gym.saas.TestJwts
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.shared.Role
+import com.stratai.gym.saas.shared.TenantContext
+import com.stratai.gym.saas.shared.TenantContextHolder
 import java.time.Instant
+import java.util.UUID
 import org.junit.jupiter.api.Test
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -39,6 +45,8 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 class SecurityChainTest @Autowired constructor(
     private val mvc: MockMvc,
     private val clerk: WireMockServer,
+    private val jdbc: JdbcTemplate,
+    private val tx: TransactionTemplate,
 ) {
     /** Test-only endpoint that refuses every caller, to drive the 403 path of the chain. */
     @RestController
@@ -49,11 +57,26 @@ class SecurityChainTest @Autowired constructor(
 
     private val jwks = urlEqualTo("/.well-known/jwks.json")
 
+    /** A valid token of a superadmin the local database knows: authenticated callers must also be mapped. */
+    private fun mappedToken(): String {
+        val subject = "user_chain_" + UUID.randomUUID().toString().replace("-", "").take(8)
+        TenantContextHolder.with(TenantContext(gymId = null, userId = null, role = Role.SYSTEM)) {
+            tx.execute {
+                jdbc.update(
+                    "insert into app_user (clerk_user_id, username, display_name, role, status) values (?, ?, 'Root', 'SUPERADMIN', 'ACTIVE')",
+                    subject,
+                    subject.removePrefix("user_chain_") + "root",
+                )
+            }
+        }
+        return TestJwts.token(clerk.baseUrl(), subject = subject)
+    }
+
     private fun bearer(token: String) = "Bearer $token"
 
     @Test
     fun `an authenticated caller that is refused gets a 403 FORBIDDEN problem`() {
-        mvc.perform(get("/test-only/denied").header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))))
+        mvc.perform(get("/test-only/denied").header(HttpHeaders.AUTHORIZATION, bearer(mappedToken())))
             .andExpect(status().isForbidden)
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.code").value("FORBIDDEN"))
@@ -116,7 +139,7 @@ class SecurityChainTest @Autowired constructor(
         mvc.perform(
             get("/anything")
                 .header(HttpHeaders.ORIGIN, "https://evil.example.com")
-                .header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))),
+                .header(HttpHeaders.AUTHORIZATION, bearer(mappedToken())),
         ).andExpect(status().isForbidden)
     }
 
@@ -184,7 +207,7 @@ class SecurityChainTest @Autowired constructor(
      * (served stale) during the minute Clerk is left alone after the failure.
      */
     private fun withClerkDown(block: () -> Unit) {
-        mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))))
+        mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(mappedToken())))
             .andExpect(status().isNotFound)
         clerk.stubFor(stubGet(jwks).willReturn(aResponse().withStatus(503)))
         try {
@@ -231,20 +254,20 @@ class SecurityChainTest @Autowired constructor(
     @Test
     fun `a valid token of a known key is still accepted while the key source is down`() {
         withClerkDown {
-            mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))))
+            mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(mappedToken())))
                 .andExpect(status().isNotFound)
         }
     }
 
     @Test
     fun `a valid token passes the filter chain and reaches routing`() {
-        mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(TestJwts.token(clerk.baseUrl()))))
+        mvc.perform(get("/anything").header(HttpHeaders.AUTHORIZATION, bearer(mappedToken())))
             .andExpect(status().isNotFound)
     }
 
     @Test
     fun `no session is created and no csrf token is demanded for writes`() {
-        val token = bearer(TestJwts.token(clerk.baseUrl()))
+        val token = bearer(mappedToken())
 
         mvc.perform(post("/anything").header(HttpHeaders.AUTHORIZATION, token))
             .andExpect(status().isNotFound)

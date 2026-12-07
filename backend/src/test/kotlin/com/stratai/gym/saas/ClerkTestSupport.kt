@@ -99,5 +99,7 @@ class ClerkTestConfiguration {
             // WireMock serves plain http; production requires https.
             registry.add("clerk.allow-insecure-issuer") { "true" }
             registry.add("clerk.allowed-parties") { "${TestJwts.ALLOWED_PARTY}, ${TestJwts.OTHER_ALLOWED_PARTY}" }
+            // The Backend API client is never called by tests that use this configuration; the key is a dummy.
+            registry.add("clerk.api.secret-key") { "sk_test_dummy" }
         }
 }
