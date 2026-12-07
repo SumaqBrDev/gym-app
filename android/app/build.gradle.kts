@@ -84,6 +84,9 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:i18n"))
     implementation(project(":core:analytics"))
+    implementation(project(":core:data"))
+    implementation(project(":feature:home"))
+    implementation(project(":feature:training"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

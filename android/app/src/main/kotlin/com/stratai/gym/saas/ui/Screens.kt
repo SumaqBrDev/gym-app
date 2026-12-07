@@ -47,6 +47,7 @@ import coil3.request.ImageRequest
 import com.stratai.gym.saas.core.auth.AppSession
 import com.stratai.gym.saas.core.auth.Profile
 import com.stratai.gym.saas.core.i18n.R
+import com.stratai.gym.saas.core.network.api.model.Role
 import com.stratai.gym.saas.core.network.session.BlockReason
 
 /** Chooses the screen for the current session; the session manager owns every routing decision. */
@@ -60,7 +61,8 @@ fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit) {
             AppSession.LoadFailed -> MessageScreen(R.string.load_failed_title, R.string.load_failed_body, R.string.retry, onRetry)
             is AppSession.WebOnly -> MessageScreen(R.string.web_only_title, R.string.web_only_body, R.string.sign_out, onSignOut)
             is AppSession.Blocked -> MessageScreen(R.string.blocked_title, session.reason.message(), R.string.sign_out, onSignOut)
-            is AppSession.Ready -> HomeScreen(session.profile, onSignOut)
+            is AppSession.Ready ->
+                if (session.profile.role == Role.MEMBER) MemberScaffold(session.profile, onSignOut) else PlaceholderHome(session.profile, onSignOut)
         }
     }
 }
@@ -199,20 +201,26 @@ private fun PasswordField(
     )
 }
 
-/** Placeholder landing screen: the gym branding in the top bar. The member and trainer features replace the body. */
+/** Gym logo, gym name and sign-out, shared by every signed-in screen. */
 @Composable
-fun HomeScreen(profile: Profile, onSignOut: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            profile.logoUrl?.let { url ->
-                val key = logoCacheKey(profile)
-                val request = ImageRequest.Builder(LocalPlatformContext.current).data(url).memoryCacheKey(key).diskCacheKey(key).build()
-                AsyncImage(model = request, contentDescription = stringResource(R.string.gym_logo_description), modifier = Modifier.size(40.dp))
-                Spacer(Modifier.size(12.dp))
-            }
-            Text(profile.gymName.orEmpty(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out)) }
+fun BrandBar(profile: Profile, onSignOut: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        profile.logoUrl?.let { url ->
+            val key = logoCacheKey(profile)
+            val request = ImageRequest.Builder(LocalPlatformContext.current).data(url).memoryCacheKey(key).diskCacheKey(key).build()
+            AsyncImage(model = request, contentDescription = stringResource(R.string.gym_logo_description), modifier = Modifier.size(40.dp))
+            Spacer(Modifier.size(12.dp))
         }
+        Text(profile.gymName.orEmpty(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        TextButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out)) }
+    }
+}
+
+/** Trainers have no screens yet: the branding and a signed-in notice until their feature lands. */
+@Composable
+fun PlaceholderHome(profile: Profile, onSignOut: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        BrandBar(profile, onSignOut)
         Centered { Text(stringResource(R.string.home_placeholder)) }
     }
 }

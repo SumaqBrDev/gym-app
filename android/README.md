@@ -1,7 +1,7 @@
 # Android app
 
 Multi-module Android project (`:app`, `:core:network`, `:core:auth`, `:core:designsystem`, `:core:i18n`,
-`:core:analytics`). The API client is generated from `contracts/openapi/openapi.yaml` at build time and is not
+`:core:analytics`, `:core:data`, `:feature:home`, `:feature:training`). The API client is generated from `contracts/openapi/openapi.yaml` at build time and is not
 committed.
 
 ## Build

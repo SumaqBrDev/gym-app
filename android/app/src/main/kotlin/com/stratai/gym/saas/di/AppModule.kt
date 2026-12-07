@@ -1,6 +1,10 @@
 package com.stratai.gym.saas.di
 
 import com.stratai.gym.saas.BuildConfig
+import com.stratai.gym.saas.core.auth.AppSession
+import com.stratai.gym.saas.core.auth.SessionManager
+import com.stratai.gym.saas.core.data.CurrentMember
+import com.stratai.gym.saas.core.network.api.model.Role
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,4 +26,10 @@ object AppModule {
     @Provides
     @Named("posthogHost")
     fun posthogHost(): String = BuildConfig.POSTHOG_HOST
+
+    /** The training screens only exist for a signed-in member; any other session has no member id. */
+    @Provides
+    fun currentMember(sessionManager: SessionManager): CurrentMember = CurrentMember {
+        (sessionManager.state.value as? AppSession.Ready)?.profile?.takeIf { it.role == Role.MEMBER }?.userId
+    }
 }

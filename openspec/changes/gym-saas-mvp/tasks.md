@@ -193,8 +193,8 @@ Tracker: `feat/gym-saas-mvp` off `main` (draft, no-merge PR). PR 1 base = tracke
 
 ## Phase 16: Android member core (PR 16)
 
-- [ ] 16.1 `:feature:home` today's workout and make-up banner (ViewModel tests with Turbine)
-- [ ] 16.2 `:feature:training` active program view and exercise logging
+- [x] 16.1 `:feature:home` today's workout and make-up banner (ViewModel tests with Turbine)
+- [x] 16.2 `:feature:training` active program view and exercise logging
 - [ ] 16.3 `:feature:progress` week/month percentage; expired-membership read-only banner
 
 ## Phase 17: Android member extras (PR 17)
