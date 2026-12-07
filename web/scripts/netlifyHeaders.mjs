@@ -1,7 +1,7 @@
 // Writes dist/_headers with the Content-Security-Policy for the Netlify deploy (postbuild step).
 //
 // The policy depends on two build-time values: the API origin (VITE_API_BASE_URL) and the Clerk Frontend API host,
-// which is encoded in the publishable key (VITE_CLERK_PUBLISHABLE_KEY). The remaining security headers are static and
+// which is encoded in the publishable key (VITE_CLERK_PUBLISHABLE_KEY), and optionally an exact R2 host (VITE_R2_HOST). The remaining security headers are static and
 // live in netlify.toml. The sources mirror the web block of infra/Caddyfile, which is no longer used in production.
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -29,12 +29,13 @@ function blank(value) {
  * Validates the build environment. A production Netlify build (`CONTEXT=production`) must define both values,
  * otherwise the deployed CSP would silently block the API or Clerk. Other contexts degrade to a stricter policy.
  * @param {Record<string, string | undefined>} env
- * @returns {{ apiOrigin: string | null, clerkHost: string | null }}
+ * @returns {{ apiOrigin: string | null, clerkHost: string | null, r2Host: string | null }}
  */
 export function resolveBuildConfig(env) {
   const production = env.CONTEXT === "production";
   let apiOrigin = null;
   let clerkHost = null;
+  let r2Host = null;
 
   if (!blank(env.VITE_API_BASE_URL)) {
     let url;
@@ -45,6 +46,13 @@ export function resolveBuildConfig(env) {
     }
     if (url.protocol !== "https:" && url.protocol !== "http:") {
       throw new Error("VITE_API_BASE_URL must be an absolute http(s) URL, for example https://api.example.com");
+    }
+    if (production && url.protocol !== "https:") {
+      throw new Error("VITE_API_BASE_URL must use https in a production build (CONTEXT=production)");
+    }
+    // The origin ends up verbatim in the CSP: refuse anything that could add a directive or a source.
+    if (url.username || url.password || url.origin !== `${url.protocol}//${url.host}` || !/^[a-z0-9.-]+(:\d+)?$/i.test(url.host)) {
+      throw new Error("VITE_API_BASE_URL must be a plain origin (scheme, host and optional port), for example https://api.example.com");
     }
     apiOrigin = url.origin;
   } else if (production) {
@@ -57,19 +65,27 @@ export function resolveBuildConfig(env) {
     throw new Error("VITE_CLERK_PUBLISHABLE_KEY is required for a production build (CONTEXT=production): set it in the Netlify site environment");
   }
 
-  return { apiOrigin, clerkHost };
+  if (!blank(env.VITE_R2_HOST)) {
+    r2Host = env.VITE_R2_HOST.trim().toLowerCase();
+    if (!/^[a-z0-9-]+\.r2\.cloudflarestorage\.com$/.test(r2Host)) {
+      throw new Error("VITE_R2_HOST must be an exact R2 host, <account>.r2.cloudflarestorage.com (no wildcard, scheme or path)");
+    }
+  }
+
+  return { apiOrigin, clerkHost, r2Host };
 }
 
 /**
  * Builds the Content-Security-Policy value. Clerk JS loads from the Frontend API host, Turnstile may frame a
  * challenge, avatars come from img.clerk.com and media is read and uploaded through signed R2 URLs.
- * @param {{ apiOrigin: string | null, clerkHost: string | null }} config
+ * With `r2Host` set, R2 is allowed for that exact host only instead of every `*.r2.cloudflarestorage.com`.
+ * @param {{ apiOrigin: string | null, clerkHost: string | null, r2Host?: string | null }} config
  * @returns {string}
  */
-export function buildCsp({ apiOrigin, clerkHost }) {
+export function buildCsp({ apiOrigin, clerkHost, r2Host = null }) {
   const clerk = clerkHost ? [`https://${clerkHost}`] : [];
   const api = apiOrigin ? [apiOrigin] : [];
-  const r2 = "https://*.r2.cloudflarestorage.com";
+  const r2 = r2Host ? `https://${r2Host}` : "https://*.r2.cloudflarestorage.com";
   const directives = [
     "default-src 'self'",
     ["script-src 'self'", ...clerk, "https://challenges.cloudflare.com"].join(" "),
@@ -90,7 +106,7 @@ export function buildCsp({ apiOrigin, clerkHost }) {
 
 /**
  * Renders the Netlify `_headers` file content.
- * @param {{ apiOrigin: string | null, clerkHost: string | null }} config
+ * @param {{ apiOrigin: string | null, clerkHost: string | null, r2Host?: string | null }} config
  * @returns {string}
  */
 export function buildHeadersFile(config) {
