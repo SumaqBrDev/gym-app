@@ -7,6 +7,7 @@ import com.stratai.gym.saas.core.data.MainDispatcherRule
 import com.stratai.gym.saas.core.data.MembershipStatus
 import com.stratai.gym.saas.core.data.Program
 import com.stratai.gym.saas.core.data.ProgramSource
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,6 +32,35 @@ class MyProgramsViewModelTest {
     }
 
     private fun viewModel() = MyProgramsViewModel(repository, { member }, membership, { profileRefreshes++ })
+
+    @Test
+    fun `a slow reload that started before a choice never overwrites it`() {
+        load(program("a"), program("b"))
+        val viewModel = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        repository.listGate = gate
+        viewModel.refresh()
+
+        viewModel.activate("a")
+        gate.complete(Unit)
+
+        assertEquals("a", viewModel.state.value.activeId)
+    }
+
+    @Test
+    fun `a refused change reloads the list because the program may be gone`() {
+        load(program("a"), program("b"))
+        val viewModel = viewModel()
+        repository.delete = DataResult.Failure(FailureReason.OTHER)
+        load(program("b"))
+
+        viewModel.delete("a")
+        viewModel.confirm()
+
+        assertEquals(2, repository.listCalls)
+        assertEquals(listOf("b"), viewModel.state.value.programs.map { it.id })
+        assertEquals(ProgramsMessage.CHANGE_FAILED, viewModel.state.value.message)
+    }
 
     @Test
     fun `lists the programs of the member and tells which one is active`() {

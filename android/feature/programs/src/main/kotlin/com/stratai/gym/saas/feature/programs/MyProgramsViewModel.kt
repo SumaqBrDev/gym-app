@@ -12,6 +12,7 @@ import com.stratai.gym.saas.core.data.ProgramSource
 import com.stratai.gym.saas.core.data.ProgramsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +57,7 @@ class MyProgramsViewModel @Inject constructor(
     private val mutable = MutableStateFlow(ProgramsState())
     val state: StateFlow<ProgramsState> = mutable.asStateFlow()
     private var shown = false
+    private var refreshJob: Job? = null
 
     init {
         currentMember.id()?.let { member ->
@@ -77,7 +79,8 @@ class MyProgramsViewModel @Inject constructor(
             return
         }
         if (mutable.value.status == ProgramsStatus.FAILED) mutable.update { it.copy(status = ProgramsStatus.LOADING) }
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             when (val result = repository.list(member)) {
                 is DataResult.Success -> mutable.update { it.copy(status = ProgramsStatus.READY, programs = result.value) }
                 is DataResult.Failure -> mutable.update { if (it.status == ProgramsStatus.LOADING) it.copy(status = ProgramsStatus.FAILED) else it }
@@ -153,13 +156,21 @@ class MyProgramsViewModel @Inject constructor(
 
     private fun startWrite(): Boolean {
         if (mutable.value.busy) return false
+        // A reload that began before this change would answer with the state from before it.
+        refreshJob?.cancel()
         mutable.update { it.copy(busy = true) }
         return true
     }
 
     private fun endWrite() = mutable.update { it.copy(busy = false) }
 
+    /** A refused change may mean the program is gone (deleted elsewhere), so the list is read again. */
     private fun fail(member: String, reason: FailureReason) {
-        if (reason == FailureReason.MEMBERSHIP_EXPIRED) membership.markExpired(member) else mutable.update { it.copy(message = ProgramsMessage.CHANGE_FAILED) }
+        if (reason == FailureReason.MEMBERSHIP_EXPIRED) {
+            membership.markExpired(member)
+        } else {
+            mutable.update { it.copy(message = ProgramsMessage.CHANGE_FAILED) }
+            refresh()
+        }
     }
 }
