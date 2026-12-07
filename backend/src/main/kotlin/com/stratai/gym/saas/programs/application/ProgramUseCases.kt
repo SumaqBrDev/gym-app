@@ -26,6 +26,9 @@ sealed class ProgramException(message: String) : RuntimeException(message) {
     class NotFound : ProgramException("Not found")
 
     class Invalid(message: String) : ProgramException(message)
+
+    /** The member already has the most programs of that kind they may have. */
+    class TooMany(limit: Int) : ProgramException("A member can have at most $limit programs of each kind; delete one first")
 }
 
 /** A program with the names of its exercises and whether the member follows it. */
@@ -39,8 +42,17 @@ interface ProgramRepository {
     /** The program [id] unless it was deleted. */
     fun findById(id: UUID): Program?
 
-    /** Like [findById] but holds the row lock until the transaction ends, so edits of one program are serialized. */
-    fun findByIdForUpdate(id: UUID): Program?
+    /** The programs [ids] that were not deleted, with their structure, read with the same number of queries whatever [ids] holds. */
+    fun findAll(ids: Collection<UUID>): List<Program>
+
+    /** How many programs of [source] [memberId] has that were not deleted. */
+    fun countOfMember(memberId: UserId, source: ProgramSource): Int
+
+    /**
+     * The program [id] of [memberId] unless it was deleted, holding the row lock until the transaction ends, so edits of one
+     * program are serialized. A program of another member is not found.
+     */
+    fun findByIdForUpdate(memberId: UserId, id: UUID): Program?
 
     fun insert(program: Program)
 
@@ -60,7 +72,7 @@ interface ProgramRepository {
  *
  * The member comes from the path and the gym from the caller's tenant. The role is decided before anything is read; a
  * member the caller may not reach (another gym, another trainer's, another member) is as if it did not exist.
- * Members read their programs and the staff writes them: the programs a member builds for themselves are not here yet.
+ * Members read their programs and build their own (Self-created programs); the staff writes the ones it assigns.
  */
 @Service
 @Transactional
@@ -82,19 +94,26 @@ class ManageProgramsUseCase(
         return view(owned(memberId, programs.findById(programId)), member)
     }
 
+    /**
+     * The staff creates programs for the member (source `TRAINER`, assigned but not made active); a member creates their own
+     * (source `SELF`). The cap counts the programs of that source, so what a member builds never blocks an assignment.
+     * It is checked without a lock: two creations at the same instant may overshoot it by one.
+     */
     fun create(memberId: UserId, draft: ProgramDraft): ProgramView {
         val (principal, member) = writable(memberId)
+        val source = sourceOf(principal.role)
         val created = validating {
-            Program.create(UUID.randomUUID(), member.gymId, memberId, principal.userId, ProgramSource.TRAINER, draft.validated())
+            Program.create(UUID.randomUUID(), member.gymId, memberId, principal.userId, source, draft.validated())
         }
+        if (programs.countOfMember(memberId, source) >= MAX_PROGRAMS_PER_SOURCE) throw ProgramException.TooMany(MAX_PROGRAMS_PER_SOURCE)
         requireUsable(created, existing = emptySet())
         programs.insert(created)
         return view(created, member)
     }
 
     fun update(memberId: UserId, programId: UUID, draft: ProgramDraft): ProgramView {
-        val (_, member) = writable(memberId)
-        val current = editable(memberId, programs.findByIdForUpdate(programId))
+        val (principal, member) = writable(memberId)
+        val current = editable(principal, memberId, programs.findByIdForUpdate(memberId, programId))
         val updated = validating { current.withContent(draft.validated()) }
         requireUsable(updated, existing = current.days.flatMap { day -> day.exercises.map { it.id } }.toSet())
         programs.update(updated)
@@ -103,8 +122,8 @@ class ManageProgramsUseCase(
 
     /** Deleting archives the program and, when the member followed it, leaves them without an active program. */
     fun delete(memberId: UserId, programId: UUID) {
-        writable(memberId)
-        val current = editable(memberId, programs.findByIdForUpdate(programId))
+        val (principal, _) = writable(memberId)
+        val current = editable(principal, memberId, programs.findByIdForUpdate(memberId, programId))
         programs.archive(current.id)
         activeLink.clearIfActive(memberId, current.id)
     }
@@ -127,12 +146,14 @@ class ManageProgramsUseCase(
         return principal to member
     }
 
-    /** The program must be the member's own, and the staff does not touch the ones a member made for themselves. */
-    private fun editable(memberId: UserId, program: Program?): Program {
+    /** The program must be the member's, and each side keeps to its own: the staff does not touch what a member made for themselves, nor the member what was assigned. */
+    private fun editable(principal: AccessPrincipal, memberId: UserId, program: Program?): Program {
         val owned = owned(memberId, program)
-        if (owned.source == ProgramSource.SELF) throw ProgramException.NotAllowed()
+        if (owned.source != sourceOf(principal.role)) throw ProgramException.NotAllowed()
         return owned
     }
+
+    private fun sourceOf(role: Role) = if (role == Role.MEMBER) ProgramSource.SELF else ProgramSource.TRAINER
 
     private fun owned(memberId: UserId, program: Program?): Program = program?.takeIf { it.memberId == memberId } ?: throw ProgramException.NotFound()
 
@@ -161,6 +182,7 @@ class ManageProgramsUseCase(
 
     private companion object {
         val READERS = setOf(Role.MEMBER, Role.TRAINER, Role.GYM_ADMIN)
-        val WRITERS = setOf(Role.TRAINER, Role.GYM_ADMIN)
+        val WRITERS = setOf(Role.MEMBER, Role.TRAINER, Role.GYM_ADMIN)
+        const val MAX_PROGRAMS_PER_SOURCE = 20
     }
 }

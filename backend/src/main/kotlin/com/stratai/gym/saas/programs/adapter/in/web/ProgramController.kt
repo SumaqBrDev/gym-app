@@ -1,6 +1,8 @@
 package com.stratai.gym.saas.programs.adapter.`in`.web
 
+import com.stratai.gym.saas.programs.application.ChooseActiveProgramUseCase
 import com.stratai.gym.saas.programs.application.ManageProgramsUseCase
+import com.stratai.gym.saas.programs.application.ProgramException
 import com.stratai.gym.saas.shared.UserId
 import java.util.UUID
 import org.springframework.http.HttpStatus
@@ -18,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController
  * read or write is decided by the use case.
  */
 @RestController
-class ProgramController(private val programs: ManageProgramsUseCase) {
+class ProgramController(private val programs: ManageProgramsUseCase, private val activeProgram: ChooseActiveProgramUseCase) {
 
     @GetMapping("/members/{id}/programs")
     fun list(@PathVariable id: UUID): ProgramListResponse = ProgramListResponse(programs.list(UserId(id)).map { it.toResponse() })
@@ -33,6 +35,13 @@ class ProgramController(private val programs: ManageProgramsUseCase) {
     @PutMapping("/members/{id}/programs/{programId}")
     fun replace(@PathVariable id: UUID, @PathVariable programId: UUID, @RequestBody request: ProgramRequest): ProgramResponse =
         programs.update(UserId(id), programId, request.toDraft()).toResponse()
+
+    @PutMapping("/members/{id}/active-program")
+    fun chooseActive(@PathVariable id: UUID, @RequestBody request: ActiveProgramRequest): ActiveProgramResponse {
+        if (request.hasUnknownProperties()) throw ProgramException.Invalid("The body must be exactly {programId}")
+        val chosen = activeProgram.choose(UserId(id), request.programId)
+        return ActiveProgramResponse(chosen.programId, chosen.since)
+    }
 
     @DeleteMapping("/members/{id}/programs/{programId}")
     fun delete(@PathVariable id: UUID, @PathVariable programId: UUID): ResponseEntity<Void> {

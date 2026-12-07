@@ -7,6 +7,7 @@ import com.stratai.gym.saas.programs.application.ProgramView
 import com.stratai.gym.saas.programs.domain.DayDraft
 import com.stratai.gym.saas.programs.domain.ExerciseDraft
 import com.stratai.gym.saas.programs.domain.ProgramDraft
+import java.time.LocalDate
 import java.util.UUID
 
 /** A request body that remembers any property it does not declare, so the controller refuses it instead of ignoring it. */
@@ -43,6 +44,12 @@ class ProgramRequest(val name: String? = null, val daysPerWeek: Int? = null, val
         )
     }
 }
+
+/** Body of `PUT /members/{id}/active-program`; mirrors `ActiveProgramRequest`. A null or absent [programId] leaves the member without an active program. */
+class ActiveProgramRequest(val programId: UUID? = null) : StrictRequest()
+
+/** The program a member follows and the first day it counts for (a date in the gym's timezone); mirrors `ActiveProgram`. */
+data class ActiveProgramResponse(val programId: UUID?, val since: LocalDate?)
 
 /** An exercise of a program; mirrors `ProgramExercise`. [removed] is true when the catalog retired the exercise. */
 data class ProgramExerciseResponse(val id: UUID, val exerciseId: UUID, val name: String?, val removed: Boolean, val sets: Int, val reps: Int)

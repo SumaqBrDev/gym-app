@@ -24,6 +24,9 @@ interface AppUserRepository {
     /** The user [id] of any role with their member data (null for a non-member); row level security scopes it to the caller's gym. */
     fun findDetail(id: UserId): UserDetail?
 
+    /** The ACTIVE members of [gymId] assigned to [trainerId], ordered by display name, then username, then id, at most [limit]. */
+    fun findActiveMembersOfTrainer(gymId: GymId, trainerId: UserId, limit: Int): List<UserDetail>
+
     /** The TRAINERs and MEMBERs of [gymId] matching [filter], ordered by username, one page. */
     fun search(gymId: GymId, filter: UserFilter): List<UserDetail>
 
@@ -123,6 +126,9 @@ interface AppUserRepository {
 
     /** Leaves the member without an active program when [programId] is the one they follow. */
     fun clearActiveProgram(memberId: UserId, gymId: GymId, programId: UUID): Boolean
+
+    /** Sets the program the member follows and the first day it counts for, or clears both with null; false when there is no such member profile. */
+    fun setActiveProgram(memberId: UserId, gymId: GymId, programId: UUID?, since: LocalDate?): Boolean
 
     /** Sets the last day the member [memberId] of [gymId] may write; false when there is no such member profile. The user's version does not change. */
     fun setMembershipValidUntil(memberId: UserId, gymId: GymId, validUntil: LocalDate): Boolean

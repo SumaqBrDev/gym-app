@@ -21,7 +21,8 @@ data class ProgramDraft(val name: String?, val daysPerWeek: Int?, val days: List
         val cleanName = name?.trim().orEmpty()
         require(cleanName.isNotEmpty()) { "name is required" }
         require(cleanName.length <= ProgramContent.MAX_NAME) { "name can have at most ${ProgramContent.MAX_NAME} characters" }
-        require(daysPerWeek != null && daysPerWeek in 1..7) { "daysPerWeek must be between 1 and 7" }
+        require(daysPerWeek != null && daysPerWeek in 1..ProgramContent.MAX_DAYS) { "daysPerWeek must be between 1 and ${ProgramContent.MAX_DAYS}" }
+        require(days.orEmpty().size <= ProgramContent.MAX_DAYS) { "a program can have at most ${ProgramContent.MAX_DAYS} days" }
         val checkedDays = days.orEmpty().map(::checked)
         require(checkedDays.size == daysPerWeek) { "daysPerWeek is $daysPerWeek but the program has ${checkedDays.size} days" }
         require(checkedDays.map { it.weekday }.toSet().size == checkedDays.size) { "the weekdays of the days must be distinct" }
@@ -55,6 +56,7 @@ data class DayContent(val weekday: Int, val label: String, val exercises: List<E
 /** A program whose rules hold: a name, as many days as `daysPerWeek` on distinct weekdays, each with at least one exercise. */
 data class ProgramContent(val name: String, val daysPerWeek: Int, val days: List<DayContent>) {
     companion object {
+        const val MAX_DAYS = 7
         const val MAX_NAME = 100
         const val MAX_LABEL = 50
         const val MAX_EXERCISES_PER_DAY = 30

@@ -44,6 +44,15 @@ class AccessPolicyTest {
     }
 
     @Test
+    fun `only the member writes their own body data`() {
+        assertTrue(AccessPolicy.canWriteMemberBody(principal(Role.MEMBER, userId = member.memberId), member))
+        assertFalse(AccessPolicy.canWriteMemberBody(principal(Role.MEMBER), member))
+        assertFalse(AccessPolicy.canWriteMemberBody(principal(Role.TRAINER, userId = trainer), member))
+        assertFalse(AccessPolicy.canWriteMemberBody(principal(Role.GYM_ADMIN), member))
+        assertFalse(AccessPolicy.canWriteMemberBody(principal(Role.SUPERADMIN, gymId = null), member))
+    }
+
+    @Test
     fun `only a gym admin with a gym creates trainers and members`() {
         listOf(Role.TRAINER, Role.MEMBER).forEach { assertTrue(AccessPolicy.canCreateUser(principal(Role.GYM_ADMIN), it), "$it") }
         listOf(Role.GYM_ADMIN, Role.SUPERADMIN, Role.SYSTEM).forEach {
@@ -75,12 +84,23 @@ class AccessPolicyTest {
     }
 
     @Test
-    fun `only the assigned trainer and the admin of the gym write a member's programs`() {
+    fun `the assigned trainer and the admin of the gym write a member's programs, and the member writes their own`() {
         assertTrue(AccessPolicy.canManageMemberPrograms(principal(Role.TRAINER, userId = trainer), member))
         assertTrue(AccessPolicy.canManageMemberPrograms(principal(Role.GYM_ADMIN), member))
         assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.TRAINER), member), "another trainer")
         assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.GYM_ADMIN, gymId = otherGym), member), "another gym")
-        assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.MEMBER, userId = member.memberId), member), "members only build their own, a later rule")
+        assertTrue(AccessPolicy.canManageMemberPrograms(principal(Role.MEMBER, userId = member.memberId), member), "their own")
+        assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.MEMBER), member), "another member")
         assertFalse(AccessPolicy.canManageMemberPrograms(principal(Role.SUPERADMIN, gymId = null), member))
+    }
+
+    @Test
+    fun `only the member chooses which of their programs they follow`() {
+        assertTrue(AccessPolicy.canChooseActiveProgram(principal(Role.MEMBER, userId = member.memberId), member))
+        assertFalse(AccessPolicy.canChooseActiveProgram(principal(Role.MEMBER), member), "another member")
+        assertFalse(AccessPolicy.canChooseActiveProgram(principal(Role.MEMBER, userId = member.memberId, gymId = otherGym), member), "another gym")
+        assertFalse(AccessPolicy.canChooseActiveProgram(principal(Role.TRAINER, userId = trainer), member))
+        assertFalse(AccessPolicy.canChooseActiveProgram(principal(Role.GYM_ADMIN), member))
+        assertFalse(AccessPolicy.canChooseActiveProgram(principal(Role.SUPERADMIN, gymId = null), member))
     }
 }

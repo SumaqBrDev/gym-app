@@ -44,6 +44,13 @@ class ProgramDomainTest {
     }
 
     @Test
+    fun `a program with more than 7 days is refused before any day is looked at`() {
+        // Days without a weekday would each fail on their own; the count must be what is reported.
+        val tooMany = ProgramDraft("Hypertrophy", 7, List(8) { DayDraft(null, null, null) })
+        assertTrue(rejected(tooMany).contains("at most 7 days"))
+    }
+
+    @Test
     fun `weekdays are required, between 1 and 7 and distinct, and as many as the days per week`() {
         assertTrue(rejected(draft(day(1, exercise()), day(1, exercise()))).contains("distinct"))
         assertTrue(rejected(draft(day(null, exercise()))).contains("weekday"))
