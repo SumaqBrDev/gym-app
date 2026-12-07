@@ -1,6 +1,8 @@
 package com.stratai.gym.saas.training.adapter.`in`.web
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.stratai.gym.saas.StatementCounter
+import com.stratai.gym.saas.StatementCountingConfiguration
 import com.stratai.gym.saas.TestJwts
 import com.stratai.gym.saas.TestcontainersConfiguration
 import com.stratai.gym.saas.media.S3TestConfiguration
@@ -31,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper
  * straight to the tables, so the dates of the tests are not bound to the log window of the logging endpoints.
  * 2027-03-01 is a Monday and the test clock stands on Wednesday 2027-03-10 unless a test moves it.
  */
-@Import(TestcontainersConfiguration::class, S3TestConfiguration::class, MutableClockConfiguration::class)
+@Import(TestcontainersConfiguration::class, S3TestConfiguration::class, MutableClockConfiguration::class, StatementCountingConfiguration::class)
 @AutoConfigureMockMvc
 @SpringBootTest
 class ProgressEndpointsTest @Autowired constructor(
@@ -56,13 +58,13 @@ class ProgressEndpointsTest @Autowired constructor(
         },
     )
 
-    private fun seedUser(gymId: UUID, role: String, trainer: Account? = null, membershipUntil: String = "2100-01-01"): Account {
+    private fun seedUser(gymId: UUID, role: String, trainer: Account? = null, membershipUntil: String = "2100-01-01", displayName: String = "Ana", status: String = "ACTIVE"): Account {
         val clerkId = unique("user_")
         val id = checkNotNull(
             asSystem {
                 jdbc.queryForObject(
-                    "insert into app_user (gym_id, clerk_user_id, username, display_name, role, status) values (?, ?, ?, 'Ana', ?, 'ACTIVE') returning id",
-                    UUID::class.java, gymId, clerkId, unique("u"), role,
+                    "insert into app_user (gym_id, clerk_user_id, username, display_name, role, status) values (?, ?, ?, ?, ?, ?) returning id",
+                    UUID::class.java, gymId, clerkId, unique("u"), displayName, role, status,
                 )
             },
         )
@@ -306,5 +308,112 @@ class ProgressEndpointsTest @Autowired constructor(
 
         progress(gym.member, gym.member, "?period=YEAR").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         progress(gym.member, gym.member, "?date=tomorrow").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+    }
+
+    @Test
+    fun `a date outside 2000 to 2100 is a validation failure, never a server error`() {
+        val gym = gym()
+        follow(gym.member, mapOf(1 to 1))
+        at("2027-03-10T10:00:00Z")
+
+        listOf("1999-12-31", "2101-01-01", "9999-12-31", "+999999999-12-31", "-999999999-01-01").forEach {
+            progress(gym.member, gym.member, "?period=MONTH&date=$it").andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+        listOf("2000-01-01", "2100-12-31").forEach { progress(gym.member, gym.member, "?period=WEEK&date=$it").andExpect(status().isOk) }
+    }
+
+    private fun overview(caller: Account, query: String = ""): ResultActions =
+        mvc.perform(get("/trainer/members$query").header(HttpHeaders.AUTHORIZATION, "Bearer ${TestJwts.token(jwks.baseUrl(), subject = caller.clerkId)}"))
+
+    private fun JsonNode.items(): Map<String, JsonNode> = this["items"].associateBy { it["memberId"].asString() }
+
+    @Test
+    fun `a trainer lists their active members and nobody else's, in name order`() {
+        val gym = gym()
+        val ada = seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Ada")
+        val bea = seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Bea")
+        seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Dan", status = "DISABLED")
+        val other = seedUser(gym.id, "TRAINER")
+        seedUser(gym.id, "MEMBER", other, displayName = "Zoe")
+        seedUser(gym.id, "MEMBER", displayName = "Una")
+        gym().let { seedUser(it.id, "MEMBER", it.trainer, displayName = "Ava") }
+
+        val result = body(overview(gym.trainer))
+
+        val items: List<JsonNode> = result["items"].toList()
+        assertEquals(listOf(ada.id, gym.member.id, bea.id).map { it.toString() }, items.map { it["memberId"].asString() })
+        assertEquals(listOf("Ada", "Ana", "Bea"), items.map { it["displayName"].asString() })
+        assertTrue(items.all { it["username"].asString().isNotBlank() && (it["monthlyProgress"] == null || it["monthlyProgress"].isNull) })
+        assertEquals(0, body(overview(seedUser(gym.id, "TRAINER")))["items"].size())
+    }
+
+    @Test
+    fun `the monthly progress is of the current month on the calendar of the gym`() {
+        val gym = gym("America/Sao_Paulo")
+        val plan = follow(gym.member, mapOf(1 to 4))
+        val bea = seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Bea")
+        val cat = seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Cat")
+        val catPlan = follow(cat, mapOf(3 to 1))
+        at("2027-04-01T02:00:00Z") // April in UTC, still 2027-03-31 23:00 in Sao Paulo
+        did(gym.member, plan, 1, "2027-03-01", 4)
+        did(gym.member, plan, 1, "2027-03-29", 4)
+        did(cat, catPlan, 3, "2027-03-03", 1)
+        did(cat, catPlan, 3, "2027-04-07", 1)
+
+        val items = body(overview(gym.trainer, "?include=monthlyProgress")).items()
+
+        val ana = items.getValue(gym.member.id.toString())["monthlyProgress"]
+        assertEquals(listOf(20, 8, 40, 5, 2), ana.numbers())
+        assertEquals(listOf("MONTH", "2027-03-01", "2027-03-31"), listOf("kind", "from", "to").map { ana["period"][it].asString() })
+        assertEquals(plan.programId.toString(), ana["programId"].asString())
+        assertEquals(listOf(5, 1, 20, 5, 1), items.getValue(cat.id.toString())["monthlyProgress"].numbers())
+        val none = items.getValue(bea.id.toString())["monthlyProgress"]
+        assertEquals("NO_PROGRAM", none["state"].asString())
+        assertTrue(none["programId"].isNull && none["percent"].isNull)
+    }
+
+    @Test
+    fun `only the trainer lists their members, and only monthlyProgress can be included`() {
+        val gym = gym()
+        at("2027-03-10T10:00:00Z")
+
+        listOf(gym.admin, gym.member).forEach {
+            overview(it).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        }
+        listOf("?include=weeklyProgress", "?include=", "?include=monthlyProgress,x", "?include=monthlyProgress&include=x", "?include=MONTHLYPROGRESS").forEach {
+            overview(gym.trainer, it).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        }
+    }
+
+    @Test
+    fun `the statements of the overview do not grow with the number of members`() {
+        val gym = gym()
+        follow(gym.member, mapOf(1 to 2, 3 to 2))
+        at("2027-03-10T10:00:00Z")
+        fun statements() = (1..3).minOf { StatementCounter.during { body(overview(gym.trainer, "?include=monthlyProgress")) } }
+
+        val withOne = statements()
+        repeat(11) {
+            val member = seedUser(gym.id, "MEMBER", gym.trainer, displayName = "M$it")
+            did(member, follow(member, mapOf(2 to 3)), 2, "2027-03-09", 2)
+        }
+        val withTwelve = statements()
+
+        assertEquals(12, body(overview(gym.trainer, "?include=monthlyProgress"))["items"].size())
+        assertTrue(withOne > 0, "the counter saw no statement")
+        assertEquals(withOne, withTwelve)
+    }
+
+    @Test
+    fun `a program that cannot be resolved any more is no program and has no id`() {
+        val gym = gym()
+        val plan = follow(gym.member, mapOf(1 to 2))
+        at("2027-03-10T10:00:00Z")
+        asSystem { jdbc.update("update program set archived_at = now() where id = ?", plan.programId) }
+
+        val result = body(progress(gym.member, gym.member))
+
+        assertEquals("NO_PROGRAM", result["state"].asString())
+        assertTrue(result["programId"].isNull && result["percent"].isNull)
     }
 }

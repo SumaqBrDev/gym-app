@@ -14,4 +14,7 @@ interface ProgressReadModel {
      * dates they attended, counting only what the program schedules now: logs of retired exercises and days stay out.
      */
     fun countsOf(memberId: UserId, programId: UUID, period: Period): ProgressCounts
+
+    /** [countsOf] for every member of [programs] (member to the program they follow) in one query, whatever their number; a member with nothing recorded counts zero. */
+    fun countsOfMany(programs: Map<UserId, UUID>, period: Period): Map<UserId, ProgressCounts>
 }

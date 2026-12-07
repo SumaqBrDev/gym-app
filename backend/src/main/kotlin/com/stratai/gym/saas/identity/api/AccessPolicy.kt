@@ -57,6 +57,10 @@ object AccessPolicy {
     fun canLogWorkouts(principal: AccessPrincipal, member: MemberAccess): Boolean =
         principal.role == Role.MEMBER && canReadMember(principal, member)
 
+    /** Body data and progress photos are the member's own to write (body-tracking: Privacy and access); the staff reads them and never writes. */
+    fun canWriteMemberBody(principal: AccessPrincipal, member: MemberAccess): Boolean =
+        principal.role == Role.MEMBER && canReadMember(principal, member)
+
     /**
      * GYM_ADMIN creates TRAINER and MEMBER accounts, in their own gym only (account-provisioning: Who creates
      * whom). Gym admins are created by the SUPERADMIN through the platform endpoints, which apply their own rule.
@@ -108,6 +112,20 @@ interface GymLanguageReader {
 interface MemberAccessReader {
     /** The MEMBER [memberId], or null when there is no such member in a gym the caller can see. */
     fun find(memberId: UserId): MemberAccess?
+}
+
+/** A member as a trainer sees them in their list: who they are and the program they follow, if any. */
+@NamedInterface("api")
+data class AssignedMember(val memberId: UserId, val username: String, val displayName: String, val activeProgramId: UUID?)
+
+/** The members a trainer is assigned to, read in one query whatever their number; joins the caller's transaction. */
+@NamedInterface("api")
+interface TrainerRoster {
+    /**
+     * The ACTIVE members of the caller's gym assigned to [trainerId], ordered by display name, then username, at most [limit].
+     * Members that cannot sign in (disabled or not yet provisioned) are not part of it.
+     */
+    fun activeMembersOf(trainerId: UserId, limit: Int): List<AssignedMember>
 }
 
 /** The calendar of a gym: what day it is there now, which is what "today" means to everything its members do. */

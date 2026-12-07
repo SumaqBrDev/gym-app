@@ -36,7 +36,8 @@ paths:
         alone cannot take over the account. Clerk then validates the new password (8 to 128 characters, not breached).
         On success every session of the user is signed out, the current one included (the client must sign in again),
         and `flags.mustChangePassword` is cleared. Allowed while a password change is pending, which is its purpose.
-        The request body is limited to 4 KB. If an administrator resets the password while the change runs, the flag
+        The request body is limited to 4 KB. Attempts, failed ones included, are limited per user to 5 every 15 minutes:
+        the next one is `429` with a `Retry-After` header until the window ends. If an administrator resets the password while the change runs, the flag
         stays set and the response is `409 CONFLICT`: the user must change the password again.
       tags: [identity]
       requestBody:
@@ -58,6 +59,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/PasswordChangeRejected"
+        "429":
+          $ref: "#/components/responses/TooManyPasswordAttempts"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /gym:
@@ -493,6 +496,8 @@ paths:
           $ref: "#/components/responses/ForbiddenOrBlocked"
         "409":
           $ref: "#/components/responses/ProvisioningConflict"
+        "422":
+          $ref: "#/components/responses/UsernameRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
     get:
@@ -972,7 +977,9 @@ paths:
             $ref: "#/components/schemas/ProgressPeriodKind"
         - name: date
           in: query
-          description: Any date of the wanted period, on the calendar of the gym; today there when omitted.
+          description: >-
+            Any date of the wanted period, on the calendar of the gym; today there when omitted. From 2000-01-01 to
+            2100-12-31; a date outside that range is `400`.
           schema:
             type: string
             format: date
@@ -991,6 +998,38 @@ paths:
           $ref: "#/components/responses/ForbiddenOrBlocked"
         "404":
           $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /trainer/members:
+    get:
+      operationId: listTrainerMembers
+      summary: The ACTIVE members assigned to the calling trainer, with their progress this month
+      description: >-
+        Only a TRAINER may call it; any other role is `403`. It lists the members of the trainer's gym who are assigned
+        to them and ACTIVE (a disabled member is not listed), ordered by display name, then username. It does not page:
+        at most 200 members are returned. `include=monthlyProgress` is the only accepted value of `include` (anything
+        else is `400`) and adds to each member the progress of the calendar month that contains today on the calendar of
+        the gym, computed as `getMemberProgress` does for `period=MONTH`; without it `monthlyProgress` is null.
+      tags: [training]
+      parameters:
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum: [monthlyProgress]
+      responses:
+        "200":
+          description: The members assigned to the trainer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainerMemberList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/workouts/{scheduledDate}/exercises/{programExerciseId}:
@@ -1090,6 +1129,168 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/LogDateNotAllowed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/body:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getMemberBody
+      summary: The height and weights a member recorded
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read it; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. Every value is null until the
+        member sets it. It is a read, so an expired member may call it. The answer is sensitive and `no-store`.
+      tags: [body]
+      responses:
+        "200":
+          description: The body data of the member
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberBody"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateMemberBody
+      summary: Record the height and weights of the member
+      description: >-
+        Only the member writes it, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member,
+        in this gym or another, `404`. A property that is null or absent is left as it is (a value cannot be cleared). Numbers must be JSON
+        numbers, not strings. The height is from 80 to 250 cm and a weight from 20 to 400 kg, with at most two decimals; a value outside that, a
+        property not listed or a malformed body is `400` `VALIDATION_FAILED` and nothing changes. An expired member is
+        `403` `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBodyRequest"
+      responses:
+        "200":
+          description: The body data after the change
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberBody"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/photos:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: listMemberPhotos
+      summary: The progress photos of a member, newest first
+      description: >-
+        The member, their assigned TRAINER and the GYM_ADMIN of their gym read them; any other caller (another trainer,
+        another member, another gym, an unknown id) gets `404` and a SUPERADMIN `403`. At most the newest 200 photos are
+        returned (there is no paging yet). Each photo carries `url`, a signed URL valid for 10 minutes that reads it; it is a
+        credential, so the answer is `no-store`. Cache the image by `mediaId`, never by the URL. `takenAt` is an instant
+        in UTC; show it in the gym's timezone. It is a read, so an expired member may call it.
+      tags: [body]
+      responses:
+        "200":
+          description: The photos, newest first
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressPhotoList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: addMemberPhoto
+      summary: Attach an uploaded photo to the progress of the member
+      description: >-
+        Only the member writes, for themselves: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member, in this
+        gym or another, `404`. `mediaId` must be a completed PROGRESS_PHOTO upload of the member (see `createMediaUpload`)
+        that no other photo uses, otherwise `400` `VALIDATION_FAILED`. The time of the photo is the server's: a `takenAt`, or
+        any property not listed, is `400`. `weightKg` is optional, from 20 to 400 with at most two decimals, and must be a
+        JSON number. An expired member is `403` `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPhotoRequest"
+      responses:
+        "201":
+          description: The photo that was added
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressPhoto"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /members/{id}/photos/{photoId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteMemberPhoto
+      summary: Delete a progress photo of the member
+      description: >-
+        Only the member deletes, their own photos: a TRAINER, a GYM_ADMIN or a SUPERADMIN is `403`, and another member or a
+        photo that is not the member's `404`. The record and the stored file are removed. When the storage cannot remove the
+        file right then the record is still removed and the file is deleted later by the cleanup of unused uploads. A signed
+        URL issued before the delete keeps working until it expires (10 minutes). An expired member is `403`
+        `MEMBERSHIP_EXPIRED`.
+      tags: [body]
+      responses:
+        "204":
+          description: The photo was deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /members/{id}/membership:
@@ -1315,6 +1516,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/ProvisioningConflict"
+        "422":
+          $ref: "#/components/responses/UsernameRejected"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /platform/users/{id}/password-reset:
@@ -1517,6 +1720,28 @@ components:
           $ref: "#/components/schemas/MeGym"
         flags:
           $ref: "#/components/schemas/MeFlags"
+        membership:
+          $ref: "#/components/schemas/MeMembership"
+        activeProgramId:
+          type: [string, "null"]
+          format: uuid
+          description: >-
+            The program the member follows (the `isActive` one of their programs); absent for anybody but a MEMBER and for a
+            member who follows none; clients treat absent and null alike.
+    MeMembership:
+      type: object
+      description: >-
+        A member's membership, read on the calendar of their gym. Absent for anybody but a MEMBER. An expired member can still
+        read (`GET`); every write is refused with `MEMBERSHIP_EXPIRED`.
+      required: [validUntil, expired]
+      properties:
+        validUntil:
+          type: string
+          format: date
+          description: The last day the membership is valid, inclusive.
+        expired:
+          type: boolean
+          description: True once today, in the gym's timezone, is after `validUntil`.
     MeGym:
       type: object
       description: >-
@@ -1556,8 +1781,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -1575,8 +1802,10 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[a-z0-9.]{3,30}$"
-          description: Case-insensitive; unique within the gym. Clerk stores `{gymCode}_{username}`.
+          pattern: "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+          description: >-
+            Case-insensitive; unique within the gym. Lowercase letters, digits and hyphens, not starting or ending with
+            a hyphen (3 to 30 characters). No dots: the identity provider refuses them. Clerk stores `{gymCode}_{username}`.
         displayName:
           type: string
           minLength: 1
@@ -2220,6 +2449,102 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Program"
+    MemberBody:
+      type: object
+      required: [heightCm, startWeightKg, currentWeightKg, targetWeightKg]
+      properties:
+        heightCm:
+          type: [number, "null"]
+        startWeightKg:
+          type: [number, "null"]
+        currentWeightKg:
+          type: [number, "null"]
+        targetWeightKg:
+          type: [number, "null"]
+        avatarMediaId:
+          type: [string, "null"]
+          format: uuid
+          description: The media id of the member's avatar.
+        avatarUrl:
+          type: [string, "null"]
+          format: uri
+          description: >-
+            A signed URL that reads the avatar, valid for 10 minutes; null when the member has none. Cache the image by
+            `avatarMediaId`, never by this URL. It is a credential: do not log or share it.
+    UpdateBodyRequest:
+      type: object
+      additionalProperties: false
+      description: Values to set; a property that is null or absent is left as it is.
+      properties:
+        heightCm:
+          type: [number, "null"]
+          minimum: 80
+          maximum: 250
+        startWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        currentWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        targetWeightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
+        avatarMediaId:
+          type: [string, "null"]
+          format: uuid
+          description: >-
+            A completed AVATAR upload of the member (see `createMediaUpload`), otherwise `400`. Null or absent leaves
+            the avatar as it is; it cannot be cleared.
+    ProgressPhoto:
+      type: object
+      required: [id, mediaId, takenAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        mediaId:
+          type: string
+          format: uuid
+        takenAt:
+          type: string
+          format: date-time
+          description: When the server added the photo, in UTC.
+        weightKg:
+          type: [number, "null"]
+          description: The weight the member gave with the photo, when they did.
+        url:
+          type: [string, "null"]
+          format: uri
+          description: A signed URL that reads the photo, valid for 10 minutes. It is a credential, so do not log or share it.
+    ProgressPhotoList:
+      type: object
+      required: [items, truncated]
+      description: The newest 200 photos at most, newest first.
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/ProgressPhoto"
+        truncated:
+          type: boolean
+          description: True when the member has more photos than the 200 listed.
+    AddPhotoRequest:
+      type: object
+      additionalProperties: false
+      required: [mediaId]
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+          description: A completed PROGRESS_PHOTO upload of the member that no other photo uses.
+        weightKg:
+          type: [number, "null"]
+          minimum: 20
+          maximum: 400
     AttendanceRequest:
       type: object
       additionalProperties: false
@@ -2367,6 +2692,31 @@ components:
         attendedDays:
           type: integer
           minimum: 0
+    TrainerMember:
+      type: object
+      required: [memberId, username, displayName, monthlyProgress]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        monthlyProgress:
+          oneOf:
+            - $ref: "#/components/schemas/MemberProgress"
+            - type: "null"
+          description: Null unless `include=monthlyProgress` was requested.
+    TrainerMemberList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/TrainerMember"
     ExerciseTranslation:
       type: object
       additionalProperties: false
@@ -2500,6 +2850,27 @@ components:
         code:
           type: string
           enum: [TOO_MANY_PENDING_UPLOADS]
+    TooManyPasswordAttemptsProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 429 by `changeMyPassword` when the caller used up the attempts
+        of the current window. It has its own `code` enum so that `ErrorCode` stays closed. Same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [TOO_MANY_PASSWORD_ATTEMPTS]
     TooManyProgramsProblem:
       type: object
       description: >-
@@ -2613,6 +2984,28 @@ components:
         code:
           type: string
           enum: [USERNAME_TAKEN, IDEMPOTENCY_KEY_REUSED]
+    UsernameRejectedProblem:
+      type: object
+      description: >-
+        RFC 9457 problem details returned with status 422 by `createUser` and `createGymAdmin` when the identity
+        provider refuses the username (for example a character it does not accept) although it passed the request
+        pattern. Nothing is created. Own `code` enum so that `ErrorCode` stays closed; same shape as `Problem`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [USERNAME_REJECTED]
     PasswordRejectedProblem:
       type: object
       description: >-
@@ -2731,6 +3124,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/LogDateNotAllowedProblem"
+    UsernameRejected:
+      description: The identity provider refuses the username (character set or length); nothing was created and a different username may be tried
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/UsernameRejectedProblem"
     PasswordRejected:
       description: The identity provider refused the new password; the problem `detail` states why
       content:
@@ -2747,6 +3146,18 @@ components:
             oneOf:
               - $ref: "#/components/schemas/CurrentPasswordInvalidProblem"
               - $ref: "#/components/schemas/PasswordRejectedProblem"
+    TooManyPasswordAttempts:
+      description: The caller used up the password change attempts of the current window; retry after the indicated delay
+      headers:
+        Retry-After:
+          description: Seconds until the window ends
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/TooManyPasswordAttemptsProblem"
     ServiceUnavailable:
       description: A dependency is temporarily unavailable; retry after the indicated delay
       headers:

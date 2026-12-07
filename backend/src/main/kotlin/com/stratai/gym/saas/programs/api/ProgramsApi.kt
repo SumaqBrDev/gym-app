@@ -23,4 +23,7 @@ data class ScheduledProgram(val id: UUID, val days: List<ScheduledDay>) {
 interface ProgramSchedule {
     /** The schedule of the program [programId], or null when it does not exist, was deleted or is not visible to the caller. */
     fun find(programId: UUID): ScheduledProgram?
+
+    /** The schedules of [programIds] by id, in a number of queries that does not depend on how many there are; programs [find] would not return are left out. */
+    fun findAll(programIds: Collection<UUID>): Map<UUID, ScheduledProgram>
 }
