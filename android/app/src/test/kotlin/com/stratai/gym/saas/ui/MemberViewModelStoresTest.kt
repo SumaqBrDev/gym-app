@@ -1,0 +1,130 @@
+package com.stratai.gym.saas.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.stratai.gym.saas.core.data.DataResult
+import com.stratai.gym.saas.core.data.DayState
+import com.stratai.gym.saas.core.data.FailureReason
+import com.stratai.gym.saas.core.data.MembershipStatus
+import com.stratai.gym.saas.core.data.Program
+import com.stratai.gym.saas.core.data.Today
+import com.stratai.gym.saas.core.data.TrainingRepository
+import com.stratai.gym.saas.core.data.WorkoutDay
+import com.stratai.gym.saas.core.data.WorkoutExercise
+import com.stratai.gym.saas.feature.home.HomeStatus
+import com.stratai.gym.saas.feature.home.HomeViewModel
+import com.stratai.gym.saas.feature.training.TrainingViewModel
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class MemberViewModelStoresTest {
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    private class Probe : ViewModel() {
+        var cleared = false
+
+        override fun onCleared() {
+            cleared = true
+        }
+    }
+
+    /** What the server says per member; a member without an entry fails to load. */
+    private class ScriptedRepository(val today: MutableMap<String, Today> = mutableMapOf()) : TrainingRepository {
+        override suspend fun today(memberId: String): DataResult<Today> =
+            today[memberId]?.let { DataResult.Success(it) } ?: DataResult.Failure(FailureReason.NETWORK)
+
+        override suspend fun program(memberId: String, programId: String): DataResult<Program> = DataResult.Failure(FailureReason.OTHER)
+
+        override suspend fun setExercise(memberId: String, scheduledDate: LocalDate, exerciseId: String, completed: Boolean) =
+            DataResult.Success(Unit)
+
+        override suspend fun setAttendance(memberId: String, scheduledDate: LocalDate, attended: Boolean) = DataResult.Success(attended)
+    }
+
+    private val stores = MemberViewModelStores()
+
+    private fun <T : ViewModel> ViewModelProvider.Factory.of(memberId: String, type: Class<T>): T =
+        ViewModelProvider.create(stores.storeFor(memberId), this).get(type)
+
+    private fun probeFactory() = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = Probe() as T
+    }
+
+    @Test
+    fun `the same member keeps the same store and view models across calls`() {
+        val first = probeFactory().of("a", Probe::class.java)
+
+        assertSame(first, probeFactory().of("a", Probe::class.java))
+        assertFalse(first.cleared)
+    }
+
+    @Test
+    fun `another member gets a fresh store and the previous view models are cleared`() {
+        val forA = probeFactory().of("a", Probe::class.java)
+
+        val forB = probeFactory().of("b", Probe::class.java)
+
+        assertTrue(forA.cleared)
+        assertNotSame(forA, forB)
+        assertFalse(forB.cleared)
+    }
+
+    @Test
+    fun `signing out clears everything and the next sign-in starts empty`() {
+        val before = probeFactory().of("a", Probe::class.java)
+
+        stores.clear()
+        val after = probeFactory().of("a", Probe::class.java)
+
+        assertTrue(before.cleared)
+        assertNotSame(before, after)
+    }
+
+    @Test
+    fun `clearing twice or before any member is harmless`() {
+        stores.clear()
+        stores.clear()
+    }
+
+    @Test
+    fun `a member signing in after another never sees their data, even when the first load fails`() {
+        val repository = ScriptedRepository()
+        val monday = LocalDate.of(2026, 12, 7)
+        repository.today["a"] = Today(
+            monday, DayState.SCHEDULED, "p-a",
+            WorkoutDay(monday, "Member A private day", false, listOf(WorkoutExercise("e-a", "A secret lift", 3, 10, true))), null,
+        )
+        var signedIn = "a"
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = when (modelClass) {
+                HomeViewModel::class.java -> HomeViewModel(repository, { signedIn }, MembershipStatus())
+                else -> TrainingViewModel(repository, { signedIn }, MembershipStatus())
+            } as T
+        }
+        val homeA = factory.of("a", HomeViewModel::class.java)
+        val trainingA = factory.of("a", TrainingViewModel::class.java)
+        assertEquals("Member A private day", homeA.state.value.today!!.label)
+
+        stores.clear()
+        signedIn = "b"
+        val homeB = factory.of("b", HomeViewModel::class.java)
+        val trainingB = factory.of("b", TrainingViewModel::class.java)
+
+        assertNotSame(homeA, homeB)
+        assertNotSame(trainingA, trainingB)
+        assertEquals(HomeStatus.FAILED, homeB.state.value.status)
+        assertNull(homeB.state.value.today)
+        assertNull(trainingB.state.value.today)
+        assertNull(trainingB.state.value.program)
+    }
+}

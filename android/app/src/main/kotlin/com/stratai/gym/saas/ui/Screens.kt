@@ -53,6 +53,7 @@ import com.stratai.gym.saas.core.network.session.BlockReason
 /** Chooses the screen for the current session; the session manager owns every routing decision. */
 @Composable
 fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit) {
+    ForgetMemberOnSignOut((session as? AppSession.Ready)?.profile?.takeIf { it.role == Role.MEMBER }?.userId)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (session) {
             AppSession.Starting -> Centered { CircularProgressIndicator() }
@@ -62,7 +63,11 @@ fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit) {
             is AppSession.WebOnly -> MessageScreen(R.string.web_only_title, R.string.web_only_body, R.string.sign_out, onSignOut)
             is AppSession.Blocked -> MessageScreen(R.string.blocked_title, session.reason.message(), R.string.sign_out, onSignOut)
             is AppSession.Ready ->
-                if (session.profile.role == Role.MEMBER) MemberScaffold(session.profile, onSignOut) else PlaceholderHome(session.profile, onSignOut)
+                if (session.profile.role == Role.MEMBER) {
+                    MemberScope(session.profile.userId) { MemberScaffold(session.profile, onSignOut) }
+                } else {
+                    PlaceholderHome(session.profile, onSignOut)
+                }
         }
     }
 }
