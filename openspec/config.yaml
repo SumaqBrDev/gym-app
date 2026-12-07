@@ -1,0 +1,49 @@
+schema: spec-driven
+
+context: |
+  Project: gym-app - multi-tenant gym SaaS (greenfield, no source code yet).
+  Planned: Android app (Kotlin + Jetpack Compose + Clerk Android SDK + PostHog),
+  backend API (Kotlin + Spring Boot + PostgreSQL modular monolith, shared schema scoped by gym_id,
+  Clerk for authentication, local DB is source of truth for role and gym),
+  React + Vite + Tailwind admin web (gym admin + superadmin). i18n: es / en / pt-BR.
+  Existing: proto/stitch_gym_training_tracker_app/*/code.html (9 Stitch mobile prototypes, reference only).
+  Testing: JUnit 5 + Testcontainers via Gradle (backend/); strict TDD enabled from PR 2a.
+  Style: artifacts in English; conventional commits; no AI attribution.
+
+strict_tdd: true
+
+testing:
+  runner: gradle (JUnit 5)
+  layers:
+    unit: true
+    integration: true
+    e2e: false
+  coverage: false
+  linter: false
+  type_checker: true
+  formatter: false
+
+rules:
+  proposal:
+    - Include rollback plan for risky changes
+    - Backend stack decided (Spring Boot + Clerk); record further stack changes explicitly
+  specs:
+    - Use Given/When/Then for scenarios
+    - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY)
+    - Address multi-tenant isolation (gym-scoped data) where relevant
+  design:
+    - Include sequence diagrams for complex flows
+    - Document architecture decisions with rationale
+  tasks:
+    - Group by phase, use hierarchical numbering
+    - Keep tasks completable in one session
+  apply:
+    - Follow existing code patterns
+    tdd: true
+    test_command: "cd backend && ./gradlew test"
+  verify:
+    test_command: "cd backend && ./gradlew test"
+    build_command: "cd backend && ./gradlew build"
+    coverage_threshold: 0
+  archive:
+    - Warn before merging destructive deltas
