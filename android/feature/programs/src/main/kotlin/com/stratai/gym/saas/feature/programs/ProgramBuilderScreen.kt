@@ -106,6 +106,8 @@ private fun BuilderMessage.text(): Int = when (this) {
     BuilderMessage.SAVE_FAILED -> R.string.builder_message_save_failed
     BuilderMessage.TOO_MANY_PROGRAMS -> R.string.builder_message_too_many
     BuilderMessage.MAYBE_CREATED -> R.string.builder_message_maybe_created
+    BuilderMessage.MEMBER_TOO_MANY_PROGRAMS -> R.string.builder_message_member_too_many
+    BuilderMessage.MEMBER_MAYBE_CREATED -> R.string.builder_message_member_maybe_created
 }
 
 private fun DraftError.text(): Int = when (this) {

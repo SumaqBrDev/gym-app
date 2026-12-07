@@ -20,6 +20,9 @@ class FakeProgramsRepository : ProgramsRepository {
     val activations = mutableListOf<String?>()
     val searches = mutableListOf<String>()
 
+    /** Every call as operation to member id, to check whose data a screen asked for. */
+    val calls = mutableListOf<Pair<String, String>>()
+
     /** When set, [exercises] answers with what was scripted when it was called, but only once this completes. */
     /** When set, [create] answers with what was scripted when it was called, but only once this completes. */
     var createGate: CompletableDeferred<Unit>? = null
@@ -33,6 +36,7 @@ class FakeProgramsRepository : ProgramsRepository {
     var getGate: CompletableDeferred<Unit>? = null
 
     override suspend fun list(memberId: String): DataResult<List<Program>> {
+        calls += "list" to memberId
         listCalls++
         val answer = list
         listGate?.await()
@@ -40,12 +44,14 @@ class FakeProgramsRepository : ProgramsRepository {
     }
 
     override suspend fun get(memberId: String, programId: String): DataResult<Program> {
+        calls += "get" to memberId
         val answer = get
         getGate?.await()
         return answer
     }
 
     override suspend fun create(memberId: String, draft: ProgramDraft): DataResult<Program> {
+        calls += "create" to memberId
         created += draft
         val answer = create
         createGate?.await()
@@ -53,11 +59,13 @@ class FakeProgramsRepository : ProgramsRepository {
     }
 
     override suspend fun replace(memberId: String, programId: String, draft: ProgramDraft): DataResult<Program> {
+        calls += "replace" to memberId
         replaced += programId to draft
         return replace
     }
 
     override suspend fun delete(memberId: String, programId: String): DataResult<Unit> {
+        calls += "delete" to memberId
         deleted += programId
         return delete
     }
@@ -68,6 +76,7 @@ class FakeProgramsRepository : ProgramsRepository {
     }
 
     override suspend fun exercises(memberId: String, text: String): DataResult<List<CatalogExercise>> {
+        calls += "exercises" to memberId
         searches += text
         val answer = catalog
         searchGate?.await()

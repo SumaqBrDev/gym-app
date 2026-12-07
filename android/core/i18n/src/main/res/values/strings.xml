@@ -173,4 +173,6 @@
     <string name="builder_message_save_failed">The program could not be saved. Try again.</string>
     <string name="builder_message_too_many">You already have 20 programs of your own. Delete one to create another.</string>
     <string name="builder_message_maybe_created">There was no answer, so the program may have been created already. Check My programs before trying again.</string>
+    <string name="builder_message_member_too_many">This member already has 20 programs from trainers. Delete one to create another.</string>
+    <string name="builder_message_member_maybe_created">There was no answer, so the program may have been created already. Check the member\'s programs before trying again.</string>
 </resources>

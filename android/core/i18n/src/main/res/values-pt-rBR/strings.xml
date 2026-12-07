@@ -173,4 +173,6 @@
     <string name="builder_message_save_failed">Não foi possível salvar o programa. Tente novamente.</string>
     <string name="builder_message_too_many">Você já tem 20 programas próprios. Exclua um para criar outro.</string>
     <string name="builder_message_maybe_created">Não houve resposta, então o programa pode já ter sido criado. Confira Meus programas antes de tentar novamente.</string>
+    <string name="builder_message_member_too_many">Este aluno já tem 20 programas de treinadores. Exclua um para criar outro.</string>
+    <string name="builder_message_member_maybe_created">Não houve resposta, então o programa pode já ter sido criado. Confira os programas do aluno antes de tentar novamente.</string>
 </resources>

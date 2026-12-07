@@ -32,7 +32,19 @@ enum class BuilderMessage {
 
     /** The request got no answer, and creating has no idempotency key: the program may exist already. */
     MAYBE_CREATED,
+
+    /** A trainer: the member already has 20 programs from trainers. */
+    MEMBER_TOO_MANY_PROGRAMS,
+
+    /** A trainer: the request got no answer, so the member may already have the program. */
+    MEMBER_MAYBE_CREATED,
 }
+
+/**
+ * Whose program the builder works on and which programs it may edit. Without one, the signed-in member builds their
+ * own (SELF) programs; a trainer targets an assigned member and may only touch TRAINER programs.
+ */
+data class BuilderTarget(val memberId: String, val source: ProgramSource)
 
 /** The exercise search of one day. [results] stay on screen while the next search is [loading]. */
 data class ExercisePicker(
@@ -47,6 +59,7 @@ data class ExercisePicker(
 data class BuilderState(
     val status: BuilderStatus = BuilderStatus.IDLE,
     val programId: String? = null,
+    val target: BuilderTarget? = null,
     val initial: ProgramDraft = ProgramDraft.Empty,
     val draft: ProgramDraft = ProgramDraft.Empty,
     val showErrors: Boolean = false,
@@ -62,7 +75,7 @@ data class BuilderState(
     val errors: Map<DraftField, DraftError> get() = if (showErrors) draft.validate() else emptyMap()
 }
 
-/** Builds or edits a program of the member's own. One instance serves the builder screen for create and edit alike. */
+/** Builds or edits a program of the member's own, or a trainer's for an assigned member. One instance serves the builder screen for create and edit alike. */
 @HiltViewModel
 class ProgramBuilderViewModel @Inject constructor(
     private val repository: ProgramsRepository,
@@ -85,14 +98,15 @@ class ProgramBuilderViewModel @Inject constructor(
     /**
      * Opens the builder for a new program ([programId] null) or to edit one. Called again for the one already open
      * (after a rotation) it keeps what the member is typing; a closed builder starts over. A new program only keeps
-     * a draft that is itself a new one: it never carries the ids of an existing program, loading or loaded.
+     * a draft that is itself a new one: it never carries the ids of an existing program, loading or loaded. A [target]
+     * (a trainer's) is part of what is open: another member's builder starts over.
      */
-    fun start(programId: String?) {
+    fun start(programId: String?, target: BuilderTarget? = null) {
         val current = mutable.value
-        if (current.status != BuilderStatus.IDLE && current.status != BuilderStatus.CLOSED && current.programId == programId) return
+        if (current.status != BuilderStatus.IDLE && current.status != BuilderStatus.CLOSED && current.programId == programId && current.target == target) return
         searchJob?.cancel()
         loadJob?.cancel()
-        mutable.update { BuilderState(readOnly = it.readOnly, programId = programId) }
+        mutable.update { BuilderState(readOnly = it.readOnly, programId = programId, target = target) }
         if (programId == null) mutable.update { it.copy(status = BuilderStatus.EDITING) } else load(programId)
     }
 
@@ -100,8 +114,12 @@ class ProgramBuilderViewModel @Inject constructor(
         mutable.value.programId?.let(::load)
     }
 
+    /** The member the program is for: the target of a trainer, else the signed-in member. */
+    private fun memberId(): String? = mutable.value.target?.memberId ?: currentMember.id()
+
     private fun load(programId: String) {
-        val member = currentMember.id()
+        val member = memberId()
+        val source = mutable.value.target?.source ?: ProgramSource.SELF
         if (member == null) {
             mutable.update { it.copy(status = BuilderStatus.FAILED) }
             return
@@ -109,7 +127,7 @@ class ProgramBuilderViewModel @Inject constructor(
         mutable.update { it.copy(status = BuilderStatus.LOADING) }
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val program = (repository.get(member, programId) as? DataResult.Success)?.value?.takeIf { it.source == ProgramSource.SELF }
+            val program = (repository.get(member, programId) as? DataResult.Success)?.value?.takeIf { it.source == source }
             mutable.update {
                 // The builder may have been closed, reset or restarted for another program while this was loading.
                 if (it.programId != programId || it.status != BuilderStatus.LOADING) {
@@ -170,7 +188,7 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     private suspend fun runSearch(text: String) {
-        val member = currentMember.id()
+        val member = memberId()
         if (member == null) {
             mutable.update { state -> state.copy(picker = state.picker?.copy(loading = false, failed = true)) }
             return
@@ -200,7 +218,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /** Sends the draft once it is valid. The server decides whether the membership allows it. */
     fun save() {
-        val member = currentMember.id() ?: return
+        val member = memberId() ?: return
         val current = mutable.value
         if (current.saving || current.status != BuilderStatus.EDITING) return
         if (current.draft.validate().isNotEmpty()) {
@@ -214,17 +232,20 @@ class ProgramBuilderViewModel @Inject constructor(
             when (result) {
                 is DataResult.Success -> mutable.update { it.copy(saving = false, status = BuilderStatus.CLOSED) }
                 is DataResult.Failure -> {
-                    if (result.reason == FailureReason.MEMBERSHIP_EXPIRED) membership.markExpired(member)
-                    mutable.update { it.copy(saving = false, message = messageFor(result.reason, creating = programId == null)) }
+                    val forMember = current.target != null
+                    // The renewal flag is the signed-in member's own; a trainer's refused write marks nothing.
+                    if (result.reason == FailureReason.MEMBERSHIP_EXPIRED && !forMember) membership.markExpired(member)
+                    mutable.update { it.copy(saving = false, message = messageFor(result.reason, creating = programId == null, forMember = forMember)) }
                 }
             }
         }
     }
 
-    private fun messageFor(reason: FailureReason, creating: Boolean): BuilderMessage? = when (reason) {
-        FailureReason.MEMBERSHIP_EXPIRED -> null
-        FailureReason.TOO_MANY_PROGRAMS -> BuilderMessage.TOO_MANY_PROGRAMS
-        FailureReason.NETWORK, FailureReason.SERVER -> if (creating) BuilderMessage.MAYBE_CREATED else BuilderMessage.SAVE_FAILED
+    private fun messageFor(reason: FailureReason, creating: Boolean, forMember: Boolean): BuilderMessage? = when (reason) {
+        FailureReason.MEMBERSHIP_EXPIRED -> if (forMember) BuilderMessage.SAVE_FAILED else null
+        FailureReason.TOO_MANY_PROGRAMS -> if (forMember) BuilderMessage.MEMBER_TOO_MANY_PROGRAMS else BuilderMessage.TOO_MANY_PROGRAMS
+        FailureReason.NETWORK, FailureReason.SERVER ->
+            if (!creating) BuilderMessage.SAVE_FAILED else if (forMember) BuilderMessage.MEMBER_MAYBE_CREATED else BuilderMessage.MAYBE_CREATED
         else -> BuilderMessage.SAVE_FAILED
     }
 
