@@ -45,12 +45,12 @@ user id and the gym id, never a name or username. The app language comes from th
 ## Member data lifetime and expired memberships
 
 - Member screens (home, training) get their view models from a store that belongs to the signed-in member
-  (). It survives rotation, and it is destroyed on sign-out or when another member signs in, so
+  (`MemberViewModelStores`). It survives rotation, and it is destroyed on sign-out or when another member signs in, so
   one member's data is never shown to the next. The repository keeps no cache; the expired-membership flag is kept per
   member.
 - The server decides about expired memberships: a tap is never blocked by the cached flag. A refused write (403
-  ) rolls back and shows the renewal banner, and the next successful  read or write clears
-  it. The backend will expose an explicit membership flag on , and the app will read it from there.
+  `MEMBERSHIP_EXPIRED`) rolls back and shows the renewal banner, and the next successful `today` read or write clears
+  it. The backend will expose an explicit membership flag on `/me`, and the app will read it from there.
 
 ## Shrinking (R8)
 
