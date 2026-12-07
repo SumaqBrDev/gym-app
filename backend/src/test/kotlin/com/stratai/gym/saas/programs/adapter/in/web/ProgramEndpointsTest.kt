@@ -405,7 +405,7 @@ class ProgramEndpointsTest @Autowired constructor(
         val own = UUID.randomUUID().toString()
         asSystem {
             jdbc.update("insert into program (id, gym_id, member_id, source, name, days_per_week) values (?::uuid, ?, ?, 'SELF', 'Hypertrophy', 1)", own, gym.id, gym.member.id)
-            jdbc.update("update member_profile set membership_valid_until = current_date - 1 where user_id = ?", gym.member.id)
+            jdbc.update("update member_profile set membership_valid_until = current_date - 2 where user_id = ?", gym.member.id)
         }
 
         call(gym.member, HttpMethod.GET, path).andExpect(status().isOk)
@@ -530,7 +530,7 @@ class ProgramEndpointsTest @Autowired constructor(
         val own = UUID.randomUUID().toString()
         asSystem {
             jdbc.update("insert into program (id, gym_id, member_id, source, name, days_per_week) values (?::uuid, ?, ?, 'SELF', 'Late', 1)", own, gym.id, expired.id)
-            jdbc.update("update member_profile set membership_valid_until = current_date - 1 where user_id = ?", expired.id)
+            jdbc.update("update member_profile set membership_valid_until = current_date - 2 where user_id = ?", expired.id)
         }
         choose(expired, expired, own).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("MEMBERSHIP_EXPIRED"))
         assertEquals(null to null, activeOf(expired))

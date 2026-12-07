@@ -24,6 +24,9 @@ interface AppUserRepository {
     /** The user [id] of any role with their member data (null for a non-member); row level security scopes it to the caller's gym. */
     fun findDetail(id: UserId): UserDetail?
 
+    /** The ACTIVE members of [gymId] assigned to [trainerId], ordered by display name, then username, then id, at most [limit]. */
+    fun findActiveMembersOfTrainer(gymId: GymId, trainerId: UserId, limit: Int): List<UserDetail>
+
     /** The TRAINERs and MEMBERs of [gymId] matching [filter], ordered by username, one page. */
     fun search(gymId: GymId, filter: UserFilter): List<UserDetail>
 
