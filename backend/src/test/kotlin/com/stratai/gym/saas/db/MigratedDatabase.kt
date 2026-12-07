@@ -2,6 +2,12 @@ package com.stratai.gym.saas.db
 
 import java.sql.Connection
 import java.sql.DriverManager
+import com.stratai.gym.saas.db.TestRoles.APP_PASSWORD
+import com.stratai.gym.saas.db.TestRoles.APP_USER
+import com.stratai.gym.saas.db.TestRoles.BOOTSTRAP_PASSWORD
+import com.stratai.gym.saas.db.TestRoles.BOOTSTRAP_USER
+import com.stratai.gym.saas.db.TestRoles.OWNER_PASSWORD
+import com.stratai.gym.saas.db.TestRoles.OWNER_USER
 import org.flywaydb.core.Flyway
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
@@ -21,12 +27,7 @@ class MigratedDatabase : AutoCloseable {
         .apply { start() }
 
     init {
-        DriverManager.getConnection(container.jdbcUrl, BOOTSTRAP_USER, BOOTSTRAP_PASSWORD).use { conn ->
-            conn.createStatement().use {
-                it.execute("create role $OWNER_USER login createrole nosuperuser password '$OWNER_PASSWORD'")
-                it.execute("alter database gym owner to $OWNER_USER")
-            }
-        }
+        TestRoles.provisionOwner(container)
         Flyway.configure()
             .dataSource(container.jdbcUrl, OWNER_USER, OWNER_PASSWORD)
             .load()
@@ -46,13 +47,4 @@ class MigratedDatabase : AutoCloseable {
     fun app(): Connection = DriverManager.getConnection(container.jdbcUrl, APP_USER, APP_PASSWORD)
 
     override fun close() = container.stop()
-
-    private companion object {
-        const val BOOTSTRAP_USER = "postgres"
-        const val BOOTSTRAP_PASSWORD = "bootstrap-test-password"
-        const val OWNER_USER = "gym_owner"
-        const val OWNER_PASSWORD = "owner-test-password"
-        const val APP_USER = "gym_app"
-        const val APP_PASSWORD = "app-test-password"
-    }
 }
