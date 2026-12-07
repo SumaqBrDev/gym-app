@@ -38,4 +38,11 @@ class FailuresTest {
         assertEquals(FailureReason.PAYLOAD_TOO_LARGE, failureFor(413, """{"code":"PAYLOAD_TOO_LARGE"}"""))
         assertEquals(FailureReason.BAD_REQUEST, failureFor(400, """{"code":"VALIDATION_FAILED"}"""))
     }
+
+    @Test
+    fun `the program cap needs its code and its status`() {
+        assertEquals(FailureReason.TOO_MANY_PROGRAMS, failureFor(409, """{"code":"TOO_MANY_PROGRAMS"}"""))
+        assertEquals(FailureReason.CONFLICT, failureFor(409, null))
+        assertEquals(FailureReason.OTHER, failureFor(422, """{"code":"TOO_MANY_PROGRAMS"}"""))
+    }
 }

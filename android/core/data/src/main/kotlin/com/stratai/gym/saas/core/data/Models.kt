@@ -21,6 +21,9 @@ enum class FailureReason {
     /** The file is over the size the server accepts (413). */
     PAYLOAD_TOO_LARGE,
 
+    /** The member already has 20 programs of their own (409 `TOO_MANY_PROGRAMS`): delete one first. */
+    TOO_MANY_PROGRAMS,
+
     /** The server found the request invalid (400), e.g. a file it does not accept. */
     BAD_REQUEST,
 
@@ -54,12 +57,26 @@ data class WorkoutDay(val scheduledDate: LocalDate, val label: String, val atten
 /** What `GET /members/{id}/today` says. [date] is the gym's today, never derived from the device clock. */
 data class Today(val date: LocalDate, val state: DayState, val programId: String?, val today: WorkoutDay?, val makeUp: WorkoutDay?)
 
-data class ProgramExercise(val id: String, val name: String?, val removed: Boolean, val sets: Int, val reps: Int)
+/** [id] is the program's own id of the exercise, stable across edits; [exerciseId] names the catalog exercise. */
+data class ProgramExercise(val id: String, val name: String?, val removed: Boolean, val sets: Int, val reps: Int, val exerciseId: String = "")
 
 /** [weekday] is the ISO weekday, Monday = 1. */
 data class ProgramDay(val id: String, val weekday: Int, val label: String, val exercises: List<ProgramExercise>)
 
-data class Program(val id: String, val name: String, val daysPerWeek: Int, val days: List<ProgramDay>)
+/** Who made a program: the member can only change the ones they made themselves. */
+enum class ProgramSource { TRAINER, SELF }
+
+data class Program(
+    val id: String,
+    val name: String,
+    val daysPerWeek: Int,
+    val days: List<ProgramDay>,
+    val source: ProgramSource = ProgramSource.TRAINER,
+    val active: Boolean = false,
+)
+
+/** An exercise of the catalog the member can add to a program; [muscleGroup] and [equipment] are the wire values. */
+data class CatalogExercise(val id: String, val name: String, val muscleGroup: String, val equipment: String)
 
 enum class ProgressPeriod { WEEK, MONTH }
 

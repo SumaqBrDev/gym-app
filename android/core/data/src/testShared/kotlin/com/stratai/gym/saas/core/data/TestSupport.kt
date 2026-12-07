@@ -4,6 +4,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -15,7 +16,10 @@ import org.junit.runner.Description
 /** Runs `viewModelScope` work eagerly on the test thread. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainDispatcherRule : TestWatcher() {
-    override fun starting(description: Description) = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** Virtual time of the main dispatcher: advance it to run what a view model delayed. */
+    val scheduler = TestCoroutineScheduler()
+
+    override fun starting(description: Description) = Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
 
     override fun finished(description: Description) = Dispatchers.resetMain()
 }

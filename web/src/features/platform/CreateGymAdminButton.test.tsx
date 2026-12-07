@@ -56,7 +56,7 @@ describe("CreateGymAdminButton", () => {
     expect(screen.getByRole("dialog", { name: "Create gym admin" })).toBeInTheDocument();
     await submit(actor, "A!", "Ana");
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Use 3 to 30 lowercase letters, digits or dots.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Use 3 to 30 lowercase letters, digits or hyphens, not starting or ending with a hyphen.");
     expect(calls).toHaveLength(0);
   });
 

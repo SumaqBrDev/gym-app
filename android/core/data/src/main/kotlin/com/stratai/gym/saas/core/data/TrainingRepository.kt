@@ -11,6 +11,7 @@ import javax.inject.Inject
 import com.stratai.gym.saas.core.network.api.model.MemberProgress as ApiProgress
 import com.stratai.gym.saas.core.network.api.model.ProgressState as ApiProgressState
 import com.stratai.gym.saas.core.network.api.model.Program as ApiProgram
+import com.stratai.gym.saas.core.network.api.model.ProgramSource as ApiProgramSource
 import com.stratai.gym.saas.core.network.api.model.TodayWorkout as ApiToday
 import com.stratai.gym.saas.core.network.api.model.WorkoutDay as ApiWorkoutDay
 
@@ -84,13 +85,18 @@ private fun ApiWorkoutDay.toDomain() = WorkoutDay(
     exercises = exercises.map { WorkoutExercise(it.programExerciseId.toString(), it.name, it.sets, it.reps, it.completed) },
 )
 
-private fun ApiProgram.toDomain() = Program(
+internal fun ApiProgram.toDomain() = Program(
     id = id.toString(),
     name = name,
     daysPerWeek = daysPerWeek,
     days = days.sortedBy { it.weekday }.map { day ->
-        ProgramDay(day.id.toString(), day.weekday, day.label, day.exercises.map { ProgramExercise(it.id.toString(), it.name, it.removed, it.sets, it.reps) })
+        ProgramDay(day.id.toString(), day.weekday, day.label, day.exercises.map { ProgramExercise(it.id.toString(), it.name, it.removed, it.sets, it.reps, it.exerciseId.toString()) })
     },
+    source = when (source) {
+        ApiProgramSource.TRAINER -> ProgramSource.TRAINER
+        ApiProgramSource.SELF -> ProgramSource.SELF
+    },
+    active = active,
 )
 
 private fun ProgressPeriod.toApi() = when (this) {
@@ -98,7 +104,7 @@ private fun ProgressPeriod.toApi() = when (this) {
     ProgressPeriod.MONTH -> ProgressPeriodKind.MONTH
 }
 
-private fun ApiProgress.toDomain() = Progress(
+internal fun ApiProgress.toDomain() = Progress(
     period = when (period.kind) {
         ProgressPeriodKind.WEEK -> ProgressPeriod.WEEK
         ProgressPeriodKind.MONTH -> ProgressPeriod.MONTH

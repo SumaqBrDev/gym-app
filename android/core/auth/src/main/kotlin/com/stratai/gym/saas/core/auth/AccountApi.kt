@@ -44,6 +44,9 @@ sealed interface PasswordChangeOutcome {
     /** An administrator reset the password while the change ran: the user must change it again. */
     data object Conflict : PasswordChangeOutcome
 
+    /** The per-user attempt limit was reached: the user must wait before trying again. */
+    data object TooManyAttempts : PasswordChangeOutcome
+
     data object Failed : PasswordChangeOutcome
 }
 
@@ -51,6 +54,7 @@ sealed interface PasswordChangeOutcome {
 fun passwordChangeOutcome(status: Int, body: String?): PasswordChangeOutcome = when (status) {
     204 -> PasswordChangeOutcome.Success
     409 -> PasswordChangeOutcome.Conflict
+    429 -> PasswordChangeOutcome.TooManyAttempts
     422 -> when (body?.let(ApiProblem::parse)?.code) {
         "CURRENT_PASSWORD_INVALID" -> PasswordChangeOutcome.CurrentPasswordInvalid
         "PASSWORD_REJECTED" -> PasswordChangeOutcome.PasswordRejected
