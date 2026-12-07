@@ -302,5 +302,6 @@ some cannot.
 Hardening backlog (not done in this change):
 
 - Pin base images by digest (`postgres`, `caddy`, `eclipse-temurin`, `node`) and update them deliberately.
+- Pin the GitHub Actions used by the workflows, `.github/workflows/e2e.yml` included, to commit SHAs instead of version tags.
 - Container hardening: `cap_drop: [ALL]` (adding back only what Caddy needs), `read_only: true` with tmpfs for the
   backend, memory and CPU limits per service, and running Caddy as a non-root user.

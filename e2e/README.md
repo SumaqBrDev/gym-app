@@ -51,7 +51,11 @@ It prints the initial password once. Use `e2e1` and that password as the two `E2
 ## CI
 
 `.github/workflows/e2e.yml` runs the suite on pull requests that touch the stack and on demand. It needs two repository secrets,
-`E2E_CLERK_SECRET_KEY` and `E2E_CLERK_PUBLISHABLE_KEY` (a Clerk development instance, never production). Without them, and on
-fork pull requests (which never get secrets), the job passes without running anything. It generates throwaway database and
-storage credentials, bootstraps a throwaway superadmin (the password never reaches the log) and deletes it from Clerk at the end.
-Traces are off in CI because they record request bodies, passwords included.
+`E2E_CLERK_SECRET_KEY` and `E2E_CLERK_PUBLISHABLE_KEY`, which must be a Clerk **development** instance (`sk_test_` and
+`pk_test_`): the suite refuses anything else, in the workflow and in the code. Without both secrets, and on fork pull requests
+(which never get secrets), the job passes without running anything. With them, a misconfigured run fails instead of skipping,
+and a step checks the JSON report to prove the smoke ran and passed.
+
+- The Clerk secrets reach only the steps that call Clerk; install scripts are off (`npm ci --ignore-scripts`).
+- A throwaway superadmin is bootstrapped (its password goes to a file and is masked, never logged) and deleted from Clerk at the end by exact username. Passwords created at runtime are masked with `::add-mask::`.
+- There is no HTML report or trace in CI: both record request bodies, passwords included.
