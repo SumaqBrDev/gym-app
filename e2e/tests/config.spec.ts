@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { maskSecret } from "../support/mask";
 import { assertDevelopmentInstance, frontendApiFromKey, missingEnv, shouldDeleteSuperadmin, suiteMode, uniqueGymCode } from "../support/env";
 
 // Publishable keys are public by design; this one only encodes a host and is not a real instance.
@@ -63,5 +64,12 @@ test.describe("suite configuration (runs without secrets)", () => {
     expect(() => suiteMode({ CI: "true", CLERK_SECRET_KEY: "sk_test_a" })).toThrow(/CLERK_PUBLISHABLE_KEY/);
     const full = { CLERK_SECRET_KEY: "sk_test_a", CLERK_PUBLISHABLE_KEY: "pk_test_b", E2E_SUPERADMIN_USERNAME: "u", E2E_SUPERADMIN_PASSWORD: "p" };
     expect(suiteMode({ CI: "true", ...full }).run).toBe(true);
+  });
+
+  test("masks a password only inside GitHub Actions", () => {
+    const lines: string[] = [];
+    maskSecret("p4ss", { GITHUB_ACTIONS: "true" }, (line) => lines.push(line));
+    maskSecret("p4ss", {}, (line) => lines.push(line));
+    expect(lines).toEqual(["::add-mask::p4ss"]);
   });
 });

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import { ApiError, call } from "../support/api";
 import { ClerkSessions, createClerk } from "../support/clerkAdmin";
+import { maskSecret } from "../support/mask";
 import { API_URL, requiredEnv, shouldDeleteSuperadmin, suiteMode, uniqueGymCode } from "../support/env";
 
 interface Provisioned {
@@ -24,10 +25,23 @@ const mode = suiteMode();
 test.skip(!mode.run, mode.run ? "" : mode.reason);
 
 /** A password that satisfies Clerk (length, mixed classes) and has never appeared in a breach. */
-const newPassword = () => `${randomBytes(18).toString("base64url")}aZ9!`;
+const newPassword = () => {
+  const password = `${randomBytes(18).toString("base64url")}aZ9!`;
+  maskSecret(password);
+  return password;
+};
 const day = (date: Date) => date.toISOString().slice(0, 10);
 /** ISO weekday, Monday = 1. The gym is created in UTC so "today" is the same date for the suite and the backend. */
 const isoWeekday = (date: Date) => date.getUTCDay() || 7;
+
+/** Usernames this run may create, registered before anything is created so cleanup survives a timeout. */
+const created: string[] = [];
+
+test.afterAll(async () => {
+  if (!mode.run || created.length === 0) return;
+  const removed = await new ClerkSessions(createClerk()).deleteUsers(created);
+  console.log(`Clerk cleanup: ${removed} of ${created.length} users removed`);
+});
 
 async function signIn(page: Page, gymCode: string, username: string, password: string): Promise<void> {
   await page.getByLabel("Gym code").fill(gymCode);
@@ -43,10 +57,12 @@ test("onboard a gym, admin signs in and creates a member, the member logs a work
   const gymCode = uniqueGymCode();
   const adminUsername = `${gymCode}_admin`;
   const memberUsername = `${gymCode}_member`;
+  maskSecret(requiredEnv("E2E_SUPERADMIN_PASSWORD"));
+  created.push(adminUsername, memberUsername, ...(shouldDeleteSuperadmin() ? [superUsername] : []));
   const api = async <T>(as: string, method: string, path: string, body?: unknown, headers?: Record<string, string>) =>
     call<T>(API_URL, method, path, { token: await clerk.token(as), body, headers });
 
-  try {
+  {
     // 1. The superadmin onboards a gym and its admin (the platform UI is covered by the web unit tests).
     try {
       await api(superUsername, "GET", "/platform/dashboard");
@@ -59,6 +75,7 @@ test("onboard a gym, admin signs in and creates a member, the member logs a work
     const validUntil = day(new Date(Date.now() + 30 * 86_400_000));
     const gym = await api<{ id: string }>(superUsername, "POST", "/platform/gyms", { code: gymCode, name: `E2E ${gymCode}`, language: "en", timezone: "UTC", validUntil });
     const admin = await api<Provisioned>(superUsername, "POST", `/platform/gyms/${gym.id}/admins`, { username: "admin", displayName: "E2E Admin" }, { "Idempotency-Key": randomUUID() });
+    maskSecret(admin.initialPassword);
 
     // 2. The gym admin signs in on the web, must change the generated password, then signs in again.
     await setupClerkTestingToken({ page });
@@ -82,6 +99,7 @@ test("onboard a gym, admin signs in and creates a member, the member logs a work
     await dialog.getByLabel("Membership valid until").fill(validUntil);
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
     const memberInitialPassword = (await dialog.locator("code").textContent())?.trim() ?? "";
+    maskSecret(memberInitialPassword);
     expect(memberInitialPassword.length).toBeGreaterThanOrEqual(12);
     await dialog.getByRole("button", { name: "I've saved it" }).click();
     await expect(page.getByText("E2E Member").first()).toBeVisible();
@@ -108,9 +126,5 @@ test("onboard a gym, admin signs in and creates a member, the member logs a work
     expect(progress).toMatchObject({ state: "OK", planned: 1, executed: 1, percent: 100 });
     await page.goto(`/admin/members/${memberId}`);
     await expect(page.getByText("E2E Plan")).toBeVisible();
-  } finally {
-    const users = [adminUsername, memberUsername, ...(shouldDeleteSuperadmin() ? [superUsername] : [])];
-    const removed = await clerk.deleteUsers(users);
-    console.log(`Clerk cleanup: ${removed} of ${users.length} users removed`);
   }
 });

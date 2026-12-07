@@ -16,6 +16,8 @@ interface CallOptions {
   readonly headers?: Record<string, string>;
 }
 
+const TIMEOUT_MS = 30_000;
+
 /** Calls the backend with a Clerk session token and returns the parsed JSON (undefined for an empty body). */
 export async function call<T>(baseUrl: string, method: string, path: string, { token, body, headers }: CallOptions): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -27,6 +29,7 @@ export async function call<T>(baseUrl: string, method: string, path: string, { t
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const text = await response.text();
   const json: unknown = text ? JSON.parse(text) : undefined;

@@ -35,7 +35,10 @@ export class ClerkSessions {
     this.sessionIds.delete(username);
   }
 
-  /** Deletes the users with these usernames; returns how many were removed. Missing ones are not an error. */
+  /**
+   * Deletes the users with these usernames; a user that does not exist is fine. Every other failure is reported as a
+   * warning with the username and HTTP status only, so a rejected deletion is never silent and never leaks a secret.
+   */
   async deleteUsers(usernames: readonly string[]): Promise<number> {
     const results = await Promise.allSettled(
       usernames.map(async (username) => {
@@ -44,6 +47,11 @@ export class ClerkSessions {
         return id !== undefined;
       }),
     );
+    results.forEach((result, index) => {
+      if (result.status !== "rejected") return;
+      const status = typeof result.reason === "object" && result.reason !== null && "status" in result.reason ? String(result.reason.status) : "unknown";
+      console.warn(`Clerk cleanup: could not delete ${usernames[index]} (status ${status})`);
+    });
     return results.filter((result) => result.status === "fulfilled" && result.value).length;
   }
 
