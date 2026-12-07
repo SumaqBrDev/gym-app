@@ -1,4 +1,5 @@
-# Production stack for a single Ubuntu VM. Object storage is Cloudflare R2 (external), so there is no S3 service here.
+# Production stack for a single Ubuntu VM: database, API and the Caddy reverse proxy for the API. The web app is hosted on
+# Netlify (web/netlify.toml) and object storage is Cloudflare R2, both external, so neither is part of this stack.
 #
 # The operator creates infra/.env.prod (never committed, see infra/.env.example and infra/DEPLOY.md) and runs:
 #   docker compose --env-file infra/.env.prod -f infra/compose.prod.yml up -d --build
@@ -49,7 +50,8 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in infra/.env.prod}
       S3_REGION: ${S3_REGION:-auto}
       CLERK_FRONTEND_API: ${CLERK_FRONTEND_API:?set CLERK_FRONTEND_API in infra/.env.prod}
-      CLERK_ALLOWED_PARTIES: ${CLERK_ALLOWED_PARTIES:?set CLERK_ALLOWED_PARTIES in infra/.env.prod}
+      # Origins of the Netlify web app (token azp claim and CORS), for example https://gym-master-app-sumaq.netlify.app
+      CLERK_ALLOWED_PARTIES: ${CLERK_ALLOWED_PARTIES:?set CLERK_ALLOWED_PARTIES (the Netlify web origin) in infra/.env.prod}
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?set CLERK_SECRET_KEY in infra/.env.prod}
       # Only read by the one-off `--bootstrap-superadmin` run; empty during normal operation.
       SUPERADMIN_BOOTSTRAP_USERNAME: ${SUPERADMIN_BOOTSTRAP_USERNAME:-}
@@ -61,20 +63,13 @@ services:
       - no-new-privileges:true
 
   caddy:
-    build:
-      context: ..
-      dockerfile: infra/Dockerfile.caddy
-      args:
-        VITE_API_BASE_URL: https://${API_DOMAIN:?set API_DOMAIN in infra/.env.prod}
-        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:?set VITE_CLERK_PUBLISHABLE_KEY (pk_live_...) in infra/.env.prod}
+    image: caddy:2-alpine
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     environment:
-      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in infra/.env.prod}
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in infra/.env.prod}
-      CLERK_FRONTEND_API: ${CLERK_FRONTEND_API:?set CLERK_FRONTEND_API in infra/.env.prod}
     ports:
       - "80:80"
       - "443:443"
