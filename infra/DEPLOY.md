@@ -244,7 +244,7 @@ The login username is `{gymCode}_{username}` for gym users and `platform_{userna
 | Part | Rule (source) | Length |
 |------|---------------|--------|
 | gym code | `^[a-z0-9]{3,20}$` (`GymCode.kt`, `gym_code_format` in V1); `platform` is reserved | 3-20 |
-| username | `^[a-z0-9.]{3,30}$` (`Username.kt`) | 3-30 |
+| username | `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` (`Username.kt`, `app_user_username_format` since V15) | 3-30 |
 | `_` separator | | 1 |
 | **gym user login** | | **7 to 51** |
 | `platform_` + username | | 12 to 39 |
@@ -253,12 +253,14 @@ The longest login is **51** characters (20 + 1 + 30). The "up to 47" in `design.
 approximation that is lower than the real maximum. Clerk documents usernames of **4 to 64** characters (from Clerk's
 docs as recalled when this was written; the page could not be fetched while writing it, so confirm it in the
 dashboard under User & authentication > Username), which comfortably contains 7-51, so no code change is needed.
-Two things to confirm on the production instance before launch, because the failure is only visible when a gym admin
+Things to confirm on the production instance before launch, because the failure is only visible when a gym admin
 creates a user (the backend answers with a provisioning error):
 
 1. The username maximum length shown in the dashboard is **at least 51** and the minimum is **at most 7**.
-2. Usernames with a `.` are accepted (the backend allows dots in the username part). If the instance rejects them,
-   restrict the username regex to `^[a-z0-9]{3,30}$` in `Username.kt` and the web/Android forms.
+2. Already verified, nothing to confirm: dots are **not** accepted. Verified live on a Clerk dev instance, `POST /v1/users` answers 422
+   `form_username_invalid_character` ("Username can only contain letters, numbers and - or _."). That is why the username
+   rule has no dot and allows `-`; `_` stays the separator between gym code and username. If Clerk ever refuses a
+   username that passes our rule, the API answers `422 USERNAME_REJECTED` instead of a 503.
 
 Smoke test: onboard a gym with a 20-character code and create a member with a 30-character username.
 
