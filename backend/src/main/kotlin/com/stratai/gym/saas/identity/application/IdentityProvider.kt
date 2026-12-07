@@ -12,6 +12,9 @@ sealed interface CreateUserResult {
 
     /** The provider already holds a user with this username. */
     data object UsernameTaken : CreateUserResult
+
+    /** The provider refuses the username itself (character set or length); retrying with the same one cannot succeed. */
+    data object UsernameRejected : CreateUserResult
 }
 
 /** Outcome of setting a user's password in the identity provider; transport failures are exceptions instead. */

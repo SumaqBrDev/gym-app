@@ -3,6 +3,7 @@ package com.stratai.gym.saas.identity.adapter.`in`.web
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.stratai.gym.saas.TestJwts
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.identity.application.CreateUserResult
 import com.stratai.gym.saas.identity.application.FakeIdentityProvider
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCaseTest
 import com.stratai.gym.saas.shared.Role
@@ -173,6 +174,16 @@ class PlatformUserEndpointsTest @Autowired constructor(
         createAdmin(superadmin, gym.id, adminBody(), key = "").andExpect(status().isBadRequest)
 
         assertEquals(1, clerk.created.size)
+    }
+
+    @Test
+    fun `a username the identity provider refuses is a 422 with its own code`() {
+        val gym = seedGym()
+        clerk.script += { CreateUserResult.UsernameRejected }
+
+        createAdmin(superadmin, gym.id, adminBody(unique("a")))
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("USERNAME_REJECTED"))
     }
 
     @Test

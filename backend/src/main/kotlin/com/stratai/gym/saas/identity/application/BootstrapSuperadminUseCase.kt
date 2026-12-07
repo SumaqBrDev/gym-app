@@ -126,6 +126,7 @@ class BootstrapSuperadminUseCase(
             when (val result = identity.createUser(clerkUsername, password, user.id)) {
                 is CreateUserResult.Created -> return link(user, result.providerUserId, password)
                 CreateUserResult.PasswordRejected -> rejections++
+                CreateUserResult.UsernameRejected -> error("Clerk refused the username $clerkUsername; use 3-30 lowercase letters, digits or hyphens")
                 CreateUserResult.UsernameTaken -> {
                     // One chance: delete the leftover of an earlier failed run, then create again.
                     check(!orphanCleared && deleteOrphan(clerkUsername)) { "Clerk already holds the user $clerkUsername" }

@@ -129,6 +129,8 @@ class ClerkIdentityProvider(properties: ClerkApiProperties) : IdentityProvider {
         return when {
             "form_identifier_exists" in errors.codes -> CreateUserResult.UsernameTaken
             "password" in errors.params -> CreateUserResult.PasswordRejected
+            // form_username_invalid_character (a dot, for one), form_username_invalid_length, ...
+            errors.codes.any { it.startsWith("form_username_") } -> CreateUserResult.UsernameRejected
             else -> throw IdentityProviderUnavailableException("Clerk rejected create user with an unrecognised 422")
         }
     }

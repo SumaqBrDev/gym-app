@@ -83,6 +83,15 @@ class ClerkIdentityProviderTest {
     }
 
     @Test
+    fun `a username Clerk refuses by its character set or length is reported as rejected`() {
+        listOf("form_username_invalid_character", "form_username_invalid_length", "form_username_needs_non_number_char").forEach { code ->
+            server.stubFor(post(urlEqualTo("/v1/users")).willReturn(clerkError(422, code, "username")))
+
+            assertEquals(CreateUserResult.UsernameRejected, create(), code)
+        }
+    }
+
+    @Test
     fun `an existing username is reported as taken`() {
         server.stubFor(post(urlEqualTo("/v1/users")).willReturn(clerkError(422, "form_identifier_exists", "username")))
 

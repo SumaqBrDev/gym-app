@@ -108,6 +108,17 @@ class BootstrapSuperadminUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `a username Clerk refuses fails with a clear message without a local user or a retry`() {
+        clerk.script += { CreateUserResult.UsernameRejected }
+
+        val failure = assertFailsWith<IllegalStateException> { useCase.bootstrap("root", "Platform Root") }
+
+        assertTrue(failure.message.orEmpty().contains("refused the username"), failure.message)
+        assertEquals(1, clerk.created.size)
+        assertTrue(superadmins().isEmpty())
+    }
+
+    @Test
     fun `a malformed username or a blank name is refused before anything is written`() {
         assertFailsWith<IllegalArgumentException> { useCase.bootstrap("Root User", "Platform Root") }
         assertFailsWith<IllegalArgumentException> { useCase.bootstrap("root", " ") }

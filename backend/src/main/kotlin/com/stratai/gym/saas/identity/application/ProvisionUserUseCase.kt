@@ -50,6 +50,9 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     /** The username is taken in the gym (locally or in Clerk). Nothing is left behind. */
     class UsernameTaken : ProvisioningException("Username is already taken")
 
+    /** The identity provider refuses the username although it passed our format; nothing is left behind. */
+    class UsernameRejected : ProvisioningException("The identity provider does not accept this username")
+
     /** The command is malformed; nothing was written. The message is safe to show the caller. */
     class Invalid(message: String) : ProvisioningException(message)
 
@@ -229,6 +232,10 @@ class ProvisionUserUseCase(
             when (result) {
                 is CreateUserResult.Created -> return link(user, result.providerUserId, password)
                 CreateUserResult.PasswordRejected -> Unit
+                CreateUserResult.UsernameRejected -> {
+                    removeLocal(user)
+                    throw ProvisioningException.UsernameRejected()
+                }
                 CreateUserResult.UsernameTaken -> if (!replaceOwnClerkUser(user)) return supersededReplay(user)
             }
         }

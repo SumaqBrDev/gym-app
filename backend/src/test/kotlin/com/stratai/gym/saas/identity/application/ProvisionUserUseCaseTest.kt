@@ -476,6 +476,17 @@ class ProvisionUserUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `a username Clerk refuses is reported as such, is not retried and leaves nothing behind`() {
+        val (gym, _) = seedGym()
+        clerk.script += { CreateUserResult.UsernameRejected }
+
+        assertFailsWith<ProvisioningException.UsernameRejected> { provision(gym) }
+
+        assertEquals(1, clerk.created.size)
+        assertTrue(rows(gym).isEmpty())
+    }
+
+    @Test
     fun `an earlier Clerk user of ours is replaced so the caller gets a password that works`() {
         val (gym, _) = seedGym()
         val key = UUID.randomUUID().toString()

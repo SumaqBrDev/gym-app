@@ -50,6 +50,10 @@ class AccountProblems {
     @ExceptionHandler(ProvisioningException.UsernameTaken::class)
     fun usernameTaken() = problem(HttpStatus.CONFLICT, "USERNAME_TAKEN", "Username already taken")
 
+    @ExceptionHandler(ProvisioningException.UsernameRejected::class)
+    fun usernameRejected(failure: ProvisioningException.UsernameRejected) =
+        problem(HttpStatus.UNPROCESSABLE_CONTENT, "USERNAME_REJECTED", "Username rejected", failure.message)
+
     @ExceptionHandler(ProvisioningException.IdempotencyKeyReused::class)
     fun keyReused() = problem(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "Idempotency key reused", "The key was used for a different request")
 
