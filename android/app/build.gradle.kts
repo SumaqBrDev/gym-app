@@ -6,6 +6,10 @@ plugins {
 }
 
 val apiBaseUrl = providers.gradleProperty("apiBaseUrl")
+// Per-environment secrets and endpoints come from -P or ~/.gradle/gradle.properties, never from the repository.
+val clerkPublishableKey = providers.gradleProperty("clerkPublishableKey")
+val posthogApiKey = providers.gradleProperty("posthogApiKey")
+val posthogHost = providers.gradleProperty("posthogHost")
 
 android {
     namespace = "com.stratai.gym.saas"
@@ -19,6 +23,12 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        // Empty key: debug shows a configuration error screen, release fails verifyReleaseClerkKey.
+        buildConfigField("String", "CLERK_PUBLISHABLE_KEY", "\"${clerkPublishableKey.getOrElse("")}\"")
+        // Empty PostHog key: analytics is a no-op.
+        buildConfigField("String", "POSTHOG_API_KEY", "\"${posthogApiKey.getOrElse("")}\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"${posthogHost.getOrElse("https://us.i.posthog.com")}\"")
     }
 
     buildTypes {
@@ -56,7 +66,17 @@ val verifyReleaseApiBaseUrl = tasks.register("verifyReleaseApiBaseUrl") {
         }
     }
 }
-tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyReleaseApiBaseUrl) }
+val verifyReleaseClerkKey = tasks.register("verifyReleaseClerkKey") {
+    val key = clerkPublishableKey.orElse("")
+    doFirst {
+        if (!key.get().startsWith("pk_live_")) {
+            throw GradleException(
+                "Release builds require -PclerkPublishableKey=pk_live_... (the production Clerk key; pk_test_ keys are for debug only).",
+            )
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyReleaseApiBaseUrl, verifyReleaseClerkKey) }
 
 dependencies {
     implementation(project(":core:network"))
@@ -64,6 +84,13 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:i18n"))
     implementation(project(":core:analytics"))
+    implementation(project(":core:data"))
+    implementation(project(":feature:home"))
+    implementation(project(":feature:training"))
+    implementation(project(":feature:progress"))
+    implementation(project(":feature:body"))
+    implementation(project(":feature:programs"))
+    implementation(project(":feature:trainer"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -76,5 +103,13 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
 }
