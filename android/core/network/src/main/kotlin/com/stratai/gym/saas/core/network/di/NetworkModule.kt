@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.core.network.di
 
 import com.stratai.gym.saas.core.network.api.BodyApi
+import com.stratai.gym.saas.core.network.api.CatalogApi
 import com.stratai.gym.saas.core.network.api.IdentityApi
 import com.stratai.gym.saas.core.network.api.MediaApi
 import com.stratai.gym.saas.core.network.api.ProgramsApi
@@ -57,6 +58,9 @@ object NetworkModule {
 
     @Provides
     fun programsApi(apiClient: ApiClient): ProgramsApi = apiClient.createService(ProgramsApi::class.java)
+
+    @Provides
+    fun catalogApi(apiClient: ApiClient): CatalogApi = apiClient.createService(CatalogApi::class.java)
 
     @Provides
     fun bodyApi(apiClient: ApiClient): BodyApi = apiClient.createService(BodyApi::class.java)
