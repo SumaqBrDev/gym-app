@@ -19,25 +19,35 @@ import org.slf4j.LoggerFactory
  * migration owner (`gym_owner`, which holds CREATEROLE and created the role, hence administers it).
  *
  * - Idempotent: it runs on every start, so a rotated secret takes effect on the next restart.
- * - Never sends the plaintext: the server receives a SCRAM-SHA-256 verifier, so neither the statement log nor the
- *   catalog ever holds the password. The statement is composed by the server with `format('%I ... %L')`, so no value
+ * - By default never sends the plaintext: the server receives a SCRAM-SHA-256 verifier, so neither the statement log
+ *   nor the catalog ever holds the password. Servers that refuse verifiers (Neon) need [AppPasswordFormat.PLAINTEXT],
+ *   which must only travel over TLS. The statement is composed by the server with `format('%I ... %L')`, so no value
  *   is ever spliced into SQL text by hand.
  * - Never logs the secret, and no failure message carries it.
  * - A role the owner may not alter (created by someone else, password managed by ops) is left untouched with a warning.
  *
  * @param role the runtime role whose password is managed.
  * @param password the secret; non-blank ASCII only (PostgreSQL normalises other characters differently from the JDK).
+ * @param format what the `ALTER ROLE` statement carries: a client-side SCRAM verifier (default) or the secret itself.
  */
-class AppRolePasswordCallback(private val role: String, password: String) : Callback {
+class AppRolePasswordCallback(
+    private val role: String,
+    password: String,
+    format: AppPasswordFormat = AppPasswordFormat.SCRAM_VERIFIER,
+) : Callback {
 
-    private val verifier: String
+    /** The value placed in the statement: a verifier or, for [AppPasswordFormat.PLAINTEXT], the secret. */
+    private val credential: String
 
     init {
         require(role.isNotBlank()) { "The application role name is blank" }
         require(password.isNotBlank() && password.all { it.code in PRINTABLE_ASCII }) {
             "The application role password must be non-blank printable ASCII"
         }
-        verifier = scramVerifier(password)
+        credential = when (format) {
+            AppPasswordFormat.SCRAM_VERIFIER -> scramVerifier(password)
+            AppPasswordFormat.PLAINTEXT -> password
+        }
     }
 
     override fun supports(event: Event, context: Context?): Boolean = event == Event.AFTER_MIGRATE
@@ -49,10 +59,10 @@ class AppRolePasswordCallback(private val role: String, password: String) : Call
         val connection = context.connection
         try {
             // The server builds the statement: format() quotes the identifier (%I) and the literal (%L), so nothing
-            // is ever spliced into SQL by hand. The text it returns holds the verifier, never the password.
+            // is ever spliced into SQL by hand. The text it returns holds the credential, which is never logged.
             val statement = connection.prepareStatement("select format('alter role %I password %L', ?, ?)").use {
                 it.setString(1, role)
-                it.setString(2, verifier)
+                it.setString(2, credential)
                 it.executeQuery().use { rs -> rs.next(); rs.getString(1) }
             }
             connection.createStatement().use { it.execute(statement) }
