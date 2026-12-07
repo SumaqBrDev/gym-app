@@ -5,7 +5,7 @@ import { errorCodeOf } from "../api/apiErrors";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { OneTimePassword } from "./OneTimePassword";
-import { useBeforeUnloadGuard } from "./useBeforeUnloadGuard";
+import { useNavigationGuard } from "./useNavigationGuard";
 
 interface ResetPasswordDialogProps {
   readonly username: string;
@@ -27,12 +27,12 @@ export function ResetPasswordDialog({ username, reset, onClose, onDone }: ResetP
   const mutation = useMutation({ mutationFn: reset, gcTime: 0 });
   const errorCode = errorCodeOf(mutation.error);
   // In flight, or once the password exists and is the only copy, leaving the page would lose it.
-  useBeforeUnloadGuard(mutation.isPending || mutation.data !== undefined);
+  const backAttempted = useNavigationGuard(mutation.isPending || mutation.data !== undefined);
 
   if (mutation.data) {
     return (
       <Dialog title={t("common.passwordReset.doneTitle")} onEscape={() => setCloseAttempted(true)}>
-        <OneTimePassword username={username} password={mutation.data.newPassword} warning={t("common.passwordReset.warning")} closeAttempted={closeAttempted} onSaved={onDone} />
+        <OneTimePassword username={username} password={mutation.data.newPassword} warning={t("common.passwordReset.warning")} closeAttempted={closeAttempted || backAttempted} onSaved={onDone} />
       </Dialog>
     );
   }

@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
@@ -23,13 +23,27 @@ export function UsersPage({ role }: Readonly<{ role: ManagedRole }>) {
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  // A new (debounced) query starts again from the first page; typing alone does not move the page.
+  const [pagedQuery, setPagedQuery] = useState(q);
+  if (pagedQuery !== q) {
+    setPagedQuery(q);
+    setOffset(0);
+  }
   const params: ListUsersParams = { role, limit: PAGE_SIZE, offset, ...(status ? { status } : {}), ...(q ? { q } : {}) };
   const { data, error, refetch } = useListUsers(params, { query: { placeholderData: keepPreviousData } });
   const code = errorCodeOf(error);
+  const pastTheEnd = data !== undefined && data.items.length === 0 && data.total > 0 && data.offset > 0;
+  const lastPageOffset = data ? Math.floor((data.total - 1) / PAGE_SIZE) * PAGE_SIZE : 0;
+  // Rows were removed while paging: an empty page beyond the first falls back to the last page that has rows. Only a
+  // response for the current offset counts: with keepPreviousData the shown data may belong to an earlier request.
+  const settled = data !== undefined && data.offset === offset;
+  useEffect(() => {
+    if (pastTheEnd && settled) setOffset(Math.min(lastPageOffset, Math.max(0, offset - PAGE_SIZE)));
+  }, [pastTheEnd, settled, lastPageOffset, offset]);
   const filtered = status !== "" || q !== "";
 
   let body;
-  if (data) {
+  if (data && !pastTheEnd) {
     body = data.items.length === 0 ? (
       <p className="text-body-md text-light-on-surface-variant">{t(`admin.users.roles.${role}.${filtered ? "noResults" : "empty"}`)}</p>
     ) : (
@@ -74,7 +88,7 @@ export function UsersPage({ role }: Readonly<{ role: ManagedRole }>) {
         <CreateUserButton role={role} />
       </div>
       <div className="grid gap-gutter-md md:max-w-2xl md:grid-cols-2">
-        <TextField label={t("admin.users.list.search")} type="search" value={search} maxLength={100} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} />
+        <TextField label={t("admin.users.list.search")} type="search" value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} />
         <SelectField label={t("admin.users.list.status")} value={status} onChange={(event) => { setStatus(event.target.value as UserStatus | ""); setOffset(0); }}>
           <option value="">{t("admin.users.list.statusAll")}</option>
           {STATUSES.map((value) => <option key={value} value={value}>{t(`common.userStatus.${value}`)}</option>)}

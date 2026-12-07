@@ -2,17 +2,17 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
+import { isValidUsername } from "../../../shared/username";
 import { createUser } from "../../../shared/api/generated/identity/identity";
 import type { CreateUserRequest } from "../../../shared/api/generated/model";
 import { Button } from "../../../shared/ui/Button";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { OneTimePassword } from "../../../shared/ui/OneTimePassword";
 import { TextField } from "../../../shared/ui/TextField";
-import { useBeforeUnloadGuard } from "../../../shared/ui/useBeforeUnloadGuard";
+import { useNavigationGuard } from "../../../shared/ui/useNavigationGuard";
 import { invalidateUsers } from "./invalidateUsers";
 import type { ManagedRole } from "./roles";
 
-const USERNAME_PATTERN = /^[a-z0-9.]{3,30}$/;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 interface FieldErrors {
@@ -43,13 +43,13 @@ function CreateUserDialog({ role, onClose }: Readonly<{ role: ManagedRole; onClo
   });
   const errorCode = errorCodeOf(create.error);
   const password = create.data?.initialPassword;
-  useBeforeUnloadGuard(create.isPending || password !== undefined);
+  const backAttempted = useNavigationGuard(create.isPending || password !== undefined);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const data: CreateUserRequest = { username: username.trim().toLowerCase(), displayName: displayName.trim(), role, ...(role === "MEMBER" ? { membershipValidUntil: validUntil } : {}) };
     const errors: FieldErrors = {
-      username: USERNAME_PATTERN.test(data.username) ? undefined : t("admin.users.create.usernameInvalid"),
+      username: isValidUsername(data.username) ? undefined : t("admin.users.create.usernameInvalid"),
       displayName: data.displayName ? undefined : t("admin.users.create.displayNameRequired"),
       membershipValidUntil: role === "MEMBER" && !DAY_PATTERN.test(validUntil) ? t("admin.users.create.membershipRequired") : undefined,
     };
@@ -74,7 +74,7 @@ function CreateUserDialog({ role, onClose }: Readonly<{ role: ManagedRole; onClo
   if (create.data && password) {
     return (
       <Dialog title={t("admin.users.create.createdTitle")} onEscape={() => setCloseAttempted(true)}>
-        <OneTimePassword username={create.data.user.username} password={password} warning={t("admin.users.create.warning")} closeAttempted={closeAttempted} onSaved={finish} />
+        <OneTimePassword username={create.data.user.username} password={password} warning={t("admin.users.create.warning")} closeAttempted={closeAttempted || backAttempted} onSaved={finish} />
       </Dialog>
     );
   }

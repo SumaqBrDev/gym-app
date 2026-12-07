@@ -20,6 +20,8 @@ export function Dialog({ title, onEscape, children }: DialogProps) {
   const titleId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  // True while the panel holds focus only because it had no control to give it to (not because the user clicked its text).
+  const panelIsFallback = useRef(false);
   const onEscapeRef = useRef(onEscape);
   useEffect(() => {
     onEscapeRef.current = onEscape;
@@ -32,7 +34,9 @@ export function Dialog({ title, onEscape, children }: DialogProps) {
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const inerted = Array.from(document.body.children).filter((node): node is HTMLElement => node instanceof HTMLElement && node !== overlay && !node.hasAttribute("inert"));
     inerted.forEach((node) => node.setAttribute("inert", ""));
-    (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
+    const initial = panel.querySelector<HTMLElement>(FOCUSABLE);
+    panelIsFallback.current = !initial;
+    (initial ?? panel).focus();
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
@@ -71,13 +75,20 @@ export function Dialog({ title, onEscape, children }: DialogProps) {
 
   // After any render, if focus was lost (its control was removed or disabled, e.g. a pending state started or ended,
   // an error appeared, or the view switched) move it to the first control so keyboard users are never stranded.
+  // Focus resting on the panel itself is not "lost" unless the panel only got it as a fallback and a control is back,
+  // so clicking dialog text does not pull focus away.
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
     const active = document.activeElement;
-    const lost = !(active instanceof HTMLElement) || !panel.contains(active) || active === panel || active.matches(":disabled");
     const first = panel.querySelector<HTMLElement>(FOCUSABLE);
-    if (lost) (first ?? panel).focus();
+    const lost = !(active instanceof HTMLElement) || !panel.contains(active) || active.matches(":disabled") || (active === panel && panelIsFallback.current && first !== null);
+    if (!lost) {
+      if (active !== panel) panelIsFallback.current = false;
+      return;
+    }
+    panelIsFallback.current = !first;
+    (first ?? panel).focus();
   });
 
   return createPortal(

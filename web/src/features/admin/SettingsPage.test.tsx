@@ -38,13 +38,13 @@ function patchReplies(reply: () => Response) {
 }
 
 describe("SettingsPage", () => {
-  it("shows the branding fields, the read-only platform fields and the pending logo note", async () => {
+  it("shows the branding fields, the read-only platform fields and the logo section", async () => {
     await renderWithProviders(<SettingsPage />);
 
     expect(await screen.findByLabelText("Name")).toHaveValue("Fit Central");
     expect(screen.getByLabelText("Language")).toHaveValue("en");
     expect(screen.getByText("America/Lima")).toBeInTheDocument();
-    expect(screen.getByText(/Logo upload is coming soon/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Choose a logo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 

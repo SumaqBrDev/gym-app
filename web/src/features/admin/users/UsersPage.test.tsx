@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { configureApi } from "../../../shared/api/mutator";
@@ -16,7 +16,7 @@ afterEach(() => server.resetHandlers());
 
 const member = (n: number, status = "ACTIVE") => ({ id: `m${n}`, username: `member${n}`, displayName: `Member ${n}`, role: "MEMBER", status, mustChangePassword: false, trainerId: null, membershipValidUntil: "2027-01-31" });
 
-function listReplies(reply: (params: URLSearchParams) => Response) {
+function listReplies(reply: (params: URLSearchParams) => Response | Promise<Response>) {
   const requests: URLSearchParams[] = [];
   server.use(http.get(`${BASE}/users`, ({ request }) => {
     const params = new URL(request.url).searchParams;
@@ -98,6 +98,62 @@ describe("UsersPage", () => {
 
     expect(requests.at(-1)!.get("offset")).toBe("20");
     expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
+  });
+
+  it("keeps the current page while typing and only goes back to the first page when the debounced query changes", async () => {
+    const requests = listReplies((params) => page([member(Number(params.get("offset")) + 1)], 45, Number(params.get("offset"))));
+    await renderWithProviders(<UsersPage role="MEMBER" />);
+    const actor = userEvent.setup();
+    await screen.findByText("Member 1");
+    await actor.click(screen.getByRole("button", { name: "Next page" }));
+    await screen.findByText("Member 21");
+    const before = requests.length;
+    await actor.type(screen.getByLabelText("Search"), "ana");
+
+    expect(requests).toHaveLength(before);
+    await waitFor(() => expect(requests.at(-1)!.get("q")).toBe("ana"));
+    expect(requests.at(-1)!.get("offset")).toBe("0");
+    expect(requests.slice(before).every((params) => params.get("q") === "ana")).toBe(true);
+  });
+
+  it("clamps to the last page when the current page comes back empty while the total is positive", async () => {
+    const requests = listReplies((params) => {
+      const offset = Number(params.get("offset"));
+      return offset >= 20 ? page([], 20, offset) : page([member(offset + 1)], 45, offset);
+    });
+    await renderWithProviders(<UsersPage role="MEMBER" />);
+    const actor = userEvent.setup();
+    await screen.findByText("Member 1");
+    await actor.click(screen.getByRole("button", { name: "Next page" }));
+
+    await waitFor(() => expect(requests.at(-1)!.get("offset")).toBe("0"));
+    expect(await screen.findByText("Member 1")).toBeInTheDocument();
+    expect(screen.queryByText("No members yet.")).not.toBeInTheDocument();
+  });
+
+  it("clamps to the page that holds the last row while the clamped page is still loading", async () => {
+    let total = 65;
+    let slow = false;
+    const requests = listReplies(async (params) => {
+      const offset = Number(params.get("offset"));
+      if (slow && offset === 40) await delay(150);
+      return offset >= total ? page([], total, offset) : page([member(offset + 1)], total, offset);
+    });
+    const { queryClient } = await renderWithProviders(<UsersPage role="MEMBER" />);
+    const actor = userEvent.setup();
+    await screen.findByText("Member 1");
+    for (const next of ["Member 21", "Member 41", "Member 61"]) {
+      await actor.click(screen.getByRole("button", { name: "Next page" }));
+      await screen.findByText(next);
+    }
+    total = 45;
+    slow = true;
+    queryClient.removeQueries({ predicate: (query) => (query.queryKey[1] as { offset?: number }).offset !== 60 });
+    const before = requests.length;
+    await queryClient.invalidateQueries();
+
+    expect(await screen.findByText("Member 41")).toBeInTheDocument();
+    expect(requests.slice(before).map((params) => params.get("offset"))).toEqual(["60", "40"]);
   });
 
   it("shows a translated error with a retry", async () => {

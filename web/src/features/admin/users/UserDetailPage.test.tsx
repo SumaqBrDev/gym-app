@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { Route, Routes } from "react-router";
+import { Link, Route, Routes } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { configureApi } from "../../../shared/api/mutator";
 import { renderWithProviders } from "../../../test/renderWithProviders";
@@ -28,7 +28,7 @@ beforeEach(() => {
     m2: { id: "m2", role: "MEMBER", ...base, trainerId: null, membershipValidUntil: null },
   };
   getCalls = {};
-  server.use(http.get(`${BASE}/users/:id`, ({ params }) => {
+  server.use(http.get(`${BASE}/members/:id/programs`, () => HttpResponse.json({ items: [] })), http.get(`${BASE}/users`, () => HttpResponse.json({ items: [], total: 0, limit: 100, offset: 0 })), http.get(`${BASE}/users/:id`, ({ params }) => {
     const id = String(params.id);
     getCalls[id] = (getCalls[id] ?? 0) + 1;
     return users[id] ? HttpResponse.json(users[id]) : problem(404, "NOT_FOUND");
@@ -52,7 +52,7 @@ describe("UserDetailPage", () => {
     expect(screen.getByText("bea")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Must change password").nextElementSibling).toHaveTextContent("Yes");
-    expect(await screen.findByText("Tom Ruiz")).toBeInTheDocument();
+    expect(await screen.findByText("Tom Ruiz", { selector: "dd" })).toBeInTheDocument();
     expect(screen.getByText("Jan 31, 2027")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to members" })).toHaveAttribute("href", "/admin/members");
   });
@@ -62,6 +62,19 @@ describe("UserDetailPage", () => {
 
     expect(await screen.findByText("Not assigned")).toBeInTheDocument();
     expect(screen.getByText("Membership valid until").nextElementSibling).toHaveTextContent("Not set");
+  });
+
+  it("lists the member's programs on their detail but not on a trainer's", async () => {
+    server.use(http.get(`${BASE}/members/m1/programs`, () => HttpResponse.json({ items: [{ id: "p1", memberId: "m1", createdBy: null, source: "TRAINER", name: "Strength", daysPerWeek: 1, active: false, days: [] }] })));
+    await renderAt("/admin/members/m1");
+    expect(await screen.findByRole("link", { name: /^Strength/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Programs" })).toBeInTheDocument();
+  });
+
+  it("does not ask for programs on a trainer's detail", async () => {
+    await renderAt("/admin/trainers/t1");
+    await screen.findByRole("heading", { name: "Tom Ruiz" });
+    expect(screen.queryByRole("heading", { name: "Programs" })).not.toBeInTheDocument();
   });
 
   it("omits trainer and membership for a trainer", async () => {
@@ -120,6 +133,28 @@ describe("UserDetailPage", () => {
     expect(bodies).toEqual([{ displayName: "Beatriz Diaz" }]);
     expect(screen.getByLabelText("Display name")).toHaveValue("Beatriz Diaz");
     expect(screen.getByText("Name saved.")).toBeInTheDocument();
+  });
+
+  it("does not carry an unsaved name draft over to another user", async () => {
+    users.m2 = { ...users.m2!, displayName: "Carla Gil" };
+    await renderWithProviders(
+      <>
+        <Link to="/admin/members/m1">first member</Link>
+        <Link to="/admin/members/m2">other member</Link>
+        <Routes><Route path="/admin/members/:id" element={<UserDetailPage role="MEMBER" />} /></Routes>
+      </>,
+      { route: "/admin/members/m1" },
+    );
+    const actor = userEvent.setup();
+    await screen.findByRole("heading", { name: "Bea Diaz" });
+    await actor.click(screen.getByRole("link", { name: "other member" }));
+    await screen.findByRole("heading", { name: "Carla Gil" });
+    await actor.click(screen.getByRole("link", { name: "first member" }));
+    await actor.type(await screen.findByLabelText("Display name"), " draft");
+    await actor.click(screen.getByRole("link", { name: "other member" }));
+
+    expect(await screen.findByRole("heading", { name: "Carla Gil" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Display name")).toHaveValue("Carla Gil");
   });
 
   it("rejects an empty display name without calling the API", async () => {
