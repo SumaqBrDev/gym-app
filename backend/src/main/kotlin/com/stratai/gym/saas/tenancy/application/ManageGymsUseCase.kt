@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.tenancy.application
 
+import com.stratai.gym.saas.media.api.MediaReader
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.GymStatusChanged
 import com.stratai.gym.saas.shared.Role
@@ -20,7 +21,13 @@ import org.springframework.transaction.annotation.Transactional
 data class CreateGymCommand(val code: String, val name: String, val language: String, val timezone: String, val validUntil: LocalDate)
 
 /** Fields to change; a null field stays as it is. The code is not editable. */
-data class UpdateGymCommand(val name: String? = null, val language: String? = null, val timezone: String? = null, val validUntil: LocalDate? = null)
+data class UpdateGymCommand(
+    val name: String? = null,
+    val language: String? = null,
+    val timezone: String? = null,
+    val validUntil: LocalDate? = null,
+    val logoMediaId: UUID? = null,
+)
 
 /**
  * The superadmin's gym management (tenant-management: Gym creation, Gym update, activation and validity).
@@ -38,6 +45,7 @@ class ManageGymsUseCase(
     private val gyms: GymRepository,
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
+    private val media: MediaReader,
 ) {
     fun create(command: CreateGymCommand): Gym {
         requireSuperadmin()
@@ -85,8 +93,10 @@ class ManageGymsUseCase(
                 language = command.language?.let(GymFields::language) ?: current.language,
                 timezone = command.timezone?.let(GymFields::timezone) ?: current.timezone,
                 validUntil = command.validUntil ?: current.validUntil,
+                logoMediaId = command.logoMediaId ?: current.logoMediaId,
             )
         }
+        command.logoMediaId?.let { media.requireLogoOf(id, it) }
         gyms.update(updated)
         if (command.timezone != null || command.validUntil != null) events.publishEvent(GymStatusChanged(id))
         return updated

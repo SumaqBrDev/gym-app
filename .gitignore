@@ -40,3 +40,6 @@ __pycache__/
 
 # CI scratch for oasdiff base contract
 .oasdiff/
+
+# Web: generated API client (rebuilt from contracts/ by npm hooks)
+web/src/shared/api/generated/

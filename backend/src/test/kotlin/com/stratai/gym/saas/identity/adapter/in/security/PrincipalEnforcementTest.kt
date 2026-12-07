@@ -10,6 +10,10 @@ import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserChanged
 import com.stratai.gym.saas.shared.UserId
+import com.stratai.gym.saas.training.adapter.`in`.web.MutableClock
+import com.stratai.gym.saas.training.adapter.`in`.web.MutableClockConfiguration
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -36,7 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate
  * password change). A request that passes the filter but matches no controller is a 404, which
  * is how these tests tell "allowed through" from "blocked".
  */
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, MutableClockConfiguration::class)
 @AutoConfigureMockMvc
 @SpringBootTest
 class PrincipalEnforcementTest @Autowired constructor(
@@ -45,6 +49,7 @@ class PrincipalEnforcementTest @Autowired constructor(
     private val jdbc: JdbcTemplate,
     private val tx: TransactionTemplate,
     private val events: ApplicationEventPublisher,
+    private val clock: MutableClock,
 ) {
     private val system = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
 
@@ -52,17 +57,20 @@ class PrincipalEnforcementTest @Autowired constructor(
 
     private fun <T> asSystem(block: () -> T): T? = TenantContextHolder.with(system) { tx.execute { block() } }
 
+    /** Today in the gym timezone from the same clock the app uses, never the DB session zone. */
+    private fun gymDate(timezone: String, offsetDays: Int): LocalDate = LocalDate.now(clock.withZone(ZoneId.of(timezone))).plusDays(offsetDays.toLong())
+
     private fun seedGym(status: String = "ACTIVE", validUntilOffsetDays: Int = 30, timezone: String = "UTC"): UUID =
         checkNotNull(
             asSystem {
                 jdbc.queryForObject(
                     "insert into gym (code, name, language, timezone, status, valid_until) " +
-                        "values (?, 'Gym', 'es', ?, ?, current_date + ?) returning id",
+                        "values (?, 'Gym', 'es', ?, ?, ?) returning id",
                     UUID::class.java,
                     unique("g"),
                     timezone,
                     status,
-                    validUntilOffsetDays,
+                    gymDate(timezone, validUntilOffsetDays),
                 )
             },
         )
@@ -90,10 +98,10 @@ class PrincipalEnforcementTest @Autowired constructor(
                 )
                 if (membershipOffsetDays != null) {
                     jdbc.update(
-                        "insert into member_profile (user_id, gym_id, membership_valid_until) values (?, ?, current_date + ?)",
+                        "insert into member_profile (user_id, gym_id, membership_valid_until) values (?, ?, ?)",
                         userId,
                         gym,
-                        membershipOffsetDays,
+                        gymDate(jdbc.queryForObject("select timezone from gym where id = ?", String::class.java, gym)!!, membershipOffsetDays),
                     )
                 }
                 userId
@@ -166,6 +174,14 @@ class PrincipalEnforcementTest @Autowired constructor(
     @Test
     fun `a member whose membership is current can write`() {
         val (sub) = seedUser(seedGym(), role = "MEMBER", membershipOffsetDays = 0)
+        call(sub, "POST", "/workouts").andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `a current member in a negative-offset gym can write late in the evening`() {
+        // 23:30 on 28 Feb in Sao Paulo is already 1 Mar in UTC (and in any DB session zone ahead of it).
+        clock.set("2027-03-01T02:30:00Z")
+        val (sub) = seedUser(seedGym(timezone = "America/Sao_Paulo"), role = "MEMBER", membershipOffsetDays = 0)
         call(sub, "POST", "/workouts").andExpect(status().isNotFound)
     }
 
