@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.core.analytics
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -40,6 +41,22 @@ class AnalyticsModuleTest {
         val params = Analytics::class.java.methods.single { it.name == "identify" }.parameterTypes.toList()
 
         assertTrue(params == listOf(String::class.java, String::class.java))
+    }
+
+    @Test
+    fun `the sdk is configured for explicit identify only with every automatic capture off`() {
+        val config = AnalyticsModule.config("phc_key", "https://eu.i.posthog.com")
+
+        assertEquals("https://eu.i.posthog.com", config.host)
+        assertFalse(config.captureScreenViews)
+        assertFalse(config.captureDeepLinks)
+        assertFalse(config.captureApplicationLifecycleEvents)
+        assertFalse(config.sessionReplay)
+        assertFalse(config.captureElementInteractions)
+        assertFalse(config.captureRageClicks)
+        assertFalse(config.captureDeadClicks)
+        assertFalse(config.capturePushNotificationSubscriptions)
+        assertFalse(config.capturePushNotificationOpened)
     }
 
     private class RecordingAnalytics : Analytics {
