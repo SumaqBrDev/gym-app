@@ -89,7 +89,8 @@ describe("CreateUserButton", () => {
     const { actor } = await openDialog("TRAINER");
     await fill(actor, "bea", "Bea");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("The identity service does not accept this username.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The identity service does not accept this username. Choose a different one.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("hyphens");
   });
 
   it("creates a trainer without a membership field", async () => {

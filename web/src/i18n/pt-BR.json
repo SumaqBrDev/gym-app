@@ -501,7 +501,7 @@
     "NETWORK": "Não conseguimos nos conectar. Verifique sua conexão e tente novamente.",
     "UNKNOWN": "Algo deu errado. Tente novamente mais tarde.",
     "USERNAME_TAKEN": "Este usuário já existe nesta academia.",
-    "USERNAME_REJECTED": "O serviço de identidade não aceita este usuário. Use apenas letras minúsculas, dígitos e hífens.",
+    "USERNAME_REJECTED": "O serviço de identidade não aceita este usuário. Escolha outro.",
     "IDEMPOTENCY_KEY_REUSED": "Esta chave de solicitação já foi usada com outros dados. Feche este diálogo e tente novamente.",
     "SERVICE_UNAVAILABLE": "O serviço está temporariamente indisponível. Tente novamente em instantes.",
     "TOO_MANY_PROGRAMS": "Este aluno já tem o máximo de programas de treinadores. Exclua um primeiro.",
