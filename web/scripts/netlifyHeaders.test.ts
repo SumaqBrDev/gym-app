@@ -126,15 +126,17 @@ describe("buildCsp", () => {
   const csp = buildCsp({ apiOrigin: "https://api.gym.example.com", clerkHost: "clerk.gym.example.com" });
   const directive = (name: string) => csp.split("; ").find((d) => d.startsWith(`${name} `)) ?? "";
 
-  it("allows Clerk, Turnstile, the API and R2 where the Caddy policy did", () => {
-    expect(directive("script-src")).toBe("script-src 'self' https://clerk.gym.example.com https://challenges.cloudflare.com");
+  it("allows Clerk, Clerk Protect, Turnstile, the API and R2", () => {
+    expect(directive("script-src")).toBe(
+      "script-src 'self' https://clerk.gym.example.com https://challenges.cloudflare.com https://*.protect.clerk.com",
+    );
     expect(directive("connect-src")).toBe(
-      "connect-src 'self' https://api.gym.example.com https://clerk.gym.example.com https://clerk-telemetry.com https://*.r2.cloudflarestorage.com",
+      "connect-src 'self' https://api.gym.example.com https://clerk.gym.example.com https://*.protect.clerk.com:* https://clerk-telemetry.com https://*.clerk-telemetry.com https://*.r2.cloudflarestorage.com",
     );
     expect(directive("img-src")).toBe("img-src 'self' data: blob: https://img.clerk.com https://*.r2.cloudflarestorage.com");
     expect(directive("media-src")).toBe("media-src 'self' blob: https://*.r2.cloudflarestorage.com");
     expect(directive("worker-src")).toBe("worker-src 'self' blob:");
-    expect(directive("frame-src")).toBe("frame-src https://challenges.cloudflare.com");
+    expect(directive("frame-src")).toBe("frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com");
   });
 
   it("locks down everything else", () => {
@@ -147,7 +149,7 @@ describe("buildCsp", () => {
 
   it("omits the API and Clerk sources when they are unknown", () => {
     const bare = buildCsp({ apiOrigin: null, clerkHost: null });
-    expect(bare).toContain("script-src 'self' https://challenges.cloudflare.com;");
+    expect(bare).toContain("script-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com;");
     expect(bare).not.toContain("null");
   });
 });
