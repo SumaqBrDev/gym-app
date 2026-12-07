@@ -13,7 +13,12 @@ const signOut = vi.hoisted(() => vi.fn());
 vi.mock("../auth/useSignOut", () => ({ useSignOut: () => signOut, clearSignOutReloadFlag: () => undefined }));
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+beforeAll(async () => {
+  server.listen({ onUnhandledFrame: "error" });
+  // The areas are lazy chunks: the first import transforms their whole module tree, which can outlast a findBy timeout when the
+  // machine is loaded. Loading them here, under the hook timeout, keeps that cost out of the assertions.
+  await Promise.all([import("../platform/PlatformHome"), import("../admin/AdminHome")]);
+}, 60_000);
 afterAll(() => server.close());
 beforeEach(() => {
   configureApi({ baseUrl: BASE, getToken: async () => "tok" });

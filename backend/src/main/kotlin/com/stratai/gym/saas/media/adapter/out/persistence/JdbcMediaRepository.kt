@@ -54,6 +54,8 @@ class JdbcMediaRepository(private val jdbc: JdbcTemplate) : MediaRepository {
     override fun deleteIfStale(id: UUID, status: MediaStatus, cutoff: Instant): Boolean =
         jdbc.update("delete from media_object where id = ? and status = ? and $STALE_SINCE < ?", id, status.name, Timestamp.from(cutoff)) == 1
 
+    override fun deleteById(id: UUID): Boolean = jdbc.update("delete from media_object where id = ?", id) == 1
+
     private fun ResultSet.toMedia() = MediaObject(
         id = getObject("id", UUID::class.java),
         gymId = getObject("gym_id", UUID::class.java)?.let(::GymId),

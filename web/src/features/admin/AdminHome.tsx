@@ -7,6 +7,7 @@ import { CreateExercisePage } from "./exercises/CreateExercisePage";
 import { ExerciseDetailPage } from "./exercises/ExerciseDetailPage";
 import { ExercisesPage } from "./exercises/ExercisesPage";
 import { CreateProgramPage } from "./programs/CreateProgramPage";
+import { EditProgramPage } from "./programs/EditProgramPage";
 import { ProgramViewPage } from "./programs/ProgramViewPage";
 import { SettingsPage } from "./SettingsPage";
 import { useSignedUrlRefreshOnError } from "../../shared/media/useSignedUrlRefreshOnError";
@@ -61,6 +62,7 @@ export default function AdminHome() {
           <Route path="members/:id" element={<UserDetailPage role="MEMBER" />} />
           <Route path="members/:id/programs/new" element={<CreateProgramPage />} />
           <Route path="members/:id/programs/:programId" element={<ProgramViewPage />} />
+          <Route path="members/:id/programs/:programId/edit" element={<EditProgramPage />} />
           <Route path="trainers" element={<UsersPage role="TRAINER" />} />
           <Route path="trainers/:id" element={<UserDetailPage role="TRAINER" />} />
           <Route path="exercises" element={<ExercisesPage />} />

@@ -70,7 +70,8 @@
       "tooShort": "The new password must have at least 8 characters.",
       "tooLong": "The new password must have at most 128 characters.",
       "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
-      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches."
+      "PASSWORD_REJECTED": "This password is not accepted. Choose a stronger one that has not appeared in data breaches.",
+      "TOO_MANY_PASSWORD_ATTEMPTS": "Too many attempts. Wait a few minutes and try again."
     }
   },
   "platform": {
@@ -159,11 +160,11 @@
       "title": "Create gym admin",
       "intro": "Creates the administrator account of {{name}}. A one-time password is generated.",
       "username": "Username",
-      "usernameHint": "3 to 30 lowercase letters, digits or dots.",
+      "usernameHint": "3 to 30 lowercase letters, digits or hyphens; no hyphen at the start or end.",
       "displayName": "Display name",
       "submit": "Create admin",
       "submitting": "Creating...",
-      "usernameInvalid": "Use 3 to 30 lowercase letters, digits or dots.",
+      "usernameInvalid": "Use 3 to 30 lowercase letters, digits or hyphens, not starting or ending with a hyphen.",
       "displayNameRequired": "Enter a display name.",
       "createdTitle": "Admin created",
       "resetTitle": "New password generated",
@@ -308,8 +309,8 @@
       },
       "create": {
         "username": "Username",
-        "usernameHint": "3 to 30 lowercase letters, digits or dots.",
-        "usernameInvalid": "Use 3 to 30 lowercase letters, digits or dots.",
+        "usernameHint": "3 to 30 lowercase letters, digits or hyphens; no hyphen at the start or end.",
+        "usernameInvalid": "Use 3 to 30 lowercase letters, digits or hyphens, not starting or ending with a hyphen.",
         "displayName": "Display name",
         "displayNameRequired": "Enter a display name.",
         "membershipValidUntil": "Membership valid until",
@@ -434,7 +435,8 @@
         "back": "Back to member",
         "readOnly": "The member made this program, so it cannot be changed here.",
         "removed": "Removed from the catalog",
-        "unnamed": "Unnamed exercise"
+        "unnamed": "Unnamed exercise",
+        "edit": "Edit"
       },
       "new": "New program",
       "builder": {
@@ -469,7 +471,23 @@
           "repsInvalid": "Reps must be a whole number from 1 to 100."
         },
         "maybeCreated": "We lost the connection before confirming, so the program may have been created. Check the member's programs before trying again.",
-        "checkPrograms": "Check the member's programs"
+        "checkPrograms": "Check the member's programs",
+        "editTitle": "Edit program",
+        "save": "Save changes",
+        "staleNotice": "This program was updated elsewhere. Reload to see the latest version; your unsaved changes will be lost.",
+        "reload": "Reload",
+        "saveBlocked": "Saving is disabled until you reload the latest version, because saving replaces the whole program.",
+        "maybeNotSaved": "The program was not saved. Saving replaces the whole program, so it is safe to try again.",
+        "deletedNotice": "This program was deleted elsewhere, so it can no longer be saved. Go back to the member."
+      },
+      "delete": {
+        "button": "Delete program",
+        "title": "Delete program",
+        "intro": "Delete \"{{name}}\"? It will disappear from the member's programs. Its history is kept.",
+        "activeWarning": "The member follows this program, so they will have no active program after it is deleted.",
+        "confirm": "Delete",
+        "confirming": "Deleting...",
+        "gone": "This program was already deleted."
       }
     }
   },
@@ -483,6 +501,7 @@
     "NETWORK": "We could not connect. Check your connection and try again.",
     "UNKNOWN": "Something went wrong. Please try again later.",
     "USERNAME_TAKEN": "This username is already taken in this gym.",
+    "USERNAME_REJECTED": "The identity service does not accept this username. Choose a different one.",
     "IDEMPOTENCY_KEY_REUSED": "This request key was already used with different data. Close this dialog and try again.",
     "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment.",
     "TOO_MANY_PROGRAMS": "This member already has the maximum number of programs from trainers. Delete one first.",
