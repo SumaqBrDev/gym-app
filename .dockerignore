@@ -1,0 +1,18 @@
+# Root-context builds (infra/Dockerfile.caddy) need only web/ and contracts/.
+.git/
+.github/
+.codegraph/
+.atl/
+android/
+backend/
+openspec/
+proto/
+infra/
+**/node_modules/
+**/dist/
+**/build/
+**/.gradle/
+**/.kotlin/
+**/.env
+**/.env.*
+web/src/shared/api/generated/

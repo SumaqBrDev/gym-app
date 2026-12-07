@@ -18,7 +18,7 @@ Set them in a local `.env.local` (never committed).
 
 | Variable | Purpose |
 |----------|---------|
-| `VITE_API_BASE_URL` | Backend base URL, for example `http://localhost:8080`. Empty means same origin (production, behind Caddy). |
+| `VITE_API_BASE_URL` | Backend base URL, for example `http://localhost:8080`. Empty means same origin. Production builds set it to `https://<API_DOMAIN>`: the API has its own host (see `infra/DEPLOY.md`). |
 | `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (required: the app throws a clear error at startup without it). |
 
 ## API client (orval)

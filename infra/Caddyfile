@@ -1,0 +1,53 @@
+# Production reverse proxy. Two sites, TLS is automatic (Let's Encrypt) once both names resolve to this host:
+#   {$APP_DOMAIN}  the web app (static files built into the image, SPA fallback)
+#   {$API_DOMAIN}  the REST API, proxied to the backend (the Android app and the web app call it)
+# The API is on its own host, not a /api prefix: the generated clients (web fetch, Retrofit) address operations by
+# absolute path (/me, /platform/gyms, ...), and Retrofit drops a base-URL path prefix for such paths.
+# Required environment (see infra/compose.prod.yml): APP_DOMAIN, API_DOMAIN, CLERK_FRONTEND_API.
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		# Clerk (see infra/DEPLOY.md): its JS comes from the Frontend API host, Cloudflare Turnstile may frame a
+		# challenge, avatars come from img.clerk.com. Media is read and uploaded through signed R2 URLs.
+		Content-Security-Policy "default-src 'self'; script-src 'self' {$CLERK_FRONTEND_API} https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.clerk.com https://*.r2.cloudflarestorage.com; media-src 'self' blob: https://*.r2.cloudflarestorage.com; font-src 'self' data:; connect-src 'self' https://{$API_DOMAIN} {$CLERK_FRONTEND_API} https://clerk-telemetry.com https://*.r2.cloudflarestorage.com; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
+
+	root * /srv
+
+	# Hashed build assets never change; the HTML shell must always be revalidated.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@shell not path /assets/*
+	header @shell Cache-Control "no-cache"
+
+	# Single page app: any path that is not a file serves the shell.
+	try_files {path} /index.html
+	file_server
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		# JSON only: nothing here may be rendered or framed.
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+	}
+
+	# The actuator health endpoint is for the container healthcheck on the internal network, not the internet.
+	@actuator path /actuator /actuator/*
+	respond @actuator 404
+
+	reverse_proxy backend:8080 {
+		health_uri /actuator/health
+		health_interval 10s
+	}
+}
