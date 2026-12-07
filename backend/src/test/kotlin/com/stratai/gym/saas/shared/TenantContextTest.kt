@@ -43,4 +43,14 @@ class TenantContextTest {
         runCatching { TenantContextHolder.with(TenantContext(gym, user, Role.MEMBER)) { error("boom") } }
         assertNull(TenantContextHolder.get())
     }
+
+    @Test
+    fun `holder restores the previous context when a nested block throws`() {
+        val outer = TenantContext(gym, user, Role.MEMBER)
+        TenantContextHolder.with(outer) {
+            runCatching { TenantContextHolder.with(TenantContext(gym, user, Role.GYM_ADMIN)) { error("boom") } }
+            assertEquals(outer, TenantContextHolder.require())
+        }
+        assertNull(TenantContextHolder.get())
+    }
 }
