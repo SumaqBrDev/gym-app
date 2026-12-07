@@ -137,7 +137,7 @@ class ExerciseGalleryEndpointsTest @Autowired constructor(
             ids(seedMedia(null, status = "PENDING")), ids(seedMedia(null, purpose = "GYM_LOGO")), ids(UUID.randomUUID()),
             ids(good, another, seedMedia(null), seedMedia(null)), // four
             ids(good, good), // duplicate
-            """{"mediaIds":null}""", """{}""", """{"mediaIds":[],"extra":1}""", """{"mediaIds":["nope"]}""", "not json",
+            """{"mediaIds":null}""", """{"mediaIds":[null]}""", """{}""", """{"mediaIds":[],"extra":1}""", """{"mediaIds":["nope"]}""", "not json",
         ).forEach { body -> call(superadmin, HttpMethod.PUT, "/platform/exercises/$exercise/images", body).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED")) }
 
         assertEquals(listOf(good.toString()), read(superadmin, "/platform/exercises?limit=100")["items"].single { it["id"].asString() == exercise.toString() }["images"].values().map { it["mediaId"].asString() })
@@ -183,7 +183,7 @@ class ExerciseGalleryEndpointsTest @Autowired constructor(
         listOf(
             ids(seedMedia(null)), ids(seedMedia(seedGym())), ids(seedMedia(gym, "video/mp4")), ids(seedMedia(gym, "image/gif")),
             ids(seedMedia(gym, status = "PENDING")), ids(seedMedia(gym, purpose = "AVATAR")),
-            ids(own, seedMedia(gym), seedMedia(gym), seedMedia(gym)), ids(own, own), """{"mediaIds":[],"x":1}""",
+            ids(own, seedMedia(gym), seedMedia(gym), seedMedia(gym)), ids(own, own), """{"mediaIds":[null]}""", """{"mediaIds":[],"x":1}""",
         ).forEach { call(admin, HttpMethod.PUT, "/exercises/$id/images", it).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED")) }
         assertEquals(0, read(admin, "/exercises/$id")["images"].size())
     }
@@ -205,5 +205,23 @@ class ExerciseGalleryEndpointsTest @Autowired constructor(
         call(admin, HttpMethod.PUT, "/exercises/${UUID.randomUUID()}/images", ids(media)).andExpect(status().isNotFound)
         mvc.perform(request(HttpMethod.PUT, "/exercises/$own/images").contentType(MediaType.APPLICATION_JSON).content(ids(media))).andExpect(status().isUnauthorized)
         assertEquals(0, read(admin, "/exercises/$own")["images"].size())
+    }
+
+    @Test
+    fun `a gym never reads the images or URLs of another gym's custom exercise`() {
+        val gymA = seedGym()
+        val gymB = seedGym()
+        val adminB = seedUser(gymB, "GYM_ADMIN")
+        val foreign = createCustom(adminB, "Zzz secret")
+        val secretMedia = seedMedia(gymB)
+        call(adminB, HttpMethod.PUT, "/exercises/$foreign/images", ids(secretMedia)).andExpect(status().isOk)
+
+        val adminA = seedUser(gymA, "GYM_ADMIN")
+        val listing = call(adminA, HttpMethod.GET, "/exercises?q=Zzz&limit=100").andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue("Zzz secret" !in listing && secretMedia.toString() !in listing, "the list leaks nothing of gym B")
+        val direct = call(adminA, HttpMethod.GET, "/exercises/$foreign").andExpect(status().isNotFound).andReturn().response.contentAsString
+        assertTrue(secretMedia.toString() !in direct && "images" !in direct && "http" !in direct, "the 404 carries no gallery")
+        call(seedUser(gymA, "MEMBER"), HttpMethod.GET, "/exercises/$foreign").andExpect(status().isNotFound)
+        assertEquals(1, read(adminB, "/exercises/$foreign")["images"].size(), "the owner still reads it")
     }
 }
