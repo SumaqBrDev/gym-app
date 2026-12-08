@@ -2,6 +2,7 @@ package com.stratai.gym.saas
 
 import com.stratai.gym.saas.shared.BootstrapCleanupException
 import com.stratai.gym.saas.shared.CommandRefusedException
+import com.stratai.gym.saas.shared.ConnectionDetailsRedactor
 import kotlin.system.exitProcess
 import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
@@ -64,10 +65,46 @@ internal fun importExerciseImagesDefaults(): Map<String, String> = mapOf(
     "identity.reconciler.enabled" to "false",
     "media.cleanup.enabled" to "false",
     "server.port" to "0",
+    // Spring Boot, its failure analysis and the connection pool log a startup failure with its whole cause chain, and
+    // pgjdbc puts the host string (`user:password@host` for a malformed DB_URL) in those messages. The command prints
+    // its own message instead, so these stay silent.
+    "logging.level.org.springframework.boot.SpringApplication" to "OFF",
+    "logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter" to "OFF",
+    // The application context logs the failed refresh, with the cause message, as a warning.
+    "logging.level.org.springframework.context" to "OFF",
+    "logging.level.org.springframework.boot.web.server.servlet.context" to "OFF",
+    "logging.level.com.zaxxer.hikari" to "OFF",
 )
+
+/** The refusal to print when [dbUrl] carries credentials, or null when it does not. It never repeats the URL. */
+internal fun embeddedCredentialsMessage(dbUrl: String?): String? = embeddedCredentialsMessage(listOf(dbUrl))
+
+/** The refusal to print when any of [urls] carries credentials, or null when none does. It never repeats a URL. */
+internal fun embeddedCredentialsMessage(urls: Collection<String?>): String? =
+    if (urls.any { ConnectionDetailsRedactor.hasEmbeddedCredentials(it) }) {
+        "Exercise image import refused: the database URL must not embed credentials (user:password@ or password=). " +
+            "Put them in DB_OWNER_USER and DB_OWNER_PASSWORD."
+    } else {
+        null
+    }
+
+private val databaseUrlKeys = listOf("DB_URL", "SPRING_DATASOURCE_URL", "SPRING_FLYWAY_URL", "spring.datasource.url", "spring.flyway.url")
+
+/** Every database URL the command would use: the environment, system properties and `--key=value` arguments. */
+internal fun configuredDatabaseUrls(args: Array<String>, env: Map<String, String>, properties: Map<String, String>): List<String> {
+    val fromArgs = args.mapNotNull { arg ->
+        databaseUrlKeys.firstOrNull { arg.startsWith("--$it=") }?.let { arg.substringAfter("=") }
+    }
+    return databaseUrlKeys.mapNotNull { env[it] } + databaseUrlKeys.mapNotNull { properties[it] } + fromArgs
+}
 
 /** Starts the application only to run the image import and exits with the runner's code; 1 when it cannot start. The flag stays in the arguments: the runner requires it. */
 private fun importExerciseImages(args: Array<String>): Int {
+    val systemProperties = System.getProperties().stringPropertyNames().associateWith { System.getProperty(it) }
+    embeddedCredentialsMessage(configuredDatabaseUrls(args, System.getenv(), systemProperties))?.let {
+        System.err.println(it)
+        return 1
+    }
     val application = SpringApplication(BackendApplication::class.java).apply { applyImportCommandSettings(this) }
     return try {
         SpringApplication.exit(application.run(*args))
@@ -80,7 +117,7 @@ private fun importExerciseImages(args: Array<String>): Int {
 /** What the image import prints when it cannot run: a refusal written to be shown, else the exception class only (a startup failure can carry connection details). */
 internal fun importFailureMessage(e: Throwable): String {
     val refusal = generateSequence(e) { it.cause }.filterIsInstance<CommandRefusedException>().firstOrNull()
-    return if (refusal != null) "Exercise image import refused: ${refusal.message}" else "Exercise image import failed: ${e.javaClass.simpleName}"
+    return if (refusal != null) "Exercise image import refused: ${ConnectionDetailsRedactor.redact(refusal.message.orEmpty())}" else "Exercise image import failed: ${e.javaClass.simpleName}"
 }
 
 /**
@@ -116,5 +153,7 @@ internal class ImportCommandSettingsInitializer : ApplicationContextInitializer<
 }
 
 internal fun applyImportCommandSettings(application: SpringApplication) {
+    // The logger levels are read when the environment is prepared, before any initializer runs, so they also go in as defaults.
+    application.setDefaultProperties(importExerciseImagesDefaults())
     application.addInitializers(ImportCommandSettingsInitializer())
 }
