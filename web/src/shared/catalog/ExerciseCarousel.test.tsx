@@ -25,7 +25,7 @@ describe("ExerciseCarousel", () => {
   it("shows the first step with a localized alt text and the position", async () => {
     await renderWithProviders(<ExerciseCarousel name="Bench press" images={three} queryKey={KEY} />);
 
-    expect(screen.getByRole("region", { roledescription: "carousel", name: "Bench press images" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Bench press images" })).toHaveAttribute("aria-roledescription", "carousel");
     expect(screen.getByRole("img", { name: "Bench press, step 1 of 3: Start" })).toHaveAttribute("src", "https://cdn.test/1.png?sig=1");
     expect(screen.getByText("Start, 1 of 3")).toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(1);
@@ -50,7 +50,7 @@ describe("ExerciseCarousel", () => {
   it("moves with the arrow keys and stops at the ends", async () => {
     const user = userEvent.setup();
     await renderWithProviders(<ExerciseCarousel name="Bench press" images={three} queryKey={KEY} />);
-    screen.getByRole("region", { roledescription: "carousel" }).focus();
+    screen.getByRole("region", { name: "Bench press images" }).focus();
 
     await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
     expect(screen.getByRole("img", { name: /step 3 of 3/ })).toBeInTheDocument();
@@ -124,7 +124,8 @@ describe("ExerciseCarousel", () => {
     fireEvent.error(img);
     fireEvent.error(img);
     expect(screen.queryByRole("img", { name: /step 1 of 3/ })).not.toBeInTheDocument();
-    const slide = screen.getByRole("group", { roledescription: "slide" });
+    const slide = screen.getByRole("group", { name: "Image 1 of 3" });
+    expect(slide).toHaveAttribute("aria-roledescription", "slide");
     expect(within(slide).getByText("This image could not be loaded.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next image" }));
     expect(screen.getByRole("img", { name: /step 2 of 3/ })).toBeInTheDocument();
