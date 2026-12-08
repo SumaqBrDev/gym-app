@@ -13,7 +13,7 @@ export function Button({ variant = "primary", className = "", ...props }: Readon
   return (
     <button
       {...props}
-      className={`min-h-12 rounded-md px-gutter-md text-body-md font-label disabled:opacity-60 ${tone} ${className}`}
+      className={`min-h-12 rounded-md px-gutter-md text-body-md font-label disabled:opacity-60 aria-disabled:opacity-60 ${tone} ${className}`}
     />
   );
 }

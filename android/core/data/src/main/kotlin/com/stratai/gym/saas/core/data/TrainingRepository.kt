@@ -82,7 +82,7 @@ private fun ApiWorkoutDay.toDomain() = WorkoutDay(
     scheduledDate = scheduledDate,
     label = label,
     attended = attended,
-    exercises = exercises.map { WorkoutExercise(it.programExerciseId.toString(), it.name, it.sets, it.reps, it.completed) },
+    exercises = exercises.map { WorkoutExercise(it.programExerciseId.toString(), it.name, it.sets, it.reps, it.completed, it.exerciseId.toString()) },
 )
 
 internal fun ApiProgram.toDomain() = Program(

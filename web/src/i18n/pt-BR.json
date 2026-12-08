@@ -548,6 +548,40 @@
     "media": {
       "none": "Sem mídia.",
       "noCaptions": "Este vídeo não tem legendas."
+    },
+    "carousel": {
+      "label": "Imagens de {{name}}",
+      "slide": "Imagem {{position}} de {{total}}",
+      "previous": "Imagem anterior",
+      "next": "Próxima imagem",
+      "position": "{{label}}, {{position}} de {{total}}",
+      "step": "{{name}}, passo {{position}} de {{total}}: {{label}}",
+      "unavailable": "Não foi possível carregar esta imagem.",
+      "labels": {
+        "start": "Início",
+        "key": "Movimento principal",
+        "end": "Final"
+      }
+    },
+    "gallery": {
+      "title": "Imagens",
+      "hint": "Até 3 imagens em ordem: início, movimento principal e final. PNG, JPEG ou WebP de até 5 MB.",
+      "empty": "Ainda não há imagens.",
+      "add": "Adicionar imagem",
+      "slot": "Imagem {{position}}",
+      "uploaded": "Nova imagem: {{name}}",
+      "moveUp": "Subir a imagem {{position}}",
+      "moveDown": "Descer a imagem {{position}}",
+      "remove": "Remover a imagem {{position}}",
+      "save": "Salvar imagens",
+      "saving": "Salvando...",
+      "saved": "Imagens salvas.",
+      "full": "A galeria já tem 3 imagens.",
+      "uploadInProgress": "Aguarde o fim do envio antes de salvar.",
+      "badType": "Somente imagens PNG, JPEG ou WebP são aceitas."
+    },
+    "description": {
+      "counter": "{{length}} / {{max}}"
     }
   }
 }

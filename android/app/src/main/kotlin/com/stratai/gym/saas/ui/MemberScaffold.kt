@@ -7,15 +7,18 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stratai.gym.saas.core.auth.Profile
 import com.stratai.gym.saas.core.i18n.R
 import com.stratai.gym.saas.feature.body.BodyScreen
+import com.stratai.gym.saas.feature.exercise.ExerciseDetailViewModel
 import com.stratai.gym.saas.feature.home.HomeScreen
 import com.stratai.gym.saas.feature.programs.ProgramsScreen
 import com.stratai.gym.saas.feature.progress.ProgressScreen
@@ -34,6 +37,15 @@ enum class MemberTab(val label: Int) {
 fun MemberScaffold(profile: Profile, onSignOut: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(MemberTab.HOME) }
     var showPrograms by rememberSaveable { mutableStateOf(false) }
+    // An exercise detail belongs to the tab that opened it: leaving the tab closes it (a rotation, which keeps the tab, does not).
+    val exercise = viewModel<ExerciseDetailViewModel>()
+    var shownTab by rememberSaveable { mutableStateOf(tab) }
+    LaunchedEffect(tab) {
+        if (shownTab != tab) {
+            exercise.close()
+            shownTab = tab
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         BrandBar(profile, onSignOut)
         Column(Modifier.weight(1f).fillMaxWidth()) {
