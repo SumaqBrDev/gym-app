@@ -26,6 +26,7 @@ export function ExerciseGallery({ exercise }: Readonly<{ exercise: Exercise }>) 
       images={images}
       pending={mutation.isPending}
       errorMessage={code ? t([`errors.${code}`, "errors.UNKNOWN"]) : null}
+      onEdit={mutation.reset}
       onSave={(mediaIds) => mutation.mutate({ id: exercise.id, data: { mediaIds } })}
     />
   );

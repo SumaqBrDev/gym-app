@@ -19,6 +19,7 @@ export function PlatformExerciseGallery({ exercise }: Readonly<{ exercise: Platf
       images={images}
       pending={mutation.isPending}
       errorMessage={code ? t([`errors.${code}`, "errors.UNKNOWN"]) : null}
+      onEdit={mutation.reset}
       onSave={(mediaIds) => mutation.mutate({ id: exercise.id, data: { mediaIds } })}
     />
   );

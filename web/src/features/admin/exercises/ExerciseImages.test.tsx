@@ -84,4 +84,32 @@ describe("exercise images in the gym catalog", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
+
+  it("clears a stale save error as soon as the draft changes", async () => {
+    show(exercise());
+    server.use(http.put(`${BASE}/exercises/e1/images`, () => HttpResponse.json({ code: "VALIDATION_FAILED", title: "x", status: 400 }, { status: 400 })));
+    const user = userEvent.setup();
+    await renderDetail();
+    await user.click(await screen.findByRole("button", { name: "Remove image 1" }));
+    await user.click(screen.getByRole("button", { name: "Save images" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Move image 1 up" }));
+    await user.click(screen.getByRole("button", { name: "Remove image 1" }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("sends the gallery once when Save is double-clicked", async () => {
+    let puts = 0;
+    show(exercise());
+    server.use(http.put(`${BASE}/exercises/e1/images`, async () => { puts += 1; await new Promise((resolve) => setTimeout(resolve, 80)); return HttpResponse.json(exercise({ images: [image(2)] })); }));
+    const user = userEvent.setup();
+    await renderDetail();
+    await user.click(await screen.findByRole("button", { name: "Remove image 1" }));
+
+    await user.dblClick(screen.getByRole("button", { name: "Save images" }));
+
+    await waitFor(() => expect(puts).toBe(1));
+  });
 });
