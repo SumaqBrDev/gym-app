@@ -73,7 +73,7 @@ Strict TDD: in every group, RED (failing test) precedes GREEN (implementation), 
 
 ## PR 6: Android
 
-- [ ] 6.1 RED: `CatalogRepository.exercise(id)` tests with MockWebServer (404 -> NotFound).
-- [ ] 6.2 RED/GREEN: `ExerciseDetailViewModel` tests (open, close, refreshOnce).
-- [ ] 6.3 GREEN: `ExerciseDetailScreen` (pager, buttons, step text, dots, semantics, paragraphs).
-- [ ] 6.4 Wire overlay and BackHandler in `TrainingScreen`, `MyProgramsScreen`, `MemberDetailScreen`; thumbnail in list.
+- [x] 6.1 RED: `CatalogRepository.exercise(id)` tests with MockWebServer (404 -> NotFound).
+- [x] 6.2 RED/GREEN: `ExerciseDetailViewModel` tests (open, close, refreshOnce).
+- [x] 6.3 GREEN: `ExerciseDetailScreen` (pager, buttons, step text, dots, semantics, paragraphs).
+- [x] 6.4 Wire overlay and BackHandler in `TrainingScreen`, `MyProgramsScreen`, `MemberDetailScreen`; thumbnail in list.
