@@ -76,6 +76,7 @@ export function PlatformExerciseForm({ initial, submitLabel, pending, error, onS
             <div className="flex flex-col gap-gutter-xs">
               <label htmlFor={descriptionId} className="text-body-sm font-label text-light-on-surface">{t("platform.exercises.form.description")}</label>
               <textarea id={descriptionId} value={translations[language].description} maxLength={MAX_DESCRIPTION_LENGTH} rows={3} aria-invalid={descriptionError ? true : undefined} aria-describedby={descriptionError ? `${descriptionId}-error` : undefined} onChange={(event) => setField(language, "description", event.target.value)} className="rounded-md border border-light-outline bg-light-surface-container-lowest p-gutter-sm text-body-md text-light-on-surface focus:outline-2 focus:outline-light-primary" />
+              <p className="text-body-sm text-light-on-surface-variant">{t("catalog.description.counter", { length: translations[language].description.length, max: MAX_DESCRIPTION_LENGTH })}</p>
               {descriptionError ? <p id={`${descriptionId}-error`} role="alert" className="text-body-sm text-light-error">{t("platform.exercises.form.descriptionRequired")}</p> : null}
             </div>
           </fieldset>

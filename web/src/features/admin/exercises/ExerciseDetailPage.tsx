@@ -3,12 +3,15 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
 import { getGetExerciseQueryKey, useGetExercise } from "../../../shared/api/generated/catalog/catalog";
+import { ExerciseCarousel } from "../../../shared/catalog/ExerciseCarousel";
+import { ExerciseDescription } from "../../../shared/catalog/ExerciseDescription";
 import { ExerciseMedia } from "../../../shared/catalog/ExerciseMedia";
 import { equipmentKey, muscleGroupKey } from "../../../shared/catalog/labels";
 import { useSignedUrlRefreshOnError } from "../../../shared/media/useSignedUrlRefreshOnError";
 import { Button } from "../../../shared/ui/Button";
 import { DeleteExerciseButton } from "./DeleteExerciseButton";
 import { EditExercise } from "./EditExercise";
+import { ExerciseGallery } from "./ExerciseGallery";
 
 /** `/admin/exercises/:id`: one exercise with its media; global exercises are read-only. */
 export function ExerciseDetailPage() {
@@ -29,6 +32,7 @@ export function ExerciseDetailPage() {
     );
   }
   const global = exercise.scope === "GLOBAL";
+  const images = exercise.images ?? [];
   if (editing && !global) {
     return (
       <section className="flex flex-col gap-gutter-lg">
@@ -62,10 +66,12 @@ export function ExerciseDetailPage() {
         </div>
         <div className="flex flex-col gap-gutter-xs md:col-span-2">
           <dt className="text-body-sm text-light-on-surface-variant">{t("admin.exercises.description")}</dt>
-          <dd className="whitespace-pre-line text-body-md text-light-on-surface">{exercise.description || t("admin.exercises.noDescription")}</dd>
+          <dd>{exercise.description?.trim() ? <ExerciseDescription text={exercise.description} /> : <span className="text-body-md text-light-on-surface">{t("admin.exercises.noDescription")}</span>}</dd>
         </div>
       </dl>
-      <ExerciseMedia name={exercise.name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={media.onError} onLoad={media.onLoad} />
+      <ExerciseCarousel key={exercise.id} name={exercise.name} images={images} queryKey={getGetExerciseQueryKey(id)} />
+      {images.length === 0 || exercise.mediaUrl ? <ExerciseMedia name={exercise.name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={media.onError} onLoad={media.onLoad} /> : null}
+      {global ? null : <ExerciseGallery exercise={exercise} />}
     </section>
   );
 }

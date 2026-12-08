@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.stratai.gym.saas.core.data.DataResult
+import com.stratai.gym.saas.core.data.CatalogRepository
 import com.stratai.gym.saas.core.data.DayState
 import com.stratai.gym.saas.core.data.FailureReason
 import com.stratai.gym.saas.core.data.MembershipStatus
@@ -15,6 +16,7 @@ import com.stratai.gym.saas.core.data.Today
 import com.stratai.gym.saas.core.data.TrainingRepository
 import com.stratai.gym.saas.core.data.WorkoutDay
 import com.stratai.gym.saas.core.data.WorkoutExercise
+import com.stratai.gym.saas.feature.exercise.ExerciseDetailViewModel
 import com.stratai.gym.saas.feature.home.HomeStatus
 import com.stratai.gym.saas.feature.home.HomeViewModel
 import com.stratai.gym.saas.feature.training.TrainingViewModel
@@ -180,6 +182,33 @@ class MemberViewModelStoresTest {
         assertNull(homeB.state.value.today)
         assertNull(trainingB.state.value.today)
         assertNull(trainingB.state.value.program)
+    }
+
+    private fun exerciseFactory() = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = ExerciseDetailViewModel(
+            object : CatalogRepository {
+                override suspend fun exercise(exerciseId: String) = DataResult.Failure(FailureReason.NOT_FOUND)
+            },
+        ) as T
+    }
+
+    @Test
+    fun `an open exercise detail never reaches the next member and dies with sign-out`() {
+        val forA = exerciseFactory().of("a", ExerciseDetailViewModel::class.java)
+        forA.open("ex-1", "Secret custom lift")
+
+        val forB = exerciseFactory().of("b", ExerciseDetailViewModel::class.java)
+        stores.releaseRetired()
+
+        assertNotSame(forA, forB)
+        assertFalse("the previous member's detail is dropped", forA.state.value.open)
+        assertFalse(forB.state.value.open)
+        assertNull(forB.state.value.exerciseId)
+
+        forB.open("ex-2", "B lift")
+        stores.clear()
+        assertFalse("sign-out must close the detail", forB.state.value.open)
     }
 
     @Test

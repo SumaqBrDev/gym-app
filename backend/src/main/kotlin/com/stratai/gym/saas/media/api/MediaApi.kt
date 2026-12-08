@@ -62,3 +62,20 @@ interface MediaDiscarder {
      */
     fun discard(id: UUID, purpose: MediaPurpose, ownerUserId: UserId)
 }
+
+/** An import into the media store was refused or could not finish; [message] never contains a key, a URL or a secret. */
+@NamedInterface("api")
+class MediaImportException(message: String) : RuntimeException(message)
+
+/**
+ * Stores a file that the server itself holds (the operator's one-off import of exercise images) as a READY global media,
+ * without the presigned-URL round trip a client makes. Only a SUPERADMIN caller may import, and only a purpose it may
+ * upload globally; the type and size limits are the ones every upload of that purpose has. It runs outside any
+ * transaction and opens short ones itself, so no connection is held while the storage answers. A crash between the
+ * steps leaves a PENDING row that the cleanup of unused media reaps; nothing ever points at a half-written object.
+ */
+@NamedInterface("api")
+interface MediaImporter {
+    /** Stores [bytes] as a global media of [purpose] and [contentType] and returns its id once it is READY; throws [MediaImportException]. */
+    fun importGlobal(purpose: MediaPurpose, contentType: String, bytes: ByteArray): UUID
+}

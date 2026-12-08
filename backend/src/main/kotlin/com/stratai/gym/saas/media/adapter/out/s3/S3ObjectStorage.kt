@@ -10,6 +10,7 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
 import software.amazon.awssdk.core.checksums.RequestChecksumCalculation
 import software.amazon.awssdk.core.checksums.ResponseChecksumValidation
 import software.amazon.awssdk.core.exception.SdkException
+import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.S3Configuration
@@ -73,6 +74,16 @@ class S3ObjectStorage(
             null
         } catch (e: S3Exception) {
             if (e.statusCode() == NOT_FOUND) null else throw ObjectStorageUnavailableException(e)
+        } catch (e: SdkException) {
+            throw ObjectStorageUnavailableException(e)
+        }
+
+    override fun put(key: String, contentType: String, bytes: ByteArray): String? =
+        try {
+            client.putObject(
+                PutObjectRequest.builder().bucket(properties.bucket).key(key).contentType(contentType).build(),
+                RequestBody.fromBytes(bytes),
+            ).eTag()
         } catch (e: SdkException) {
             throw ObjectStorageUnavailableException(e)
         }
