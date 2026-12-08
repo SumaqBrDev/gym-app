@@ -31,7 +31,7 @@ class ImportCommandLoggingTest {
             assertFailsWith<RuntimeException> { application.run() }
         } finally {
             val logging = LoggingSystem.get(javaClass.classLoader)
-            listOf("org.springframework.context", "org.springframework.boot.web.servlet.context", "org.springframework.boot.SpringApplication", "org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter", "com.zaxxer.hikari")
+            listOf("org.springframework.context", "org.springframework.boot.web.server.servlet.context", "org.springframework.boot.SpringApplication", "org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter", "com.zaxxer.hikari")
                 .forEach { logging.setLogLevel(it, LogLevel.INFO) }
         }
 

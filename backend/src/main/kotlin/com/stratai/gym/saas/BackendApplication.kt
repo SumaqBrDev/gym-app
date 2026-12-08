@@ -72,7 +72,7 @@ internal fun importExerciseImagesDefaults(): Map<String, String> = mapOf(
     "logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter" to "OFF",
     // The application context logs the failed refresh, with the cause message, as a warning.
     "logging.level.org.springframework.context" to "OFF",
-    "logging.level.org.springframework.boot.web.servlet.context" to "OFF",
+    "logging.level.org.springframework.boot.web.server.servlet.context" to "OFF",
     "logging.level.com.zaxxer.hikari" to "OFF",
 )
 

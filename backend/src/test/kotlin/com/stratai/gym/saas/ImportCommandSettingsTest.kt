@@ -70,7 +70,7 @@ class ImportCommandSettingsTest {
             "logging.level.org.springframework.boot.SpringApplication",
             "logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter",
             "logging.level.org.springframework.context",
-            "logging.level.org.springframework.boot.web.servlet.context",
+            "logging.level.org.springframework.boot.web.server.servlet.context",
             "logging.level.com.zaxxer.hikari",
         ).forEach { assertEquals("OFF", defaults[it], it) }
     }
