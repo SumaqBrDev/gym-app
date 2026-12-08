@@ -63,6 +63,35 @@ class ImportCommandSettingsTest {
     }
 
     @Test
+    fun `the loggers that print a startup failure with its cause chain are silenced, so a URL in a cause never reaches the log`() {
+        val defaults = importExerciseImagesDefaults()
+
+        listOf(
+            "logging.level.org.springframework.boot.SpringApplication",
+            "logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter",
+            "logging.level.com.zaxxer.hikari",
+        ).forEach { assertEquals("OFF", defaults[it], it) }
+    }
+
+    @Test
+    fun `a refusal message is redacted before it is printed`() {
+        val message = importFailureMessage(CommandRefusedException("Could not reach jdbc:postgresql://owner:s3cret@host/db"))
+
+        assertFalse("s3cret" in message, message)
+    }
+
+    @Test
+    fun `a DB_URL that embeds the credentials is refused without echoing it`() {
+        val message = embeddedCredentialsMessage("jdbc:postgresql://owner:s3cret@host/db").orEmpty()
+
+        assertTrue(message.isNotEmpty())
+        assertFalse("s3cret" in message, message)
+        assertTrue("DB_OWNER_USER" in message && "DB_OWNER_PASSWORD" in message, message)
+        assertNull(embeddedCredentialsMessage("jdbc:postgresql://host:5432/db?sslmode=require"))
+        assertNull(embeddedCredentialsMessage(null))
+    }
+
+    @Test
     fun `asking for both one-off commands at once is refused`() {
         assertNotNull(conflictingCommandsMessage(arrayOf("--bootstrap-superadmin", "--import-exercise-images", "--dir=/x")))
         assertNull(conflictingCommandsMessage(arrayOf("--import-exercise-images", "--dir=/x")))

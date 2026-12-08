@@ -3,6 +3,7 @@ package com.stratai.gym.saas.catalog.adapter.`in`.cli
 import com.stratai.gym.saas.shared.CommandRefusedException
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.FlywayException
+import org.flywaydb.core.api.exception.FlywayValidateException
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy
 import org.springframework.context.annotation.Bean
@@ -17,11 +18,18 @@ class ValidateOnlyMigrationStrategy : FlywayMigrationStrategy {
     override fun migrate(flyway: Flyway) {
         try {
             flyway.validate()
-        } catch (e: FlywayException) {
+        } catch (e: FlywayValidateException) {
             throw CommandRefusedException(
                 "The database has pending or mismatched migrations; the import does not migrate. " +
                     "Build the image from the release production runs, or deploy the release first, and run the command again.",
                 e,
+            )
+        } catch (e: FlywayException) {
+            // Anything else Flyway reports here is the database being unreachable or refusing the login. The cause is not
+            // chained: its message can carry the JDBC URL and the credentials embedded in it.
+            throw CommandRefusedException(
+                "Could not connect to the database; check DB_URL, DB_OWNER_USER and DB_OWNER_PASSWORD. " +
+                    "The import did not touch the database.",
             )
         }
     }

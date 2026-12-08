@@ -2,6 +2,7 @@ package com.stratai.gym.saas
 
 import com.stratai.gym.saas.shared.BootstrapCleanupException
 import com.stratai.gym.saas.shared.CommandRefusedException
+import com.stratai.gym.saas.shared.ConnectionDetailsRedactor
 import kotlin.system.exitProcess
 import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
@@ -64,10 +65,29 @@ internal fun importExerciseImagesDefaults(): Map<String, String> = mapOf(
     "identity.reconciler.enabled" to "false",
     "media.cleanup.enabled" to "false",
     "server.port" to "0",
+    // Spring Boot, its failure analysis and the connection pool log a startup failure with its whole cause chain, and
+    // pgjdbc puts the host string (`user:password@host` for a malformed DB_URL) in those messages. The command prints
+    // its own message instead, so these stay silent.
+    "logging.level.org.springframework.boot.SpringApplication" to "OFF",
+    "logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter" to "OFF",
+    "logging.level.com.zaxxer.hikari" to "OFF",
 )
+
+/** The refusal to print when [dbUrl] carries credentials, or null when it does not. It never repeats the URL. */
+internal fun embeddedCredentialsMessage(dbUrl: String?): String? =
+    if (ConnectionDetailsRedactor.hasEmbeddedCredentials(dbUrl)) {
+        "Exercise image import refused: DB_URL must not embed credentials (user:password@ or password=). " +
+            "Put them in DB_OWNER_USER and DB_OWNER_PASSWORD."
+    } else {
+        null
+    }
 
 /** Starts the application only to run the image import and exits with the runner's code; 1 when it cannot start. The flag stays in the arguments: the runner requires it. */
 private fun importExerciseImages(args: Array<String>): Int {
+    embeddedCredentialsMessage(System.getenv("DB_URL"))?.let {
+        System.err.println(it)
+        return 1
+    }
     val application = SpringApplication(BackendApplication::class.java).apply { applyImportCommandSettings(this) }
     return try {
         SpringApplication.exit(application.run(*args))
@@ -80,7 +100,7 @@ private fun importExerciseImages(args: Array<String>): Int {
 /** What the image import prints when it cannot run: a refusal written to be shown, else the exception class only (a startup failure can carry connection details). */
 internal fun importFailureMessage(e: Throwable): String {
     val refusal = generateSequence(e) { it.cause }.filterIsInstance<CommandRefusedException>().firstOrNull()
-    return if (refusal != null) "Exercise image import refused: ${refusal.message}" else "Exercise image import failed: ${e.javaClass.simpleName}"
+    return if (refusal != null) "Exercise image import refused: ${ConnectionDetailsRedactor.redact(refusal.message.orEmpty())}" else "Exercise image import failed: ${e.javaClass.simpleName}"
 }
 
 /**
