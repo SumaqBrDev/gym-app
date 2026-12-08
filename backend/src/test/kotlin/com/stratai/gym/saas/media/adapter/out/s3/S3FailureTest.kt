@@ -34,4 +34,21 @@ class S3FailureTest {
 
         assertEquals("SdkClientException", S3Failure.detail(error))
     }
+
+    private fun withCode(code: String) =
+        S3Exception.builder().statusCode(400).awsErrorDetails(AwsErrorDetails.builder().errorCode(code).build()).build()
+
+    @Test
+    fun `an error code from the response body that is not a plain token falls back to the class name`() {
+        listOf("Bad\nCode", "\u001B[31mRed\u001B[0m", "A".repeat(65), "has space", "").forEach { code ->
+            assertEquals("S3Exception, status 400", S3Failure.detail(withCode(code)), "code <$code>")
+        }
+    }
+
+    @Test
+    fun `a plain error code of 64 characters is kept`() {
+        val code = "A".repeat(64)
+
+        assertEquals("$code, status 400", S3Failure.detail(withCode(code)))
+    }
 }

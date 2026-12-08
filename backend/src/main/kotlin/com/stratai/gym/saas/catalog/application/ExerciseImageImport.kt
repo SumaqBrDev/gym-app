@@ -11,7 +11,6 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.Locale
 import java.util.UUID
-import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Service
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
@@ -214,13 +213,10 @@ class ExerciseImageImportService(private val exercises: ManageGlobalExercisesUse
         }
         exercises.replaceImages(item.exerciseId, media)
         null
-    } catch (e: MediaImportException) {
-        e
-    } catch (e: ExerciseException) {
-        e
     } catch (e: IOException) {
         e
-    } catch (e: DataAccessException) {
+    } catch (e: RuntimeException) {
+        // Any other failure (an SDK or driver surprise) is this exercise failing, not the end of the run; Errors still propagate.
         e
     }
 

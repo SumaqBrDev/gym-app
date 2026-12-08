@@ -47,8 +47,11 @@ class ExerciseImageImportRecoveryTest @Autowired constructor(
         @Volatile
         var failAt: Int? = null
 
+        @Volatile
+        var failure: () -> RuntimeException = { ObjectStorageUnavailableException(RuntimeException("down")) }
+
         override fun put(key: String, contentType: String, bytes: ByteArray): String? {
-            if (puts.incrementAndGet() == failAt) throw ObjectStorageUnavailableException(RuntimeException("down"))
+            if (puts.incrementAndGet() == failAt) throw failure()
             return real.put(key, contentType, bytes)
         }
     }
@@ -122,5 +125,29 @@ class ExerciseImageImportRecoveryTest @Autowired constructor(
         assertTrue(second.succeeded, second.problems.toString())
         assertEquals(listOf(ImportOutcome.SKIPPED, ImportOutcome.IMPORTED), second.results.map { it.outcome })
         assertEquals(2, gallery(b).size)
+    }
+
+    @Test
+    fun `an unexpected runtime failure on one exercise is reported by class name and does not abort the run`() {
+        val (a, aEn) = seed()
+        val (b, bEn) = seed()
+        png("u1.png", 50)
+        png("u2.png", 60)
+        Files.writeString(dir.resolve("manifest.json"), """{"exercises":[{"en":"$aEn","images":["u1.png"]},{"en":"$bEn","images":["u2.png"]}]}""")
+        flaky.puts.set(0)
+        flaky.failAt = 1
+        flaky.failure = { IllegalStateException("secret https://user:pw@host") }
+
+        val report = try {
+            run()
+        } finally {
+            flaky.failAt = null
+            flaky.failure = { ObjectStorageUnavailableException(RuntimeException("down")) }
+        }
+
+        assertEquals(listOf(ImportOutcome.FAILED, ImportOutcome.IMPORTED), report.results.map { it.outcome })
+        assertEquals("IllegalStateException", report.results[0].reason)
+        assertEquals(emptyList(), gallery(a))
+        assertEquals(1, gallery(b).size)
     }
 }

@@ -154,4 +154,20 @@ class S3ObjectStorageTest {
             assertFailsWith<ObjectStorageUnavailableException> { it.head("gym/x/y/z") }
         }
     }
+
+    @Test
+    fun `every storage failure carries the safe detail of the S3 error and never its message`() {
+        S3ObjectStorage(S3Properties(S3TestStorage.endpoint, S3TestStorage.BUCKET, S3TestStorage.ACCESS_KEY, "a-wrong-secret-key-0123456789", "us-east-1")).use { wrong ->
+            val failures = listOf(
+                assertFailsWith<ObjectStorageUnavailableException> { wrong.put("global/x/y", "image/png", payload) },
+                assertFailsWith<ObjectStorageUnavailableException> { wrong.head("global/x/y") },
+                assertFailsWith<ObjectStorageUnavailableException> { wrong.delete("global/x/y") },
+            )
+
+            failures.forEach {
+                val detail = checkNotNull(it.detail)
+                assertTrue(Regex("""[A-Za-z0-9_.-]{1,64}, status 403""").matches(detail), detail)
+            }
+        }
+    }
 }

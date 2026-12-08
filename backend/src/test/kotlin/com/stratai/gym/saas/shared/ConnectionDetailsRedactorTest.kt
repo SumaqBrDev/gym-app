@@ -68,4 +68,28 @@ class ConnectionDetailsRedactorTest {
         assertFalse("ss@" in redacted || "p@" in redacted, redacted)
         assertTrue("db.example.com" in redacted, redacted)
     }
+
+    @Test
+    fun `signed URL parameters are masked`() {
+        val text = ConnectionDetailsRedactor.redact(
+            "PUT https://b.example.com/k?X-Amz-Credential=AKIAABCDEFGHIJKLMNOP%2F2026&X-Amz-Signature=deadbeef&AWSAccessKeyId=AKIA1234&Signature=abc%3D&X-Amz-Date=1",
+        )
+
+        listOf("deadbeef", "AKIAABCDEFGHIJKLMNOP", "AKIA1234", "abc%3D").forEach { assertFalse(it in text, text) }
+        assertTrue("X-Amz-Signature=***" in text && "X-Amz-Credential=***" in text && "AWSAccessKeyId=***" in text && "Signature=***" in text, text)
+        assertTrue("X-Amz-Date=1" in text, text)
+    }
+
+    @Test
+    fun `an AWS access key id on its own is masked`() {
+        val text = ConnectionDetailsRedactor.redact("The key AKIAIOSFODNN7EXAMPLE and ASIAIOSFODNN7EXAMPLE are invalid")
+
+        assertFalse("IOSFODNN7EXAMPLE" in text, text)
+        assertEquals("The key *** and *** are invalid", text)
+    }
+
+    @Test
+    fun `an existing mask is present for userinfo`() {
+        assertTrue("***@" in ConnectionDetailsRedactor.redact("jdbc:postgresql://u:p@h/db"))
+    }
 }

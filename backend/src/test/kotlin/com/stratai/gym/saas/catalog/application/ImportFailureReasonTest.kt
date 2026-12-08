@@ -6,6 +6,7 @@ import java.sql.SQLException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.jdbc.BadSqlGrammarException
 
@@ -55,5 +56,42 @@ class ImportFailureReasonTest {
     @Test
     fun `an exercise failure prints its own domain message`() {
         assertEquals("ExerciseException: an image is no longer available", ImportFailureReason.of(ExerciseException.Invalid("an image is no longer available")))
+    }
+
+    @Test
+    fun `control characters and newlines are stripped from every printed piece`() {
+        val error = MediaImportException("bad\nline\u001B[31m\u0007", null, "Code\r\nInjected: FAILED x")
+
+        val reason = ImportFailureReason.of(error)
+
+        assertFalse(reason.any { it.isISOControl() }, reason)
+    }
+
+    @Test
+    fun `the reason is capped at 200 characters`() {
+        val reason = ImportFailureReason.of(ExerciseException.Invalid("x".repeat(1000)))
+
+        assertEquals(200, reason.length)
+    }
+
+    @Test
+    fun `a signed URL in a message is masked with the mask present`() {
+        val reason = ImportFailureReason.of(MediaImportException("failed https://h/k?X-Amz-Signature=deadbeef&AWSAccessKeyId=AKIAIOSFODNN7EXAMPLE"))
+
+        assertFalse("deadbeef" in reason || "IOSFODNN7EXAMPLE" in reason, reason)
+        assertTrue("***" in reason, reason)
+    }
+
+    @Test
+    fun `the SQLState is found on a chained next exception`() {
+        val head = SQLException("outer", null as String?)
+        head.nextException = SQLException("inner", "08006")
+
+        assertEquals("DataAccessResourceFailureException (SQLState 08006)", ImportFailureReason.of(DataAccessResourceFailureException("x", head)))
+    }
+
+    @Test
+    fun `any other runtime failure prints its class name only`() {
+        assertEquals("IllegalStateException", ImportFailureReason.of(IllegalStateException("token=abc https://u:p@h")))
     }
 }
