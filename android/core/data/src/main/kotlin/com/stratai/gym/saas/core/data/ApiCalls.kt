@@ -17,13 +17,19 @@ internal suspend fun <A> MembershipStatus.send(memberId: String, write: Boolean,
     return result
 }
 
-/** Runs a call and classifies the answer, for callers that have no member whose membership could be judged. */
-internal suspend fun <A> call(request: suspend () -> Response<A>): DataResult<A?> = try {
+/**
+ * Runs a call and classifies the answer, for callers that have no member whose membership could be judged. A caller for
+ * which a 404 is an expected answer (a read of something that may be gone) passes [missingIsNotFound].
+ */
+internal suspend fun <A> call(request: suspend () -> Response<A>): DataResult<A?> = call(false, request)
+
+/** As above; with [missingIsNotFound] a 404 is [FailureReason.NOT_FOUND]. */
+internal suspend fun <A> call(missingIsNotFound: Boolean, request: suspend () -> Response<A>): DataResult<A?> = try {
     val response = request()
     if (response.isSuccessful) {
         DataResult.Success(response.body())
     } else {
-        DataResult.Failure(failureFor(response.code(), response.errorBody()?.string()))
+        DataResult.Failure(if (missingIsNotFound && response.code() == 404) FailureReason.NOT_FOUND else failureFor(response.code(), response.errorBody()?.string()))
     }
 } catch (_: IOException) {
     DataResult.Failure(FailureReason.NETWORK)

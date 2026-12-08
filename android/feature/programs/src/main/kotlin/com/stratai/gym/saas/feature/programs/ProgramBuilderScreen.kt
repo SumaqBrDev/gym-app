@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -49,6 +50,7 @@ import com.stratai.gym.saas.core.data.DraftExercise
 import com.stratai.gym.saas.core.data.DraftField
 import com.stratai.gym.saas.core.designsystem.Notice
 import com.stratai.gym.saas.core.i18n.R
+import com.stratai.gym.saas.feature.exercise.ExerciseThumbnail
 import com.stratai.gym.saas.core.i18n.Weekdays
 import java.util.Locale
 
@@ -251,7 +253,9 @@ private fun PickerDialog(picker: ExercisePicker, viewModel: ProgramBuilderViewMo
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     items(picker.results, key = { it.id }) { exercise ->
                         TextButton(onClick = { viewModel.pick(exercise) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(exercise.name, modifier = Modifier.fillMaxWidth())
+                            // Step 1 of the gallery, when the exercise has one; the name next to it already says what it is.
+                            exercise.thumbnail?.let { ExerciseThumbnail(it, Modifier.size(40.dp).padding(end = 8.dp)) }
+                            Text(exercise.name, modifier = Modifier.weight(1f))
                         }
                     }
                 }

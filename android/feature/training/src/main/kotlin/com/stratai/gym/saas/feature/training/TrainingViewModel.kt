@@ -192,7 +192,7 @@ class TrainingViewModel @Inject constructor(
                 refresh()
             }
             FailureReason.NETWORK, FailureReason.SERVER, FailureReason.OTHER, FailureReason.TOO_MANY_PENDING_UPLOADS, FailureReason.CONFLICT,
-            FailureReason.PAYLOAD_TOO_LARGE, FailureReason.BAD_REQUEST, FailureReason.UPLOAD_LINK_EXPIRED, FailureReason.TOO_MANY_PROGRAMS -> mutable.update { it.copy(message = TrainingMessage.LOG_FAILED) }
+            FailureReason.PAYLOAD_TOO_LARGE, FailureReason.BAD_REQUEST, FailureReason.UPLOAD_LINK_EXPIRED, FailureReason.TOO_MANY_PROGRAMS, FailureReason.NOT_FOUND -> mutable.update { it.copy(message = TrainingMessage.LOG_FAILED) }
         }
     }
 }
