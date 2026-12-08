@@ -172,4 +172,17 @@ class ExerciseImageImportServiceTest @Autowired constructor(
         Files.writeString(dir.resolve("manifest.json"), "{ nope")
         assertTrue(run().problems.single().contains("not valid JSON"))
     }
+
+    @Test
+    fun `a manifest that is a symbolic link or larger than 1 MB is refused`() {
+        Files.writeString(dir.resolve("real.json"), """{"exercises":[]}""")
+        val linked = runCatching { Files.createSymbolicLink(dir.resolve("manifest.json"), dir.resolve("real.json")) }
+        org.junit.jupiter.api.Assumptions.assumeTrue(linked.isSuccess, "this machine may not create symbolic links")
+
+        assertTrue(run().problems.single().contains("symbolic link"))
+
+        Files.delete(dir.resolve("manifest.json"))
+        Files.writeString(dir.resolve("manifest.json"), """{"exercises":[]}""" + " ".repeat(1024 * 1024 + 1))
+        assertTrue(run().problems.single().contains("larger than 1 MB"))
+    }
 }

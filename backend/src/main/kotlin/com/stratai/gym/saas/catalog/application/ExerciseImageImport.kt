@@ -7,6 +7,7 @@ import com.stratai.gym.saas.media.api.MediaImporter
 import com.stratai.gym.saas.media.api.MediaPurpose
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.Locale
 import java.util.UUID
@@ -58,6 +59,36 @@ class ImportManifest(val entries: List<ImportEntry>) {
     }
 }
 
+/** How the planner looks at a file; the disk in production, a fake in tests that need a symbolic link or a read that fails. */
+interface FileProbe {
+    fun isSymbolicLink(path: Path): Boolean
+
+    /** A regular file, not following a link. */
+    fun isRegularFile(path: Path): Boolean
+
+    fun size(path: Path): Long
+
+    /** The first [count] bytes of the file, fewer when it is shorter. */
+    fun head(path: Path, count: Int): ByteArray
+
+    object Disk : FileProbe {
+        override fun isSymbolicLink(path: Path) = Files.isSymbolicLink(path)
+
+        override fun isRegularFile(path: Path) = Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+
+        override fun size(path: Path) = Files.size(path)
+
+        override fun head(path: Path, count: Int): ByteArray = readUpTo(path, count.toLong())
+    }
+}
+
+/**
+ * At most [limit] bytes of the file, never following a link. A file that grew since it was checked is cut at [limit], so
+ * the caller can tell it is too large by the length alone and never loads an unbounded file.
+ */
+internal fun readUpTo(path: Path, limit: Long): ByteArray =
+    Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS).use { it.readNBytes(Math.toIntExact(limit + 1)) }
+
 class PlannedFile(val name: String, val path: Path, val contentType: String)
 
 class PlannedExercise(val en: String, val exerciseId: UUID, val files: List<PlannedFile>)
@@ -68,7 +99,7 @@ class ImportPlan(val items: List<PlannedExercise>, val problems: List<String>)
 /** Checks a whole import before any upload, collecting every problem so the operator fixes them in one pass. */
 object ImportPlanner {
     /** [exercisesByEnName] maps a lower-case English name to the ids of the active global exercises that have it. */
-    fun plan(manifest: ImportManifest, dir: Path, exercisesByEnName: Map<String, List<UUID>>): ImportPlan {
+    fun plan(manifest: ImportManifest, dir: Path, exercisesByEnName: Map<String, List<UUID>>, files: FileProbe = FileProbe.Disk): ImportPlan {
         val problems = mutableListOf<String>()
         val items = manifest.entries.mapNotNull { entry ->
             val ids = exercisesByEnName[entry.en.lowercase(Locale.ROOT)].orEmpty()
@@ -77,32 +108,40 @@ object ImportPlanner {
                 ids.isEmpty() -> problems += "\"${entry.en}\": no active global exercise has this English name"
                 ids.size > 1 -> problems += "\"${entry.en}\": ${ids.size} exercises have this English name"
             }
-            val files = entry.images.mapNotNull { name -> check(entry.en, name, dir, problems) }
-            if (problems.size == before) PlannedExercise(entry.en, ids.single(), files) else null
+            val planned = entry.images.mapNotNull { name -> check(entry.en, name, dir, files, problems) }
+            if (problems.size == before) PlannedExercise(entry.en, ids.single(), planned) else null
         }
         return ImportPlan(items, problems)
     }
 
-    private fun check(en: String, name: String, dir: Path, problems: MutableList<String>): PlannedFile? {
+    private fun check(en: String, name: String, dir: Path, files: FileProbe, problems: MutableList<String>): PlannedFile? {
         val label = "\"$en\" / $name"
         if (!isPlainFileName(name)) {
             problems += "$label: must be a plain file name inside the import directory"
             return null
         }
         val path = dir.resolve(name)
-        if (!Files.isRegularFile(path)) {
-            problems += "$label: file not found"
-            return null
-        }
-        val size = Files.size(path)
-        when {
-            size == 0L -> problems += "$label: the file is empty"
-            size > ImageFormat.MAX_BYTES -> problems += "$label: the file is larger than 5 MB"
-            else -> {
-                val type = ImageFormat.sniff(Files.newInputStream(path).use { it.readNBytes(ImageFormat.HEADER_BYTES) })
-                if (type != null) return PlannedFile(name, path, type)
-                problems += "$label: the content is not a PNG, JPEG or WebP image"
+        try {
+            if (files.isSymbolicLink(path)) {
+                problems += "$label: must not be a symbolic link"
+                return null
             }
+            if (!files.isRegularFile(path)) {
+                problems += "$label: file not found"
+                return null
+            }
+            val size = files.size(path)
+            when {
+                size == 0L -> problems += "$label: the file is empty"
+                size > ImageFormat.MAX_BYTES -> problems += "$label: the file is larger than 5 MB"
+                else -> {
+                    val type = ImageFormat.sniff(files.head(path, ImageFormat.HEADER_BYTES))
+                    if (type != null) return PlannedFile(name, path, type)
+                    problems += "$label: the content is not a PNG, JPEG or WebP image"
+                }
+            }
+        } catch (_: IOException) {
+            problems += "$label: cannot be read"
         }
         return null
     }
@@ -145,12 +184,15 @@ class ExerciseImageImportService(private val exercises: ManageGlobalExercisesUse
 
     private fun readManifest(dir: Path): String {
         val file = dir.resolve(ImportManifest.FILE_NAME)
-        if (!Files.isRegularFile(file)) throw ManifestException("file not found in the import directory")
-        return try {
-            Files.readString(file)
+        if (Files.isSymbolicLink(file)) throw ManifestException("must not be a symbolic link")
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw ManifestException("file not found in the import directory")
+        val bytes = try {
+            readUpTo(file, MAX_MANIFEST_BYTES)
         } catch (_: IOException) {
             throw ManifestException("the file cannot be read")
         }
+        if (bytes.size > MAX_MANIFEST_BYTES) throw ManifestException("the file is larger than 1 MB")
+        return String(bytes, Charsets.UTF_8)
     }
 
     private fun result(item: PlannedExercise, hasGallery: Boolean, dryRun: Boolean, replace: Boolean): ImportResult {
@@ -164,7 +206,8 @@ class ExerciseImageImportService(private val exercises: ManageGlobalExercisesUse
 
     private fun import(item: PlannedExercise): Boolean = try {
         val media = item.files.map { file ->
-            val bytes = Files.readAllBytes(file.path)
+            val bytes = readUpTo(file.path, ImageFormat.MAX_BYTES)
+            if (bytes.size > ImageFormat.MAX_BYTES) throw MediaImportException("The file grew larger than 5 MB since it was checked")
             // The file may have changed since it was validated, so its type is read again from the bytes about to be stored.
             val type = ImageFormat.sniff(bytes) ?: throw MediaImportException("The file is no longer a PNG, JPEG or WebP image")
             importer.importGlobal(MediaPurpose.EXERCISE_MEDIA, type, bytes)
@@ -201,5 +244,6 @@ class ExerciseImageImportService(private val exercises: ManageGlobalExercisesUse
 
     private companion object {
         const val PAGE = 100
+        const val MAX_MANIFEST_BYTES = 1024L * 1024
     }
 }
