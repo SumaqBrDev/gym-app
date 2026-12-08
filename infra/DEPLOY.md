@@ -308,6 +308,75 @@ Smoke test: onboard a gym with a 20-character code and create a member with a 30
 - The web CSP allows `https://*.r2.cloudflarestorage.com` for images, media and `connect-src`. If you serve R2 through a
   custom domain, add it to the CSP in `web/scripts/netlifyHeaders.mjs`.
 
+### Import the exercise images (one-off operator task)
+
+The 60 seeded global exercises get their step images (1 to 3 per exercise, shown as a carousel) from a command that runs
+once against production. It is not part of a normal deploy: ship the release that carries the gallery first (the
+`exercise_image` table and endpoints), then run this.
+
+**1. Prepare the files.** One directory with the image files and a `manifest.json`. Each file must be PNG, JPEG or WebP,
+at most 5 MB, and must really be that format (the command reads the first bytes, a renamed file is refused). WebP is
+optional but recommended, it is about a third of the size of the PNG. With ImageMagick:
+
+```bash
+# from the exported PNGs: at most 1200 px on the long side, quality 82
+for f in png/*.png; do magick "$f" -resize '1200x1200>' -quality 82 "webp/$(basename "${f%.png}").webp"; done
+```
+
+**2. Write `manifest.json`** in that directory. `en` is the English name of the exercise as the catalog has it (matched
+ignoring case and surrounding spaces, and it must match exactly one active global exercise). `images` lists 1 to 3 file
+names in step order: the first one is the thumbnail. File names are plain names in the same directory (no folders).
+
+```json
+{
+  "exercises": [
+    { "en": "Bench press", "images": ["bench-press-1.webp", "bench-press-2.webp", "bench-press-3.webp"] },
+    { "en": "Barbell row", "images": ["barbell-row-1.webp", "barbell-row-2.webp"] }
+  ]
+}
+```
+
+**3. Run it from your machine.** The command starts the application, runs the migrations like any start, imports and
+exits, so it needs the same variables as the production service: `DB_URL` of the Neon **direct** endpoint with
+`sslmode=require`, `DB_OWNER_*`, `DB_APP_PASSWORD` and `DB_APP_PASSWORD_FORMAT=plaintext`, `S3_*` of the R2 bucket, and
+`CLERK_*`. Keep them in a private env file outside the repository (never commit it, never paste it into a recorded
+terminal). The command itself switches off the cleanup of unused media and the reconciler and takes a free HTTP port, so
+it does not clash with the running service.
+
+```bash
+docker build -t gym-backend backend/
+# 3a. dry run: validates every file and name, uploads and writes nothing
+docker run --rm --env-file /secure/path/import.env -v "$PWD/exercise-images:/import:ro" gym-backend \
+  --import-exercise-images --dir=/import --dry-run
+# 3b. the real run, once the dry run exits 0
+docker run --rm --env-file /secure/path/import.env -v "$PWD/exercise-images:/import:ro" gym-backend \
+  --import-exercise-images --dir=/import
+```
+
+The container runs as uid 10001: the mounted directory and files must be readable by it (`chmod -R a+rX`).
+
+Output is one line per exercise, `WOULD_IMPORT|IMPORTED|SKIPPED|FAILED <exercise id> <English name>`, plus `problem: ...`
+lines when the manifest is refused. It never prints URLs, keys or credentials. Exit code 0 means everything was imported,
+skipped or planned. Exit code 1 means the manifest was refused (nothing was uploaded; fix every listed problem and rerun)
+or an exercise failed.
+
+- **Safe to rerun.** An exercise that already has images is `SKIPPED` (in a dry run too), so rerunning after a partial
+  failure (a storage outage) only does what is missing. A failed exercise keeps no gallery; the files it had already
+  uploaded are referenced by nothing and the normal media cleanup removes them after its grace period.
+- **Replace wrong images:** fix the files and rerun with `--replace`; it swaps the whole gallery of every exercise in the
+  manifest. The replaced images are removed by the cleanup after its grace period (24 h by default).
+- **Check:** `GET /platform/exercises` as a superadmin and look at `images`, or open the exercise in the catalog.
+
+**Rollback.** Nothing else changes, so rolling back means emptying the galleries; clients hide the carousel when there
+are none. Run this as the migration owner (row level security hides these rows from the application role):
+
+```sql
+delete from exercise_image where exercise_id in (select id from exercise where gym_id is null);
+```
+
+The media rows stay until the cleanup reaps them (24 h after nothing references them) and their R2 objects go with them.
+To roll back a single exercise instead, `PUT /platform/exercises/{id}/images` with `{"mediaIds":[]}` as a superadmin.
+
 ## 7. Content-Security-Policy and Clerk
 
 The web CSP is generated at build time by `web/scripts/netlifyHeaders.mjs` (see section 4) into `dist/_headers`. It follows Clerk's CSP guidance as recalled when writing (not fetched): Clerk JS

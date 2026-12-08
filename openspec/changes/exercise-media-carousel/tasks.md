@@ -57,11 +57,11 @@ Strict TDD: in every group, RED (failing test) precedes GREEN (implementation), 
 
 ## PR 4: Import command and runbook
 
-- [ ] 4.1 RED: unit tests for manifest parsing and validation (magic bytes, 5MB, en-name match).
-- [ ] 4.2 RED: integration tests (fake `ObjectStorage`, fixture PNGs): dry-run writes nothing, rerun is a no-op, `--replace`, validation failure exit 1, partial recovery.
-- [ ] 4.3 GREEN: `ObjectStorage.put`, `media.api.MediaImporter`.
-- [ ] 4.4 GREEN: `ExerciseImageImportRunner`, flag handling in main, `manifest.json`.
-- [ ] 4.5 Runbook `docs/runbooks/import-exercise-images.md`.
+- [x] 4.1 RED: unit tests for manifest parsing and validation (magic bytes, 5MB, en-name match).
+- [x] 4.2 RED: integration tests (fake `ObjectStorage`, fixture PNGs): dry-run writes nothing, rerun is a no-op, `--replace`, validation failure exit 1, partial recovery.
+- [x] 4.3 GREEN: `ObjectStorage.put`, `media.api.MediaImporter`.
+- [x] 4.4 GREEN: `ExerciseImageImportRunner`, flag handling in main, `manifest.json`.
+- [x] 4.5 Runbook: section "Import the exercise images" in `infra/DEPLOY.md`.
 - [ ] 4.6 Operator step (separate, after the 60 PNGs exist): prod `--dry-run`, then real run.
 
 ## PR 5: Web
