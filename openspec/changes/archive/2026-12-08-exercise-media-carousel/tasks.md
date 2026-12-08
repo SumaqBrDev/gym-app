@@ -62,7 +62,7 @@ Strict TDD: in every group, RED (failing test) precedes GREEN (implementation), 
 - [x] 4.3 GREEN: `ObjectStorage.put`, `media.api.MediaImporter`.
 - [x] 4.4 GREEN: `ExerciseImageImportRunner`, flag handling in main, `manifest.json`.
 - [x] 4.5 Runbook: section "Import the exercise images" in `infra/DEPLOY.md`.
-- [ ] 4.6 Operator step (separate, after the 60 PNGs exist): prod `--dry-run`, then real run.
+- [x] 4.6 Operator step (separate, after the 60 PNGs exist): prod `--dry-run`, then real run. Done 2026-12-08: dry run 20 WOULD_IMPORT, real run 20 IMPORTED (main 1339b20).
 
 ## PR 5: Web
 
