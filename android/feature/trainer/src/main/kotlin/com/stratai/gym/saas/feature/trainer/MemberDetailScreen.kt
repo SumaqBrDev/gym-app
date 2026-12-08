@@ -38,13 +38,20 @@ import com.stratai.gym.saas.core.data.Today
 import com.stratai.gym.saas.core.data.WorkoutDay
 import com.stratai.gym.saas.core.i18n.R
 import com.stratai.gym.saas.core.i18n.Weekdays
+import com.stratai.gym.saas.feature.exercise.ExerciseDetailsButton
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
 /** One member as the trainer sees them: progress, today's workout (read-only) and programs. It reloads whenever it enters the screen. */
 @Composable
-fun MemberDetailScreen(state: TrainerMemberState, viewModel: TrainerMemberViewModel, onAssign: () -> Unit, onEdit: (String) -> Unit) {
+fun MemberDetailScreen(
+    state: TrainerMemberState,
+    viewModel: TrainerMemberViewModel,
+    onAssign: () -> Unit,
+    onEdit: (String) -> Unit,
+    onOpenExercise: (exerciseId: String, name: String) -> Unit = { _, _ -> },
+) {
     val member = state.member ?: return
     val locale = LocalConfiguration.current.locales[0]
     LaunchedEffect(member.memberId) { viewModel.onScreenShown() }
@@ -68,7 +75,7 @@ fun MemberDetailScreen(state: TrainerMemberState, viewModel: TrainerMemberViewMo
         }
         Loaded(state.progress, { viewModel.retry(Section.PROGRESS) }) { ProgressSummary(it, locale) }
         Text(stringResource(R.string.trainer_section_today), style = MaterialTheme.typography.titleMedium)
-        Loaded(state.today, { viewModel.retry(Section.TODAY) }) { TodaySummary(it) }
+        Loaded(state.today, { viewModel.retry(Section.TODAY) }) { TodaySummary(it, onOpenExercise) }
         Text(stringResource(R.string.trainer_section_programs), style = MaterialTheme.typography.titleMedium)
         Loaded(state.programs, { viewModel.retry(Section.PROGRAMS) }) { list -> Programs(list, locale, viewModel, onAssign, onEdit) }
     }
@@ -114,18 +121,18 @@ private fun ProgressSummary(progress: Progress, locale: Locale) {
 }
 
 @Composable
-private fun TodaySummary(today: Today) {
+private fun TodaySummary(today: Today, onOpenExercise: (String, String) -> Unit) {
     when (today.state) {
         DayState.NO_PROGRAM -> Text(stringResource(R.string.trainer_today_no_program))
         DayState.REST_DAY -> Text(stringResource(R.string.trainer_today_rest))
-        DayState.SCHEDULED -> today.today?.let { Workout(it, null) }
+        DayState.SCHEDULED -> today.today?.let { Workout(it, null, onOpenExercise) }
     }
-    today.makeUp?.let { Workout(it, stringResource(R.string.trainer_today_makeup, it.label)) }
+    today.makeUp?.let { Workout(it, stringResource(R.string.trainer_today_makeup, it.label), onOpenExercise) }
 }
 
 /** A planned day, read-only: the trainer sees what is done, never changes it. */
 @Composable
-private fun Workout(day: WorkoutDay, title: String?) {
+private fun Workout(day: WorkoutDay, title: String?, onOpenExercise: (String, String) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
             Text(title ?: day.label, style = MaterialTheme.typography.titleSmall)
@@ -133,7 +140,10 @@ private fun Workout(day: WorkoutDay, title: String?) {
             day.exercises.forEach { exercise ->
                 val name = exercise.name ?: stringResource(R.string.exercise_unavailable)
                 val status = stringResource(if (exercise.completed) R.string.trainer_exercise_done else R.string.trainer_exercise_pending)
-                Text("${stringResource(R.string.trainer_exercise_line, name, exercise.sets, exercise.reps)} ($status)")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${stringResource(R.string.trainer_exercise_line, name, exercise.sets, exercise.reps)} ($status)", modifier = Modifier.weight(1f))
+                    if (exercise.exerciseId.isNotEmpty()) ExerciseDetailsButton(name, onClick = { onOpenExercise(exercise.exerciseId, name) })
+                }
             }
         }
     }

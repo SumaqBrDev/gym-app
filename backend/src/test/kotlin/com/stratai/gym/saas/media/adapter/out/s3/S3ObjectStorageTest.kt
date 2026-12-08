@@ -115,6 +115,39 @@ class S3ObjectStorageTest {
     }
 
     @Test
+    fun `put stores the object with its type and the ETag it returns is the one head reports`() {
+        val key = "global/exercise_media/${UUID.randomUUID()}"
+
+        val etag = storage.put(key, "image/png", payload)
+
+        val stored = assertNotNull(storage.head(key))
+        assertEquals(payload.size.toLong(), stored.sizeBytes)
+        assertEquals("image/png", stored.contentType)
+        assertNotNull(etag)
+        assertEquals(stored.etag, etag, "the media reader compares the ETag recorded at import with the one head reports")
+        assertTrue(payload.contentEquals(get(storage.presignDownload(key)).body()))
+    }
+
+    @Test
+    fun `put onto an existing key replaces the object and changes the ETag`() {
+        val key = "global/exercise_media/${UUID.randomUUID()}"
+        val first = storage.put(key, "image/png", payload)
+
+        val second = storage.put(key, "image/png", payload.reversedArray())
+
+        assertEquals(second, assertNotNull(storage.head(key)).etag)
+        assertTrue(first != second)
+    }
+
+    @Test
+    fun `put to a storage that cannot be reached is reported as unavailable`() {
+        val unreachable = S3ObjectStorage(S3Properties("http://127.0.0.1:1", "bucket", "a", "b", "us-east-1"))
+        unreachable.use {
+            assertFailsWith<ObjectStorageUnavailableException> { it.put("global/x/y", "image/png", payload) }
+        }
+    }
+
+    @Test
     fun `a storage that cannot be reached is reported as unavailable, not as a missing object`() {
         val unreachable = S3ObjectStorage(S3Properties("http://127.0.0.1:1", "bucket", "a", "b", "us-east-1"))
         unreachable.use {

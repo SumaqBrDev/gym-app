@@ -25,9 +25,10 @@ jobs:
           else
             cp contracts/openapi/openapi.yaml .oasdiff/base.yaml
           fi
+      # Run the pinned oasdiff image directly: the action (v0.0.21) has no input for an ignore file, and the
+      # documented exceptions in contracts/oasdiff-err-ignore.txt must be applied while fail-on stays at ERR.
       - name: Fail on breaking changes (oasdiff)
-        uses: oasdiff/oasdiff-action/breaking@v0.0.21
-        with:
-          base: .oasdiff/base.yaml
-          revision: contracts/openapi/openapi.yaml
-          fail-on: ERR
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w tufin/oasdiff:v1.42.0 breaking \
+            .oasdiff/base.yaml contracts/openapi/openapi.yaml \
+            --fail-on ERR --err-ignore contracts/oasdiff-err-ignore.txt --format githubactions

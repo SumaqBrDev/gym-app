@@ -184,7 +184,7 @@ class ProgramsRepositoryTest {
         server.enqueue(
             json(
                 200,
-                """{"items":[{"id":"$catalogId","scope":"GLOBAL","name":"Row","muscleGroup":"back","equipment":"barbell"}],"total":1,"limit":50,"offset":0}""",
+                """{"items":[{"id":"$catalogId","scope":"GLOBAL","name":"Row","muscleGroup":"back","equipment":"barbell","images":[]}],"total":1,"limit":50,"offset":0}""",
             ),
         )
 
@@ -194,6 +194,25 @@ class ProgramsRepositoryTest {
         assertEquals("/exercises", url.encodedPath)
         assertEquals("ro w", url.queryParameter("q"))
         assertEquals(listOf(CatalogExercise(catalogId, "Row", "back", "barbell")), found)
+    }
+
+    @Test
+    fun `the catalog search keeps the first step image as the thumbnail`() = runTest {
+        server.enqueue(
+            json(
+                200,
+                """{"items":[
+                {"id":"$catalogId","scope":"GLOBAL","name":"Row","muscleGroup":"back","equipment":"barbell","images":[
+                  {"position":2,"mediaId":"$exerciseId","url":"https://cdn.example/2?sig=b"},
+                  {"position":1,"mediaId":"$dayId","url":"https://cdn.example/1?sig=a"}]},
+                {"id":"$exerciseId","scope":"GYM","name":"Curl","muscleGroup":"biceps","equipment":"dumbbell","images":[]}],"total":2,"limit":50,"offset":0}""",
+            ),
+        )
+
+        val found = (repository().exercises(member, "") as DataResult.Success).value
+
+        assertEquals(ExerciseImage(1, dayId, "https://cdn.example/1?sig=a"), found[0].thumbnail)
+        assertNull(found[1].thumbnail)
     }
 
     @Test

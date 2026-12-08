@@ -7,7 +7,7 @@ const translations = {
   en: { name: "Press", description: "Push." },
   "pt-BR": { name: "Supino", description: "Empurrar." },
 };
-const exercise: PlatformExercise = { id: "e1", muscleGroup: "chest", equipment: "barbell", archived: false, mediaType: "IMAGE", mediaUrl: "https://cdn.test/i.png", translations };
+const exercise: PlatformExercise = { id: "e1", muscleGroup: "chest", equipment: "barbell", archived: false, mediaType: "IMAGE", mediaUrl: "https://cdn.test/i.png", translations, images: [] };
 const values: PlatformExerciseValues = { translations, muscleGroup: "chest", equipment: "barbell", mediaId: null };
 
 describe("toCreatePlatformRequest", () => {

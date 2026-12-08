@@ -9,7 +9,7 @@ import { TextField } from "../../../shared/ui/TextField";
 import type { ExerciseValues } from "./exerciseRequests";
 
 const MAX_NAME_LENGTH = 100;
-const MAX_DESCRIPTION_LENGTH = 1000;
+const MAX_DESCRIPTION_LENGTH = 2000;
 
 interface ExerciseFormProps {
   /** The exercise being edited; absent when creating. */
@@ -65,6 +65,7 @@ export function ExerciseForm({ initial, submitLabel, pending, error, onSubmit, o
       <div className="flex flex-col gap-gutter-xs">
         <label htmlFor={descriptionId} className="text-body-sm font-label text-light-on-surface">{t("admin.exercises.description")}</label>
         <textarea id={descriptionId} value={description} maxLength={MAX_DESCRIPTION_LENGTH} rows={4} aria-invalid={descriptionError ? true : undefined} aria-describedby={descriptionError ? descriptionErrorId : undefined} onChange={(event) => { setDescription(event.target.value); setDescriptionError(false); }} className="rounded-md border border-light-outline bg-light-surface-container-lowest p-gutter-sm text-body-md text-light-on-surface focus:outline-2 focus:outline-light-primary" />
+        <p className="text-body-sm text-light-on-surface-variant">{t("catalog.description.counter", { length: description.length, max: MAX_DESCRIPTION_LENGTH })}</p>
         {descriptionError ? <p id={descriptionErrorId} role="alert" className="text-body-sm text-light-error">{t("admin.exercises.form.descriptionRequired")}</p> : null}
       </div>
       <SelectField label={t("admin.exercises.muscleGroup")} value={muscleGroup} onChange={(event) => setMuscleGroup(event.target.value as typeof muscleGroup)}>

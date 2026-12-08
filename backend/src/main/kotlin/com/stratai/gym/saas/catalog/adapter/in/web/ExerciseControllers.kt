@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -54,6 +55,10 @@ class ExerciseController(private val browse: BrowseExercisesUseCase, private val
     fun update(@PathVariable id: UUID, @RequestBody request: CustomExerciseRequest): ExerciseResponse =
         custom.update(id, request.toCommand()).toResponse()
 
+    @PutMapping("/exercises/{id}/images")
+    fun replaceImages(@PathVariable id: UUID, @RequestBody request: ReplaceImagesRequest): ExerciseResponse =
+        custom.replaceImages(id, request.toMediaIds()).toResponse()
+
     @DeleteMapping("/exercises/{id}")
     fun delete(@PathVariable id: UUID): ResponseEntity<Void> {
         custom.delete(id)
@@ -86,6 +91,10 @@ class PlatformExerciseController(private val global: ManageGlobalExercisesUseCas
     fun update(@PathVariable id: UUID, @RequestBody request: PlatformExerciseRequest): PlatformExerciseResponse =
         global.update(id, request.toCommand()).toResponse()
 
+    @PutMapping("/platform/exercises/{id}/images")
+    fun replaceImages(@PathVariable id: UUID, @RequestBody request: ReplaceImagesRequest): PlatformExerciseResponse =
+        global.replaceImages(id, request.toMediaIds()).toResponse()
+
     @DeleteMapping("/platform/exercises/{id}")
     fun retire(@PathVariable id: UUID): ResponseEntity<Void> {
         global.retire(id)
@@ -97,4 +106,10 @@ class PlatformExerciseController(private val global: ManageGlobalExercisesUseCas
         translations?.values?.forEach { it.requireNoUnknownProperties("{name, description}") }
         return GlobalExerciseCommand(translations?.mapValues { TextCommand(it.value.name, it.value.description) }, muscleGroup, equipment, mediaId)
     }
+}
+
+/** The ordered media of the body; an absent or null `mediaIds` is a `400`, since an empty gallery has to be sent as `[]`. */
+private fun ReplaceImagesRequest.toMediaIds(): List<UUID> {
+    requireNoUnknownProperties("{mediaIds}")
+    return mediaIds ?: throw ExerciseException.Invalid("mediaIds is required")
 }

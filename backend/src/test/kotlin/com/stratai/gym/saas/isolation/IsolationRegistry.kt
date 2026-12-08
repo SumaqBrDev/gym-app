@@ -152,6 +152,12 @@ object IsolationRegistry {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.custom.update(gyms.exerciseB, CustomExerciseCommand(name = "Leak")) }
             }
         },
+        // The gallery of gym B's exercise is as unreachable as the exercise: 404, and nothing is written.
+        "replaceExerciseImages" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ExerciseException.NotFound::class.java, leak = "replaced the gallery of gym B's exercise") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.custom.replaceImages(gyms.exerciseB, emptyList()) }
+            }
+        },
         "deleteExercise" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = ExerciseException.NotFound::class.java, leak = "deleted gym B's exercise") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.catalog.custom.delete(gyms.exerciseB) }
@@ -252,6 +258,7 @@ object IsolationRegistry {
         "listPlatformExercises" to globalExerciseCase("listed the global catalog for management") { global, _ -> global.list(10, 0) },
         "createPlatformExercise" to globalExerciseCase("created a global exercise") { global, _ -> global.create(GlobalExerciseCommand(muscleGroup = "chest", equipment = "other")) },
         "updatePlatformExercise" to globalExerciseCase("edited an exercise through the platform path") { global, target -> global.update(target, GlobalExerciseCommand(muscleGroup = "back")) },
+        "replacePlatformExerciseImages" to globalExerciseCase("replaced the gallery of an exercise through the platform path") { global, target -> global.replaceImages(target, emptyList()) },
         "retirePlatformExercise" to globalExerciseCase("retired an exercise through the platform path") { global, target -> global.retire(target) },
         // The dashboard aggregates across every gym, so a gym's own admin must be refused by role before anything is read.
         "getPlatformDashboard" to IsolationCase.Covered { gyms ->
