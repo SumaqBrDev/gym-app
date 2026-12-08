@@ -67,5 +67,9 @@ class RetrofitProgramsRepository @Inject constructor(
 
     override suspend fun exercises(memberId: String, text: String) =
         membership.send(memberId, write = false) { catalog.listExercises(q = text.trim().ifEmpty { null }) }
-            .require { page -> page.items.map { CatalogExercise(it.id.toString(), it.name, it.muscleGroup.value, it.equipment.value) } }
+            .require { page -> page.items.map { CatalogExercise(it.id.toString(), it.name, it.muscleGroup.value, it.equipment.value, it.thumbnail()) } }
 }
+
+/** The first step image, whatever order the gallery arrived in. */
+private fun com.stratai.gym.saas.core.network.api.model.Exercise.thumbnail(): ExerciseImage? =
+    images.minByOrNull { it.position }?.let { ExerciseImage(it.position, it.mediaId.toString(), it.url.toString()) }

@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
 import { useListExercises } from "../../../shared/api/generated/catalog/catalog";
 import type { Equipment, ListExercisesParams, MuscleGroup } from "../../../shared/api/generated/model";
+import { ExerciseThumbnail } from "../../../shared/catalog/ExerciseThumbnail";
 import { EQUIPMENT, equipmentKey, MUSCLE_GROUPS, muscleGroupKey } from "../../../shared/catalog/labels";
 import { Button } from "../../../shared/ui/Button";
 import { LinkButton } from "../../../shared/ui/LinkButton";
@@ -50,9 +51,12 @@ export function ExercisesPage() {
         <ul aria-label={t("admin.exercises.title")} className="divide-y divide-light-outline-variant border-y border-light-outline-variant">
           {data.items.map((exercise) => (
             <li key={exercise.id} className="flex flex-wrap items-center justify-between gap-gutter-sm py-gutter-sm">
-              <Link to={`/admin/exercises/${exercise.id}`} className="flex min-h-12 flex-col justify-center gap-gutter-xs text-light-primary hover:underline">
-                <span className="text-title-md font-title">{exercise.name}</span>
-                <span className="text-body-sm text-light-on-surface-variant">{t(muscleGroupKey(exercise.muscleGroup))} · {t(equipmentKey(exercise.equipment))}</span>
+              <Link to={`/admin/exercises/${exercise.id}`} className="flex min-h-12 items-center gap-gutter-sm text-light-primary hover:underline">
+                <ExerciseThumbnail images={exercise.images ?? []} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} />
+                <span className="flex flex-col justify-center gap-gutter-xs">
+                  <span className="text-title-md font-title">{exercise.name}</span>
+                  <span className="text-body-sm text-light-on-surface-variant">{t(muscleGroupKey(exercise.muscleGroup))} · {t(equipmentKey(exercise.equipment))}</span>
+                </span>
               </Link>
               <span className="rounded-md border border-light-outline-variant px-gutter-sm text-body-sm text-light-on-surface-variant">
                 {t(exercise.scope === "GLOBAL" ? "admin.exercises.global" : "admin.exercises.custom")}

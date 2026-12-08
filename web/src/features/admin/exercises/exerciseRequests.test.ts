@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Exercise } from "../../../shared/api/generated/model";
 import { toCreateRequest, toUpdateRequest, type ExerciseValues } from "./exerciseRequests";
 
-const exercise: Exercise = { id: "e1", scope: "GYM", name: "Bench press", description: "Press.", muscleGroup: "chest", equipment: "barbell", mediaType: "IMAGE", mediaUrl: "https://cdn.test/i.png" };
+const exercise: Exercise = { id: "e1", scope: "GYM", name: "Bench press", description: "Press.", muscleGroup: "chest", equipment: "barbell", mediaType: "IMAGE", mediaUrl: "https://cdn.test/i.png", images: [] };
 const values: ExerciseValues = { name: " Bench press ", description: "Press.", muscleGroup: "chest", equipment: "barbell", mediaId: null, clearMedia: false };
 
 describe("toCreateRequest", () => {

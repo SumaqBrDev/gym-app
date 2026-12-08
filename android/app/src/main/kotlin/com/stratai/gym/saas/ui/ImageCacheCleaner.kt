@@ -13,9 +13,10 @@ fun interface ImageCacheCleaner {
 }
 
 /**
- * Clears Coil's memory cache right away and its disk cache off the main thread. Private pictures are never written
- * to disk (their requests disable it), so the disk clear is belt and braces; it also drops the cached gym logo,
- * which is fetched again.
+ * Clears Coil's memory cache right away and its disk cache off the main thread, which is fire-and-forget. That is enough
+ * because private pictures (body photos, avatars, exercise images, which may belong to a gym) are requested with the disk
+ * cache disabled and so never reach the disk; the disk clear only drops what is not private, such as the gym logo, which is
+ * fetched again.
  */
 class CoilImageCacheCleaner(private val context: Context) : ImageCacheCleaner {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

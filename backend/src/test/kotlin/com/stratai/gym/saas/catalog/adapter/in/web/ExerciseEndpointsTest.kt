@@ -255,7 +255,7 @@ class ExerciseEndpointsTest @Autowired constructor(
         listOf(
             customBody(""), customBody("   "), customBody("x".repeat(101)), customBody("Zzz bad", "wings"),
             """{"name":"Zzz bad","muscleGroup":"chest"}""", """{"name":"Zzz bad","muscleGroup":"chest","equipment":"other","gymId":"${UUID.randomUUID()}"}""", "not json",
-            customBody("Zzz bad", extra = ""","description":"${"d".repeat(1001)}""""),
+            customBody("Zzz bad", extra = ""","description":"${"d".repeat(2001)}""""),
             customBody("Zzz bad", extra = ""","mediaId":"${seedMedia(null)}""""), // global media
             customBody("Zzz bad", extra = ""","mediaId":"${seedMedia(seedGym())}""""), // another gym's media
             customBody("Zzz bad", extra = ""","mediaId":"${seedMedia(gym, status = "PENDING")}""""),

@@ -1,6 +1,8 @@
 package com.stratai.gym.saas.media.application
 
 import com.stratai.gym.saas.media.api.MediaDiscarder
+import com.stratai.gym.saas.media.api.MediaImportException
+import com.stratai.gym.saas.media.api.MediaImporter
 import com.stratai.gym.saas.media.api.MediaPurpose
 import com.stratai.gym.saas.media.api.MediaReader
 import com.stratai.gym.saas.media.api.MediaRef
@@ -49,6 +51,9 @@ interface MediaRepository {
     fun insert(media: MediaObject)
 
     fun findById(id: UUID): MediaObject?
+
+    /** The media among [ids] that the caller's tenant sees; unknown and invisible ids are simply absent. */
+    fun findByIds(ids: Set<UUID>): List<MediaObject>
 
     /** Like [findById] but holds a row lock until the transaction ends, so competing completions are serialized. */
     fun findByIdForUpdate(id: UUID): MediaObject?
@@ -215,9 +220,13 @@ class MediaReaderService(private val media: MediaRepository, private val storage
     override fun find(id: UUID): MediaRef? =
         media.findById(id)?.let { MediaRef(it.id, it.gymId, it.purpose, it.status == MediaStatus.READY, it.contentType, it.ownerUserId) }
 
-    override fun signedGetUrl(id: UUID): String? =
-        media.findById(id)?.takeIf { it.status == MediaStatus.READY && (!it.inUploadWindow(clock.instant()) || intact(it)) }
-            ?.let { storage.presignDownload(it.storageKey) }
+    override fun signedGetUrl(id: UUID): String? = media.findById(id)?.let(::urlOf)
+
+    override fun signedGetUrls(ids: Collection<UUID>): Map<UUID, String> =
+        media.findByIds(ids.toSet()).mapNotNull { found -> urlOf(found)?.let { found.id to it } }.toMap()
+
+    private fun urlOf(media: MediaObject): String? =
+        media.takeIf { it.status == MediaStatus.READY && (!it.inUploadWindow(clock.instant()) || intact(it)) }?.let { storage.presignDownload(it.storageKey) }
 
     private fun intact(media: MediaObject): Boolean = try {
         media.etag != null && storage.head(media.storageKey)?.etag == media.etag
@@ -257,5 +266,52 @@ class MediaDiscardService(private val media: MediaRepository, private val storag
     private companion object {
         val logger = LoggerFactory.getLogger(MediaDiscardService::class.java)
         val DISCARDABLE = setOf(MediaPurpose.PROGRESS_PHOTO, MediaPurpose.AVATAR)
+    }
+}
+
+/**
+ * [MediaImporter] over the repository and the storage (design: Import upload path). The PENDING row is written first,
+ * then the object is stored and verified with a HEAD, and only then the row becomes READY, with the ETag the HEAD
+ * reported (the one [MediaReaderService] compares later). A failure after the first step leaves a PENDING row, which
+ * the cleanup of unused media reaps with its object, so no READY media ever points at a missing or different file.
+ */
+@Service
+@CoordinatorUseCase
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class MediaImporterService(
+    private val media: MediaRepository,
+    private val storage: ObjectStorage,
+    private val tx: TransactionTemplate,
+    private val clock: Clock,
+) : MediaImporter {
+
+    override fun importGlobal(purpose: MediaPurpose, contentType: String, bytes: ByteArray): UUID {
+        val caller = TenantContextHolder.require()
+        if (MediaRules.scopeFor(purpose, caller.role) != UploadScope.GLOBAL) throw MediaImportException("Only a superadmin may import global media")
+        val limit = MediaRules.maxSize(purpose, contentType) ?: throw MediaImportException("This type is not accepted for this purpose")
+        if (bytes.isEmpty()) throw MediaImportException("The file is empty")
+        if (bytes.size > limit) throw MediaImportException("The file is larger than the $limit bytes allowed for this purpose")
+        val id = UUID.randomUUID()
+        val key = MediaRules.storageKey(null, purpose, id)
+        tx.execute {
+            media.insert(
+                MediaObject(
+                    id = id, gymId = null, storageKey = key, purpose = purpose, contentType = contentType, sizeBytes = bytes.size.toLong(),
+                    status = MediaStatus.PENDING, ownerUserId = caller.userId, createdAt = clock.instant(),
+                ),
+            )
+        }
+        val stored = try {
+            storage.put(key, contentType, bytes)
+            storage.head(key)
+        } catch (_: ObjectStorageUnavailableException) {
+            throw MediaImportException("The storage is unavailable")
+        }
+        if (stored == null || stored.sizeBytes != bytes.size.toLong() || stored.contentType != contentType) {
+            throw MediaImportException("The stored file does not match what was imported")
+        }
+        val marked = tx.execute { media.markReady(id, stored.etag) }
+        if (marked != true) throw MediaImportException("The imported media was removed before it could be completed")
+        return id
     }
 }

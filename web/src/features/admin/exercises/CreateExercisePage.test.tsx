@@ -34,6 +34,13 @@ const created = (status = 201) => server.use(http.post(`${BASE}/exercises`, asyn
 }));
 
 describe("CreateExercisePage", () => {
+  it("lets the description reach the 2000 characters the API accepts", async () => {
+    created();
+    await render();
+
+    expect(await screen.findByLabelText("Description")).toHaveAttribute("maxlength", "2000");
+  });
+
   it("requires a name and sends nothing until there is one", async () => {
     created();
     await render();
