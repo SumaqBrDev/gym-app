@@ -85,7 +85,10 @@ data class Program(
 data class CatalogExercise(val id: String, val name: String, val muscleGroup: String, val equipment: String, val thumbnail: ExerciseImage? = null)
 
 /** One step image of an exercise. [url] is a short-lived signed link: never a cache key, never logged; [mediaId] is the stable identity. */
-data class ExerciseImage(val position: Int, val mediaId: String, val url: String)
+data class ExerciseImage(val position: Int, val mediaId: String, val url: String) {
+    // The URL is a credential: it must not end up in a log or a crash report through a printed state.
+    override fun toString() = "ExerciseImage(position=$position, mediaId=$mediaId)"
+}
 
 /** One exercise of the catalog as the detail screen shows it; [images] are in position order (empty when it has none). */
 data class ExerciseDetail(val id: String, val name: String, val description: String?, val images: List<ExerciseImage>)

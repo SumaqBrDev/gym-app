@@ -31,6 +31,9 @@ data class ExerciseDetailState(
 ) {
     val open: Boolean get() = exerciseId != null
     val title: String get() = detail?.name ?: fallbackName
+
+    // Neither the signed URLs nor the description belong in a log.
+    override fun toString() = "ExerciseDetailState(exerciseId=$exerciseId, status=$status, images=${detail?.images?.size ?: 0}, imagesRefreshed=$imagesRefreshed)"
 }
 
 /**
@@ -76,6 +79,11 @@ class ExerciseDetailViewModel @Inject constructor(private val catalog: CatalogRe
             val result = catalog.exercise(id)
             if (result is DataResult.Success && mutable.value.exerciseId == id) mutable.update { it.copy(detail = result.value) }
         }
+    }
+
+    // The member's session ended or another one started: nothing of this exercise may linger.
+    override fun onCleared() {
+        mutable.value = ExerciseDetailState()
     }
 
     private fun load(id: String) {

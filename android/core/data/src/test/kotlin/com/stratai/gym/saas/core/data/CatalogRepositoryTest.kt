@@ -8,6 +8,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -71,6 +72,22 @@ class CatalogRepositoryTest {
         )
 
         assertEquals(DataResult.Failure(FailureReason.NOT_FOUND), repository().exercise(exerciseId))
+    }
+
+    @Test
+    fun `an id that is not a uuid is not found and never reaches the server`() = runTest {
+        assertEquals(DataResult.Failure(FailureReason.NOT_FOUND), repository().exercise("not-a-uuid"))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `the signed url never shows up in a printed image or detail`() {
+        val image = ExerciseImage(1, first, "https://cdn.example/one?sig=secret")
+        val detail = ExerciseDetail(exerciseId, "Bench press", null, listOf(image))
+
+        assertFalse(image.toString().contains("secret"))
+        assertFalse(detail.toString().contains("secret"))
+        assertTrue(image.toString().contains(first))
     }
 
     @Test

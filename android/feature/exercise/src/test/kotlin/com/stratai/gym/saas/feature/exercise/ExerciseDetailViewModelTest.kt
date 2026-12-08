@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.feature.exercise
 
+import com.stratai.gym.saas.core.data.CatalogRepository
 import com.stratai.gym.saas.core.data.DataResult
 import com.stratai.gym.saas.core.data.ExerciseDetail
 import com.stratai.gym.saas.core.data.ExerciseImage
@@ -7,6 +8,8 @@ import com.stratai.gym.saas.core.data.FailureReason
 import com.stratai.gym.saas.core.data.FakeCatalogRepository
 import com.stratai.gym.saas.core.data.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -155,5 +158,89 @@ class ExerciseDetailViewModelTest {
         viewModel.open("ex-1", "Bench")
         viewModel.refreshOnce()
         assertEquals(1, repository.calls.size)
+    }
+
+    @Test
+    fun `a refresh in flight when the screen closes does not reopen it`() {
+        repository.answer = DataResult.Success(detail("old"))
+        viewModel.open("ex-1", "Bench")
+        val gate = CompletableDeferred<Unit>()
+        repository.gate = gate
+        repository.answer = DataResult.Success(detail("new"))
+        viewModel.refreshOnce()
+
+        viewModel.close()
+        gate.complete(Unit)
+
+        assertFalse(viewModel.state.value.open)
+        assertNull(viewModel.state.value.detail)
+    }
+
+    @Test
+    fun `a refresh in flight when another exercise opens does not replace it`() {
+        repository.exercises["ex-1"] = DataResult.Success(detail("old"))
+        viewModel.open("ex-1", "Bench")
+        val gate = CompletableDeferred<Unit>()
+        repository.gate = gate
+        repository.exercises["ex-1"] = DataResult.Success(detail("new"))
+        repository.exercises["ex-2"] = DataResult.Success(detail().copy(id = "ex-2", name = "Squat"))
+        viewModel.refreshOnce()
+
+        viewModel.open("ex-2", "Squat")
+        gate.complete(Unit)
+
+        assertEquals("ex-2", viewModel.state.value.exerciseId)
+        assertEquals("Squat", viewModel.state.value.title)
+    }
+
+    @Test
+    fun `the guards drop an answer even when its request could not be cancelled`() {
+        val slow = UncancellableCatalog()
+        val model = ExerciseDetailViewModel(slow)
+        slow.answers["ex-1"] = DataResult.Success(detail("a"))
+        slow.answers["ex-2"] = DataResult.Success(detail().copy(id = "ex-2", name = "Squat"))
+        model.open("ex-1", "Bench")
+        // Only the refresh of ex-1 is slow: ex-2 has loaded by the time it answers.
+        val late = CompletableDeferred<Unit>()
+        slow.gates["ex-1"] = late
+        model.refreshOnce()
+        model.close()
+        model.open("ex-2", "Squat")
+        late.complete(Unit)
+
+        assertEquals("ex-2", model.state.value.exerciseId)
+        assertEquals("Squat", model.state.value.detail!!.name)
+    }
+
+    @Test
+    fun `a refresh that finds the exercise gone keeps what is shown`() {
+        repository.answer = DataResult.Success(detail("old"))
+        viewModel.open("ex-1", "Bench")
+        repository.answer = DataResult.Failure(FailureReason.NOT_FOUND)
+
+        viewModel.refreshOnce()
+
+        assertEquals(ExerciseDetailStatus.READY, viewModel.state.value.status)
+        assertEquals("https://cdn.example/1?sig=old", viewModel.state.value.detail!!.images.first().url)
+    }
+
+    @Test
+    fun `the state prints without the signed urls`() {
+        repository.answer = DataResult.Success(detail("secret"))
+        viewModel.open("ex-1", "Bench")
+
+        assertFalse(viewModel.state.value.toString().contains("secret"))
+    }
+
+    /** Answers even when the caller was cancelled meanwhile, so only the view model's own guards can drop a stale answer. */
+    private class UncancellableCatalog : CatalogRepository {
+        val answers = mutableMapOf<String, DataResult<ExerciseDetail>>()
+        val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+        override suspend fun exercise(exerciseId: String): DataResult<ExerciseDetail> {
+            val result = answers.getValue(exerciseId)
+            withContext(NonCancellable) { gates[exerciseId]?.await() }
+            return result
+        }
     }
 }

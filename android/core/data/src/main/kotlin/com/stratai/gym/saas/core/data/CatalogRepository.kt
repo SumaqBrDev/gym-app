@@ -13,8 +13,11 @@ interface CatalogRepository {
 
 class RetrofitCatalogRepository @Inject constructor(private val catalog: CatalogApi) : CatalogRepository {
     // A read of the catalog says nothing about any member's membership, so it never touches the expired flag.
-    override suspend fun exercise(exerciseId: String) =
-        call(true) { catalog.getExercise(UUID.fromString(exerciseId)) }.require { it.toDetail() }
+    override suspend fun exercise(exerciseId: String): DataResult<ExerciseDetail> {
+        // An id that is not a UUID names nothing in the catalog; it never reaches the server.
+        val id = runCatching { UUID.fromString(exerciseId) }.getOrNull() ?: return DataResult.Failure(FailureReason.NOT_FOUND)
+        return call(true) { catalog.getExercise(id) }.require { it.toDetail() }
+    }
 }
 
 private fun ApiExercise.toDetail() = ExerciseDetail(

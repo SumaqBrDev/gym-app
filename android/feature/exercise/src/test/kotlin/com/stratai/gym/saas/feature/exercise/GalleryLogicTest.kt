@@ -1,8 +1,13 @@
 package com.stratai.gym.saas.feature.exercise
 
+import android.content.ContextWrapper
+import coil3.request.CachePolicy
 import com.stratai.gym.saas.core.data.ExerciseImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GalleryLogicTest {
@@ -47,6 +52,26 @@ class GalleryLogicTest {
         val images = listOf(ExerciseImage(3, "c", "u"), ExerciseImage(1, "a", "u"), ExerciseImage(2, "b", "u"))
 
         assertEquals(listOf("a", "b", "c"), inPositionOrder(images).map { it.mediaId })
+    }
+
+    @Test
+    fun `an image that errored is unavailable once the refresh is spent, and only while its url is unchanged`() {
+        assertTrue(isUnavailable(erroredUrl = "u1", url = "u1", refreshSpent = true))
+        // The refresh is still possible: the screen asks for it and keeps the slide as it was.
+        assertFalse(isUnavailable(erroredUrl = "u1", url = "u1", refreshSpent = false))
+        // A refresh that brought a new link gets a fresh try.
+        assertFalse(isUnavailable(erroredUrl = "u1", url = "u2", refreshSpent = true))
+        assertFalse(isUnavailable(erroredUrl = null, url = "u1", refreshSpent = true))
+    }
+
+    @Test
+    fun `an exercise image is requested with the disk cache off and the media id as the memory key`() {
+        val request = exerciseImageRequest(ContextWrapper(null), ExerciseImage(1, "media-1", "https://cdn.example/1?sig=a"))
+
+        assertEquals(CachePolicy.DISABLED, request.diskCachePolicy)
+        assertEquals(CachePolicy.ENABLED, request.memoryCachePolicy)
+        assertEquals("exercise-image:media-1", request.memoryCacheKey)
+        assertNull(request.diskCacheKey)
     }
 
     @Test

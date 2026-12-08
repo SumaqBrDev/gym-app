@@ -33,6 +33,12 @@ fun imageCacheKey(mediaId: String): String = "exercise-image:$mediaId"
 /** The gallery in position order; the server's order is not trusted. */
 fun inPositionOrder(images: List<ExerciseImage>): List<ExerciseImage> = images.sortedBy { it.position }
 
+/**
+ * Whether the slide shows its "could not be loaded" note: the image errored on the link it has now and the one refresh of
+ * the links is spent (it was used, or it is in flight). A refresh that brings a different link is a new chance.
+ */
+fun isUnavailable(erroredUrl: String?, url: String, refreshSpent: Boolean): Boolean = refreshSpent && erroredUrl == url
+
 /** Splits a description into its paragraphs: blocks separated by blank lines (CRLF tolerated), empty ones dropped. */
 fun paragraphsOf(text: String): List<String> =
     text.replace("\r\n", "\n").split(Regex("""\n\s*\n""")).map { it.trim() }.filter { it.isNotEmpty() }
