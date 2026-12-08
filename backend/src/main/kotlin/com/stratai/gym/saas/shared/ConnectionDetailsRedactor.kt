@@ -17,6 +17,12 @@ object ConnectionDetailsRedactor {
     /** `user:password@host` with no scheme, as in an UnknownHostException message. */
     private val bareUserinfo = Regex("""(?<![\w/.-])[\w.~%-]+:(?:(?!//)\S)*@(?=[\w.-])""")
 
+    /** Signed-URL parameters: the signature, the credential scope and the access key id travel in the query string. */
+    private val signedUrlParameter = Regex("""(?i)\b(X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|AWSAccessKeyId|Signature)=[^&\s;]*""")
+
+    /** An AWS access key id on its own (long-term `AKIA`, temporary `ASIA`). */
+    private val accessKeyId = Regex("""\b(?:AKIA|ASIA)[A-Z0-9]{16}\b""")
+
     /** `password=...`, `user=...` and `pwd=...` query or property parameters. */
     private val credentialParameter = Regex("""(?i)\b(password|user|pwd)=[^&\s;]*""")
 
@@ -25,6 +31,8 @@ object ConnectionDetailsRedactor {
         .replace(urlUserinfo, "$1$MASK@")
         .replace(bareUserinfo, "$MASK@")
         .replace(credentialParameter) { "${it.groupValues[1]}=$MASK" }
+        .replace(signedUrlParameter) { "${it.groupValues[1]}=$MASK" }
+        .replace(accessKeyId, MASK)
 
     /** Whether a JDBC [url] carries credentials: any `@` (a legitimate PostgreSQL URL has none) or a credential parameter. */
     fun hasEmbeddedCredentials(url: String?): Boolean =

@@ -72,6 +72,18 @@ class ExerciseImageImportRunnerTest {
     }
 
     @Test
+    fun `a failed exercise line carries its reason`() {
+        val failed = UUID.randomUUID()
+        `when`(service.run(Path.of("/imgs"), false, false)).thenReturn(
+            ImportReport(emptyList(), listOf(ImportResult("B", failed, ImportOutcome.FAILED, "MediaImportException: The storage is unavailable (InvalidArgument, status 400)"))),
+        )
+
+        run("--dir=/imgs")
+
+        assertTrue(output().contains("FAILED $failed B (MediaImportException: The storage is unavailable (InvalidArgument, status 400))"), output())
+    }
+
+    @Test
     fun `no directory exits 1 without touching anything`() {
         run("--dry-run")
 

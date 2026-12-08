@@ -11,7 +11,6 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.Locale
 import java.util.UUID
-import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Service
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
@@ -152,7 +151,8 @@ object ImportPlanner {
 
 enum class ImportOutcome { IMPORTED, SKIPPED, WOULD_IMPORT, FAILED }
 
-class ImportResult(val en: String, val exerciseId: UUID, val outcome: ImportOutcome)
+/** [reason] says why an exercise FAILED, in terms that are safe to print; it is null for every other outcome. */
+class ImportResult(val en: String, val exerciseId: UUID, val outcome: ImportOutcome, val reason: String? = null)
 
 /** [problems] are validation failures (nothing was written); [results] has one line per exercise otherwise. */
 class ImportReport(val problems: List<String>, val results: List<ImportResult>) {
@@ -196,15 +196,14 @@ class ExerciseImageImportService(private val exercises: ManageGlobalExercisesUse
     }
 
     private fun result(item: PlannedExercise, hasGallery: Boolean, dryRun: Boolean, replace: Boolean): ImportResult {
-        val outcome = when {
-            hasGallery && !replace -> ImportOutcome.SKIPPED
-            dryRun -> ImportOutcome.WOULD_IMPORT
-            else -> if (import(item)) ImportOutcome.IMPORTED else ImportOutcome.FAILED
-        }
-        return ImportResult(item.en, item.exerciseId, outcome)
+        if (hasGallery && !replace) return ImportResult(item.en, item.exerciseId, ImportOutcome.SKIPPED)
+        if (dryRun) return ImportResult(item.en, item.exerciseId, ImportOutcome.WOULD_IMPORT)
+        val failure = import(item)
+        return if (failure == null) ImportResult(item.en, item.exerciseId, ImportOutcome.IMPORTED) else ImportResult(item.en, item.exerciseId, ImportOutcome.FAILED, ImportFailureReason.of(failure))
     }
 
-    private fun import(item: PlannedExercise): Boolean = try {
+    /** Imports one exercise; returns null on success, or the failure that left its gallery as it was. */
+    private fun import(item: PlannedExercise): Exception? = try {
         val media = item.files.map { file ->
             val bytes = readUpTo(file.path, ImageFormat.MAX_BYTES)
             if (bytes.size > ImageFormat.MAX_BYTES) throw MediaImportException("The file grew larger than 5 MB since it was checked")
@@ -213,15 +212,12 @@ class ExerciseImageImportService(private val exercises: ManageGlobalExercisesUse
             importer.importGlobal(MediaPurpose.EXERCISE_MEDIA, type, bytes)
         }
         exercises.replaceImages(item.exerciseId, media)
-        true
-    } catch (_: MediaImportException) {
-        false
-    } catch (_: ExerciseException) {
-        false
-    } catch (_: IOException) {
-        false
-    } catch (_: DataAccessException) {
-        false
+        null
+    } catch (e: IOException) {
+        e
+    } catch (e: RuntimeException) {
+        // Any other failure (an SDK or driver surprise) is this exercise failing, not the end of the run; Errors still propagate.
+        e
     }
 
     private class Catalog(val idsByEnName: Map<String, List<UUID>>, val withGallery: Set<UUID>)
