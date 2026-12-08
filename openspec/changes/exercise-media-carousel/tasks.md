@@ -66,10 +66,10 @@ Strict TDD: in every group, RED (failing test) precedes GREEN (implementation), 
 
 ## PR 5: Web
 
-- [ ] 5.1 RED: Vitest tests for `ExerciseCarousel` (swipe, buttons, keys, live text, no autoplay, hidden when empty, localized alt).
-- [ ] 5.2 GREEN: `ExerciseCarousel`, `ExerciseThumbnail`, `ExerciseDescription`.
-- [ ] 5.3 RED/GREEN: `ExerciseGalleryEditor` (3 slots, reorder, remove, save) and 2000 counter.
-- [ ] 5.4 Wire into `ExercisesPage`, `ExerciseDetailPage`, `PlatformExerciseItem`; regenerate orval.
+- [x] 5.1 RED: Vitest tests for `ExerciseCarousel` (swipe, buttons, keys, live text, no autoplay, hidden when empty, localized alt).
+- [x] 5.2 GREEN: `ExerciseCarousel`, `ExerciseThumbnail`, `ExerciseDescription`.
+- [x] 5.3 RED/GREEN: `ExerciseGalleryEditor` (3 slots, reorder, remove, save) and 2000 counter.
+- [x] 5.4 Wire into `ExercisesPage`, `ExerciseDetailPage`, `PlatformExerciseItem`; regenerate orval.
 
 ## PR 6: Android
 
