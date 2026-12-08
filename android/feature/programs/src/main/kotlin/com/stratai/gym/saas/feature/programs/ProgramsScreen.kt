@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.stratai.gym.saas.feature.exercise.ExerciseDetailScreen
+import com.stratai.gym.saas.feature.exercise.WithExerciseDetail
 import com.stratai.gym.saas.feature.exercise.ExerciseDetailViewModel
 
 /**
@@ -15,19 +15,18 @@ import com.stratai.gym.saas.feature.exercise.ExerciseDetailViewModel
 @Composable
 fun ProgramsScreen(onBack: () -> Unit, builder: ProgramBuilderViewModel = viewModel(), exercise: ExerciseDetailViewModel = viewModel()) {
     val state by builder.state.collectAsStateWithLifecycle()
-    val detail by exercise.state.collectAsStateWithLifecycle()
-    if (detail.open) {
-        // The exercise detail covers the screen; it has its own BackHandler that closes it.
-        ExerciseDetailScreen(exercise)
-    } else if (state.building) {
-        ProgramBuilderScreen(viewModel = builder)
-    } else {
-        BackHandler(onBack = onBack)
-        MyProgramsScreen(
-            onBack = onBack,
-            onCreate = { builder.start(null) },
-            onEdit = { builder.start(it) },
-            onOpenExercise = exercise::open,
-        )
+    // The detail is drawn over the screen, which stays composed underneath.
+    WithExerciseDetail(exercise) {
+        if (state.building) {
+            ProgramBuilderScreen(viewModel = builder)
+        } else {
+            BackHandler(onBack = onBack)
+            MyProgramsScreen(
+                onBack = onBack,
+                onCreate = { builder.start(null) },
+                onEdit = { builder.start(it) },
+                onOpenExercise = exercise::open,
+            )
+        }
     }
 }

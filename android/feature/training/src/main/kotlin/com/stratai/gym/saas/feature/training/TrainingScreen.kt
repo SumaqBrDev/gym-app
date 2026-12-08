@@ -35,7 +35,7 @@ import com.stratai.gym.saas.core.data.WorkoutDay
 import com.stratai.gym.saas.core.designsystem.Notice
 import com.stratai.gym.saas.core.i18n.R
 import com.stratai.gym.saas.core.i18n.Weekdays
-import com.stratai.gym.saas.feature.exercise.ExerciseDetailScreen
+import com.stratai.gym.saas.feature.exercise.WithExerciseDetail
 import com.stratai.gym.saas.feature.exercise.ExerciseDetailViewModel
 import com.stratai.gym.saas.feature.exercise.ExerciseDetailsButton
 import java.util.Locale
@@ -43,15 +43,15 @@ import java.util.Locale
 /** The active program and the days the member can log. It reloads whenever it enters the screen. */
 @Composable
 fun TrainingScreen(onOpenPrograms: () -> Unit = {}, viewModel: TrainingViewModel = viewModel(), exercise: ExerciseDetailViewModel = viewModel()) {
+    // The exercise detail is drawn over the screen, which stays composed underneath (scroll position and all).
+    WithExerciseDetail(exercise) { TrainingContent(onOpenPrograms, viewModel, exercise) }
+}
+
+@Composable
+private fun TrainingContent(onOpenPrograms: () -> Unit, viewModel: TrainingViewModel, exercise: ExerciseDetailViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val detail by exercise.state.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
     LaunchedEffect(Unit) { viewModel.onScreenShown() }
-    // The exercise detail covers the screen; it has its own BackHandler that closes it.
-    if (detail.open) {
-        ExerciseDetailScreen(exercise)
-        return
-    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onOpenPrograms, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.programs_title)) }
         if (state.readOnly) Notice(stringResource(R.string.membership_expired_title), stringResource(R.string.membership_expired_body))

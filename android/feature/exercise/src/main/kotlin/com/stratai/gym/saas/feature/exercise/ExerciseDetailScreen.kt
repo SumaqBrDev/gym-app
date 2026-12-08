@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -40,12 +42,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import com.stratai.gym.saas.core.data.ExerciseDetail
 import com.stratai.gym.saas.core.data.ExerciseImage
 import com.stratai.gym.saas.core.designsystem.Notice
@@ -53,9 +53,23 @@ import com.stratai.gym.saas.core.i18n.R
 import kotlinx.coroutines.launch
 
 /**
- * One exercise: its step images, then its description. Rendered by the host only while [ExerciseDetailState.open]; back
- * closes it. A retired exercise (the server's 404) shows a notice under the name the caller passed.
+ * Draws the exercise detail over [content] while it is open. The content stays composed underneath (so its scroll, expanded
+ * cards and loaded data survive), but it is taken out of the accessibility tree and cannot be touched. Back closes the
+ * detail: its BackHandler is composed after the content's, so it wins.
  */
+@Composable
+fun WithExerciseDetail(viewModel: ExerciseDetailViewModel = viewModel(), content: @Composable () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().then(if (state.open) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
+        if (state.open) {
+            // Opaque and pointer-consuming: nothing underneath shows through or receives a tap.
+            Surface(Modifier.fillMaxSize().pointerInput(Unit) {}, color = MaterialTheme.colorScheme.background) { ExerciseDetailScreen(viewModel) }
+        }
+    }
+}
+
+/** One exercise: its step images, then its description. A retired exercise (the server's 404) shows a notice under the name the caller passed. */
 @Composable
 fun ExerciseDetailScreen(viewModel: ExerciseDetailViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -67,7 +81,10 @@ fun ExerciseDetailScreen(viewModel: ExerciseDetailViewModel = viewModel()) {
             TextButton(onClick = viewModel::close) { Text(stringResource(R.string.exercise_detail_back)) }
         }
         when (state.status) {
-            ExerciseDetailStatus.LOADING -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            ExerciseDetailStatus.LOADING -> {
+                val loading = stringResource(R.string.loading)
+                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).semantics { contentDescription = loading })
+            }
             ExerciseDetailStatus.FAILED -> {
                 Text(stringResource(R.string.home_error_title), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.home_error_body))
@@ -93,16 +110,13 @@ fun ExerciseDetailsButton(name: String, onClick: () -> Unit, modifier: Modifier 
 @Composable
 fun ExerciseThumbnail(image: ExerciseImage, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val request = remember(image.url, image.mediaId) {
-        val key = imageCacheKey(image.mediaId)
-        ImageRequest.Builder(context).data(image.url).memoryCacheKey(key).diskCacheKey(key).build()
-    }
+    val request = remember(image.url, image.mediaId) { exerciseImageRequest(context, image) }
     AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
 }
 
 @Composable
 private fun ExerciseBody(detail: ExerciseDetail, imagesRefreshed: Boolean, onImageError: () -> Unit) {
-    val images = inPositionOrder(detail.images)
+    val images = remember(detail.images) { inPositionOrder(detail.images) }
     // No images, no carousel: the screen is just the description.
     if (images.isNotEmpty()) ExerciseCarousel(detail.name, images, imagesRefreshed, onImageError)
     detail.description?.let { text ->
@@ -131,10 +145,7 @@ private fun ExerciseCarousel(name: String, images: List<ExerciseImage>, imagesRe
             // The neighbours are loaded ahead, so a swipe lands on a picture that is already there.
             beyondViewportPageCount = 1,
             key = { images[it].mediaId },
-            modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).semantics {
-                contentDescription = carouselLabel
-                stateDescription = position
-            },
+            modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).semantics { contentDescription = carouselLabel },
         ) { index ->
             SlideImage(images[index], imageAltText(imageAlt(name, index, total)), imagesRefreshed, onImageError)
         }
@@ -146,16 +157,17 @@ private fun ExerciseCarousel(name: String, images: List<ExerciseImage>, imagesRe
                     onClick = { scope.launch { pager.animateScrollToPage(page - 1) } },
                     enabled = page > 0,
                     modifier = Modifier.semantics { contentDescription = previous },
-                ) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
-                Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(position, style = MaterialTheme.typography.labelLarge)
+                ) { Text("‹", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.clearAndSetSemantics {}) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // The one announcement of a page change: a polite live region on the text itself.
+                    Text(position, style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     Dots(total, page)
                 }
                 IconButton(
                     onClick = { scope.launch { pager.animateScrollToPage(page + 1) } },
                     enabled = page < total - 1,
                     modifier = Modifier.semantics { contentDescription = next },
-                ) { Text("›", style = MaterialTheme.typography.headlineMedium) }
+                ) { Text("›", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.clearAndSetSemantics {}) }
             }
         }
     }
@@ -178,22 +190,23 @@ private fun Dots(total: Int, current: Int) {
  */
 @Composable
 private fun SlideImage(image: ExerciseImage, alt: String, refreshSpent: Boolean, onError: () -> Unit) {
-    // A new URL (after the refresh) is a new chance, so the failure is forgotten with the old link.
-    var failed by remember(image.url) { mutableStateOf(false) }
-    if (failed) {
+    // The link that errored; a new link (after the refresh) differs from it and gets a fresh try.
+    var erroredUrl by remember { mutableStateOf<String?>(null) }
+    if (isUnavailable(erroredUrl, image.url, refreshSpent)) {
         Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(R.string.exercise_carousel_unavailable), style = MaterialTheme.typography.bodyMedium) }
         return
     }
     val context = LocalContext.current
-    val request = remember(image.url, image.mediaId) {
-        val key = imageCacheKey(image.mediaId)
-        ImageRequest.Builder(context).data(image.url).memoryCacheKey(key).diskCacheKey(key).build()
-    }
+    val request = remember(image.url, image.mediaId) { exerciseImageRequest(context, image) }
     AsyncImage(
         model = request,
         contentDescription = alt,
         contentScale = ContentScale.Fit,
-        onError = { if (refreshSpent) failed = true else onError() },
+        onError = {
+            erroredUrl = image.url
+            // The first error spends the one refresh; the note shows at once and goes away if fresh links arrive.
+            if (!refreshSpent) onError()
+        },
         modifier = Modifier.fillMaxSize(),
     )
 }
