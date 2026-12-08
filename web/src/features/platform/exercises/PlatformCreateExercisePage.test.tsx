@@ -43,6 +43,15 @@ async function fillAll(actor: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("PlatformCreateExercisePage", () => {
+  it("lets every description reach the 2000 characters the API accepts", async () => {
+    created();
+    await render();
+
+    for (const language of LANGUAGES) {
+      expect(within(await screen.findByRole("group", { name: language })).getByLabelText("Description")).toHaveAttribute("maxlength", "2000");
+    }
+  });
+
   it("requires a name and a description in every language and sends nothing until they are there", async () => {
     created();
     await render();

@@ -325,6 +325,40 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /exercises/{id}/images:
+    parameters:
+      - $ref: "#/components/parameters/ExerciseId"
+    put:
+      operationId: replaceExerciseImages
+      summary: Replace the image gallery of a custom exercise of the caller's gym (GYM_ADMIN only)
+      description: >-
+        Atomically makes `mediaIds` the whole gallery (0 to 3 images, no repeats). Each must be a READY EXERCISE_MEDIA
+        of the caller's gym with type png, jpeg or webp; otherwise `400`. A global exercise is `403`, another gym's
+        exercise is `404`. Images that leave the gallery are deleted later by the cleanup of unused uploads.
+      tags: [catalog]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceExerciseImagesRequest"
+      responses:
+        "200":
+          description: The exercise with its new gallery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /platform/exercises:
     get:
       operationId: listPlatformExercises
@@ -431,6 +465,40 @@ paths:
       responses:
         "204":
           description: The exercise was retired
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/exercises/{id}/images:
+    parameters:
+      - $ref: "#/components/parameters/ExerciseId"
+    put:
+      operationId: replacePlatformExerciseImages
+      summary: Replace the image gallery of a global exercise (SUPERADMIN only)
+      description: >-
+        Atomically makes `mediaIds` the whole gallery (0 to 3 images, no repeats). Each must be a READY EXERCISE_MEDIA
+        uploaded by the SUPERADMIN (global) with type png, jpeg or webp; otherwise `400`. A retired or unknown exercise
+        is `404`.
+      tags: [platform]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceExerciseImagesRequest"
+      responses:
+        "200":
+          description: The exercise with its new gallery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformExercise"
         "400":
           $ref: "#/components/responses/Problem"
         "401":
@@ -2206,8 +2274,14 @@ components:
       enum: [VIDEO, IMAGE, ANIMATION]
     Exercise:
       type: object
-      required: [id, scope, name, muscleGroup, equipment]
+      required: [id, scope, name, muscleGroup, equipment, images]
       properties:
+        images:
+          type: array
+          maxItems: 3
+          description: The gallery in position order; empty when the exercise has none.
+          items:
+            $ref: "#/components/schemas/ExerciseImage"
         id:
           type: string
           format: uuid
@@ -2257,7 +2331,7 @@ components:
           maxLength: 100
         description:
           type: string
-          maxLength: 1000
+          maxLength: 2000
         muscleGroup:
           $ref: "#/components/schemas/MuscleGroup"
         equipment:
@@ -2276,7 +2350,7 @@ components:
           maxLength: 100
         description:
           type: string
-          maxLength: 1000
+          maxLength: 2000
         muscleGroup:
           $ref: "#/components/schemas/MuscleGroup"
         equipment:
@@ -2729,7 +2803,7 @@ components:
         description:
           type: string
           minLength: 1
-          maxLength: 1000
+          maxLength: 2000
     ExerciseTranslations:
       type: object
       additionalProperties: false
@@ -2741,6 +2815,34 @@ components:
           $ref: "#/components/schemas/ExerciseTranslation"
         pt-BR:
           $ref: "#/components/schemas/ExerciseTranslation"
+    ExerciseImage:
+      type: object
+      required: [position, mediaId, url]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+          maximum: 3
+        mediaId:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+          description: Short-lived signed URL of the image. It is a credential, so do not log or share it.
+    ReplaceExerciseImagesRequest:
+      type: object
+      additionalProperties: false
+      required: [mediaIds]
+      properties:
+        mediaIds:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          description: The whole gallery, in order; the position of an image is its index plus one. An empty list clears it.
+          items:
+            type: string
+            format: uuid
     CreatePlatformExerciseRequest:
       type: object
       additionalProperties: false
@@ -2772,7 +2874,7 @@ components:
           description: A READY media with purpose EXERCISE_MEDIA uploaded by the SUPERADMIN (global); it replaces the current one.
     PlatformExercise:
       type: object
-      required: [id, muscleGroup, equipment, archived, translations]
+      required: [id, muscleGroup, equipment, archived, translations, images]
       properties:
         id:
           type: string
@@ -2788,6 +2890,12 @@ components:
         mediaUrl:
           type: [string, "null"]
           format: uri
+        images:
+          type: array
+          maxItems: 3
+          description: The gallery in position order; empty when the exercise has none.
+          items:
+            $ref: "#/components/schemas/ExerciseImage"
         archived:
           type: boolean
           description: True once the exercise was retired; it no longer appears in any gym's catalog.

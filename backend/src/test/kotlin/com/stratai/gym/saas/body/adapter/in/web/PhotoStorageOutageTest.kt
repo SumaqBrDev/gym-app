@@ -42,6 +42,8 @@ class PhotoStorageOutageTest @Autowired constructor(mvc: MockMvc, jwks: WireMock
 
             override fun head(key: String): StoredObject? = null
 
+            override fun put(key: String, contentType: String, bytes: ByteArray): String? = throw UnsupportedOperationException()
+
             override fun delete(key: String) = throw ObjectStorageUnavailableException(RuntimeException("down"))
         }
     }

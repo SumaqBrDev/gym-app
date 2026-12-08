@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.stratai.gym.saas.catalog.application.ExerciseException
 import com.stratai.gym.saas.catalog.application.ExerciseView
+import com.stratai.gym.saas.catalog.application.ImageView
 import com.stratai.gym.saas.catalog.application.Page
 import com.stratai.gym.saas.catalog.application.PlatformExerciseView
 import java.util.UUID
@@ -47,6 +48,14 @@ class PlatformExerciseRequest(
     val mediaId: UUID? = null,
 ) : StrictRequest()
 
+/** Body of `PUT /exercises/{id}/images` and `PUT /platform/exercises/{id}/images`; mirrors `ReplaceExerciseImagesRequest`. */
+class ReplaceImagesRequest(val mediaIds: List<UUID>? = null) : StrictRequest()
+
+/** One image of a gallery; mirrors the `ExerciseImage` schema. [url] is a credential: it is never printed. */
+data class ExerciseImageResponse(val position: Int, val mediaId: UUID, val url: String) {
+    override fun toString() = "ExerciseImageResponse(position=$position, mediaId=$mediaId)"
+}
+
 /** An exercise as a gym user reads it; mirrors the `Exercise` schema. [mediaUrl] is a credential: it is never printed. */
 data class ExerciseResponse(
     val id: UUID,
@@ -57,6 +66,7 @@ data class ExerciseResponse(
     val equipment: String,
     val mediaType: String?,
     val mediaUrl: String?,
+    val images: List<ExerciseImageResponse>,
 ) {
     override fun toString() = "ExerciseResponse(id=$id)"
 }
@@ -74,6 +84,7 @@ data class PlatformExerciseResponse(
     val mediaUrl: String?,
     val archived: Boolean,
     val translations: Map<String, ExerciseTranslationResponse>,
+    val images: List<ExerciseImageResponse>,
 ) {
     override fun toString() = "PlatformExerciseResponse(id=$id)"
 }
@@ -82,14 +93,16 @@ data class PlatformExercisePageResponse(val items: List<PlatformExerciseResponse
 
 fun ExerciseView.toResponse() = ExerciseResponse(
     exercise.id, if (exercise.gymId == null) "GLOBAL" else "GYM", exercise.name, exercise.description,
-    exercise.muscleGroup.code, exercise.equipment.code, exercise.mediaType?.name, mediaUrl,
+    exercise.muscleGroup.code, exercise.equipment.code, exercise.mediaType?.name, mediaUrl, images.map { it.toResponse() },
 )
+
+fun ImageView.toResponse() = ExerciseImageResponse(position, mediaId, url)
 
 fun Page<ExerciseView>.toResponse() = ExercisePageResponse(items.map { it.toResponse() }, total, limit, offset)
 
 fun PlatformExerciseView.toResponse() = PlatformExerciseResponse(
     exercise.id, exercise.muscleGroup.code, exercise.equipment.code, exercise.mediaType?.name, mediaUrl, exercise.archived,
-    exercise.translations.mapValues { ExerciseTranslationResponse(it.value.name, it.value.description) },
+    exercise.translations.mapValues { ExerciseTranslationResponse(it.value.name, it.value.description) }, images.map { it.toResponse() },
 )
 
 fun Page<PlatformExerciseView>.toResponse() = PlatformExercisePageResponse(items.map { it.toResponse() }, total, limit, offset)

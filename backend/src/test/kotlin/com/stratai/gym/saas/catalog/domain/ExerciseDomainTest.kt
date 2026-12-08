@@ -15,10 +15,10 @@ class ExerciseDomainTest {
     }
 
     @Test
-    fun `a text needs a name of at most 100 characters and a description of at most 1000`() {
+    fun `a text needs a name of at most 100 characters and a description of at most 2000`() {
         listOf(null, "", "  ", "x".repeat(101)).forEach { assertFailsWith<IllegalArgumentException> { ExerciseText.of(it, null) } }
-        assertFailsWith<IllegalArgumentException> { ExerciseText.of("ok", "d".repeat(1001)) }
-        assertEquals(100, ExerciseText.of("x".repeat(100), "d".repeat(1000)).name.length)
+        assertFailsWith<IllegalArgumentException> { ExerciseText.of("ok", "d".repeat(2001)) }
+        assertEquals(100, ExerciseText.of("x".repeat(100), "d".repeat(2000)).name.length)
     }
 
     @Test

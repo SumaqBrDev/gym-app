@@ -32,6 +32,10 @@ class JdbcMediaRepository(private val jdbc: JdbcTemplate) : MediaRepository {
     override fun findById(id: UUID): MediaObject? =
         jdbc.query("select $COLUMNS from media_object where id = ?", { rs, _ -> rs.toMedia() }, id).firstOrNull()
 
+    override fun findByIds(ids: Set<UUID>): List<MediaObject> =
+        if (ids.isEmpty()) emptyList()
+        else jdbc.query("select $COLUMNS from media_object where id in (${ids.joinToString { "?" }})", { rs, _ -> rs.toMedia() }, *ids.toTypedArray())
+
     override fun findByIdForUpdate(id: UUID): MediaObject? =
         jdbc.query("select $COLUMNS from media_object where id = ? for update", { rs, _ -> rs.toMedia() }, id).firstOrNull()
 

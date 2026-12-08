@@ -1,0 +1,11 @@
+# Breaking-change exceptions for `oasdiff breaking --fail-on ERR --err-ignore` (see .github/workflows/contracts.yml).
+#
+# exercise-media-carousel: the exercise description limit goes from 1000 to 2000 characters, and the response schema
+# ExerciseTranslation.description must say so because the server now returns descriptions longer than 1000. oasdiff
+# reports a larger response maxLength as an error, since a strict consumer written against 1000 could reject the new
+# values. Every consumer of this contract (web through orval, Android through openapi-generator) is first-party and is
+# generated from this same file in this repository, so they pick up the new limit in the same change. Accepted
+# deliberately; the exception covers only these three entries and `fail-on` stays at ERR.
+GET /platform/exercises error [response-property-max-length-increased] in API GET /platform/exercises the `items/items/translations/en/description` response property's maxLength was increased from `1000` to `2000` for the response status `200` (shared schema: `ExerciseTranslation`, also at `items/items/translations/es/description`, `items/items/translations/pt-BR/description`)
+POST /platform/exercises error [response-property-max-length-increased] in API POST /platform/exercises the `translations/en/description` response property's maxLength was increased from `1000` to `2000` for the response status `201` (shared schema: `ExerciseTranslation`, also at `translations/es/description`, `translations/pt-BR/description`)
+PATCH /platform/exercises/{id} error [response-property-max-length-increased] in API PATCH /platform/exercises/{id} the `translations/en/description` response property's maxLength was increased from `1000` to `2000` for the response status `200` (shared schema: `ExerciseTranslation`, also at `translations/es/description`, `translations/pt-BR/description`)
