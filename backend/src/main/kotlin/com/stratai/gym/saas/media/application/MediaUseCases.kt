@@ -304,8 +304,8 @@ class MediaImporterService(
         val stored = try {
             storage.put(key, contentType, bytes)
             storage.head(key)
-        } catch (_: ObjectStorageUnavailableException) {
-            throw MediaImportException("The storage is unavailable")
+        } catch (e: ObjectStorageUnavailableException) {
+            throw MediaImportException("The storage is unavailable", e, e.detail)
         }
         if (stored == null || stored.sizeBytes != bytes.size.toLong() || stored.contentType != contentType) {
             throw MediaImportException("The stored file does not match what was imported")

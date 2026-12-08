@@ -63,9 +63,9 @@ interface MediaDiscarder {
     fun discard(id: UUID, purpose: MediaPurpose, ownerUserId: UserId)
 }
 
-/** An import into the media store was refused or could not finish; [message] never contains a key, a URL or a secret. */
+/** An import into the media store was refused or could not finish; [message] and [detail] never contain a key, a URL or a secret; [detail] is the safe diagnosis of the storage failure behind it, when there is one. */
 @NamedInterface("api")
-class MediaImportException(message: String) : RuntimeException(message)
+class MediaImportException(message: String, cause: Throwable? = null, val detail: String? = null) : RuntimeException(message, cause)
 
 /**
  * Stores a file that the server itself holds (the operator's one-off import of exercise images) as a READY global media,

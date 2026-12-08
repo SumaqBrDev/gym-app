@@ -73,9 +73,9 @@ class S3ObjectStorage(
         } catch (_: NoSuchKeyException) {
             null
         } catch (e: S3Exception) {
-            if (e.statusCode() == NOT_FOUND) null else throw ObjectStorageUnavailableException(e)
+            if (e.statusCode() == NOT_FOUND) null else throw ObjectStorageUnavailableException(e, S3Failure.detail(e))
         } catch (e: SdkException) {
-            throw ObjectStorageUnavailableException(e)
+            throw ObjectStorageUnavailableException(e, S3Failure.detail(e))
         }
 
     override fun put(key: String, contentType: String, bytes: ByteArray): String? =
@@ -85,14 +85,14 @@ class S3ObjectStorage(
                 RequestBody.fromBytes(bytes),
             ).eTag()
         } catch (e: SdkException) {
-            throw ObjectStorageUnavailableException(e)
+            throw ObjectStorageUnavailableException(e, S3Failure.detail(e))
         }
 
     override fun delete(key: String) {
         try {
             client.deleteObject { it.bucket(properties.bucket).key(key) }
         } catch (e: SdkException) {
-            throw ObjectStorageUnavailableException(e)
+            throw ObjectStorageUnavailableException(e, S3Failure.detail(e))
         }
     }
 

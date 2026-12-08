@@ -48,7 +48,7 @@ class ExerciseImageImportRunner(private val service: ExerciseImageImportService)
         }
         this.report = report
         report.problems.forEach { out.println("problem: $it") }
-        report.results.forEach { out.println("${it.outcome} ${it.exerciseId} ${it.en}") }
+        report.results.forEach { out.println("${it.outcome} ${it.exerciseId} ${it.en}" + (it.reason?.let { reason -> " ($reason)" } ?: "")) }
         if (report.problems.isNotEmpty()) out.println("The import was refused and nothing was uploaded; fix the problems above and run it again.")
         out.println("Done: " + report.results.groupingBy { it.outcome }.eachCount().entries.joinToString { "${it.value} ${it.key}" }.ifEmpty { "nothing to do" })
         exitCode = if (report.succeeded) 0 else 1

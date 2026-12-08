@@ -111,6 +111,7 @@ class ExerciseImageImportRecoveryTest @Autowired constructor(
 
         assertFalse(first.succeeded)
         assertEquals(listOf(ImportOutcome.IMPORTED, ImportOutcome.FAILED), first.results.map { it.outcome })
+        assertEquals("MediaImportException: The storage is unavailable", first.results[1].reason)
         assertEquals(2, gallery(a).size)
         assertEquals(emptyList(), gallery(b), "a half-uploaded exercise gets no gallery")
         assertEquals(pendingBefore + 1, pendingMedia(), "the image whose upload failed stays PENDING for the cleanup to reap")
