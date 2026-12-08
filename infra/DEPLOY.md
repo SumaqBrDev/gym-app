@@ -325,7 +325,8 @@ for f in png/*.png; do magick "$f" -resize '1200x1200>' -quality 82 "webp/$(base
 
 **2. Write `manifest.json`** in that directory. `en` is the English name of the exercise as the catalog has it (matched
 ignoring case and surrounding spaces, and it must match exactly one active global exercise). `images` lists 1 to 3 file
-names in step order: the first one is the thumbnail. File names are plain names in the same directory (no folders).
+names in step order: the first one is the thumbnail. File names are plain names in the same directory (no folders, and
+symbolic links are refused, copy the real files). The manifest itself must be under 1 MB.
 
 ```json
 {
@@ -336,15 +337,33 @@ names in step order: the first one is the thumbnail. File names are plain names 
 }
 ```
 
-**3. Run it from your machine.** The command starts the application, runs the migrations like any start, imports and
-exits, so it needs the same variables as the production service: `DB_URL` of the Neon **direct** endpoint with
-`sslmode=require`, `DB_OWNER_*`, `DB_APP_PASSWORD` and `DB_APP_PASSWORD_FORMAT=plaintext`, `S3_*` of the R2 bucket, and
-`CLERK_*`. Keep them in a private env file outside the repository (never commit it, never paste it into a recorded
-terminal). The command itself switches off the cleanup of unused media and the reconciler and takes a free HTTP port, so
-it does not clash with the running service.
+**3. Run it from your machine.** The command starts the application, imports and exits, so it needs the same variables as
+the production service: `DB_URL` of the Neon **direct** endpoint with `sslmode=require`, `DB_OWNER_*`, `DB_APP_PASSWORD`
+and `DB_APP_PASSWORD_FORMAT=plaintext`, `S3_*` of the R2 bucket, and `CLERK_*`. The command itself switches off the cleanup
+of unused media and the reconciler and takes a free HTTP port (these settings win over the env file), so it does not
+clash with the running service.
+
+It **never migrates**. It only validates the migrations and stops with exit code 1 and a message ("The database has
+pending or mismatched migrations; the import does not migrate") when production is not at exactly the schema of the code
+you built. So build the image from the exact tag or commit production runs, not from whatever is on your branch:
 
 ```bash
+git fetch --tags && git checkout <the tag or commit deployed in production>
+git describe --tags --always          # must be the release the Render service shows as deployed
 docker build -t gym-backend backend/
+```
+
+Run the dry run (3a) first: it is also the pre-check, because the migration validation happens on every start, before any
+file is read. If it refuses with the migrations message, deploy the release first or rebuild from the right commit; do
+not try to work around it.
+
+Secrets hygiene: an env file passed with `--env-file` ends up in the container's environment, so anyone who can run
+`docker inspect` on the machine, or read `/proc/<pid>/environ` of the process, can read it while it runs. Run it on a
+machine only you use, put the file outside the repository with `chmod 600`, never commit it or paste it into a recorded
+terminal, and delete it as soon as the import ends (`shred -u import.env`, or `rm` on a disk you trust). If the machine is
+shared, or the file was ever copied elsewhere, rotate the database owner and app passwords and the R2 key afterwards.
+
+```bash
 # 3a. dry run: validates every file and name, uploads and writes nothing
 docker run --rm --env-file /secure/path/import.env -v "$PWD/exercise-images:/import:ro" gym-backend \
   --import-exercise-images --dir=/import --dry-run

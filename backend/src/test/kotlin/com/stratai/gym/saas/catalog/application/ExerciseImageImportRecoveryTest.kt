@@ -87,6 +87,8 @@ class ExerciseImageImportRecoveryTest @Autowired constructor(
         asSystem { jdbc.queryForList("select media_id from exercise_image where exercise_id = ? order by position", UUID::class.java, exerciseId).filterNotNull() },
     )
 
+    private fun pendingMedia(): Long = checkNotNull(asSystem { jdbc.queryForObject("select count(*) from media_object where status = 'PENDING'", Long::class.java) })
+
     private fun run() = TenantContextHolder.with(superadmin) { service.run(dir, dryRun = false, replace = false) }
 
     @Test
@@ -101,6 +103,7 @@ class ExerciseImageImportRecoveryTest @Autowired constructor(
             dir.resolve("manifest.json"),
             """{"exercises":[{"en":"$aEn","images":["a1.png","a2.png"]},{"en":"$bEn","images":["b1.png","b2.png"]}]}""",
         )
+        val pendingBefore = pendingMedia()
         flaky.puts.set(0)
         flaky.failAt = 4 // the second image of the second exercise
 
@@ -110,6 +113,7 @@ class ExerciseImageImportRecoveryTest @Autowired constructor(
         assertEquals(listOf(ImportOutcome.IMPORTED, ImportOutcome.FAILED), first.results.map { it.outcome })
         assertEquals(2, gallery(a).size)
         assertEquals(emptyList(), gallery(b), "a half-uploaded exercise gets no gallery")
+        assertEquals(pendingBefore + 1, pendingMedia(), "the image whose upload failed stays PENDING for the cleanup to reap")
 
         flaky.failAt = null
         val second = run()
