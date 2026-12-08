@@ -341,7 +341,10 @@ symbolic links are refused, copy the real files). The manifest itself must be un
 the production service: `DB_URL` of the Neon **direct** endpoint with `sslmode=require`, `DB_OWNER_*`, `DB_APP_PASSWORD`
 and `DB_APP_PASSWORD_FORMAT=plaintext`, `S3_*` of the R2 bucket, and `CLERK_*`. The command itself switches off the cleanup
 of unused media and the reconciler and takes a free HTTP port (these settings win over the env file), so it does not
-clash with the running service.
+clash with the running service. `DB_URL` must not embed credentials (`jdbc:postgresql://user:password@host/db` is
+refused before anything starts): the user and password go in `DB_OWNER_USER` and `DB_OWNER_PASSWORD`. If the database
+cannot be reached or rejects the login, the command stops with exit code 1 and "Could not connect to the database; check
+DB_URL, DB_OWNER_USER and DB_OWNER_PASSWORD"; that is not a migrations problem.
 
 It **never migrates**. It only validates the migrations and stops with exit code 1 and a message ("The database has
 pending or mismatched migrations; the import does not migrate") when production is not at exactly the schema of the code
