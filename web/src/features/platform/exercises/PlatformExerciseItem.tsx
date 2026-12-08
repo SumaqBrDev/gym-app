@@ -79,7 +79,7 @@ export function PlatformExerciseItem({ exercise }: Readonly<{ exercise: Platform
               <RetirePlatformExerciseButton exercise={exercise} />
             </div>
           )}
-          <ExerciseCarousel name={name} images={images} queryKey={getListPlatformExercisesQueryKey()} />
+          <ExerciseCarousel key={exercise.id} name={name} images={images} queryKey={getListPlatformExercisesQueryKey()} />
           {exercise.archived ? null : <PlatformExerciseGallery exercise={exercise} />}
           {images.length === 0 || exercise.mediaUrl ? <ExerciseMedia name={name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={media.onError} onLoad={media.onLoad} /> : null}
         </div>

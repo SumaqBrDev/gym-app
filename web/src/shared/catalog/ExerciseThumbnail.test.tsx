@@ -13,6 +13,7 @@ describe("ExerciseThumbnail", () => {
     const img = container.querySelector("img")!;
     expect(img).toHaveAttribute("src", "https://cdn.test/1.png");
     expect(img).toHaveAttribute("alt", "");
+    expect(img).toHaveAttribute("decoding", "async");
   });
 
   it("falls back to an image or animation media when there is no gallery", async () => {

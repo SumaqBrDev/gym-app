@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ExerciseImage } from "../api/generated/model";
 import { useSignedUrlRefreshOnError } from "../media/useSignedUrlRefreshOnError";
+import { inPositionOrder } from "./galleryOrder";
 import { Button } from "../ui/Button";
 
 /** Horizontal distance in pixels a drag needs to count as a swipe. */
@@ -20,19 +21,18 @@ interface SlideProps {
   readonly image: ExerciseImage;
   readonly alt: string;
   readonly active: boolean;
-  readonly index: number;
-  readonly total: number;
+  readonly eager: boolean;
   readonly queryKey: QueryKey;
 }
 
 /** One image. A failed load refreshes the signed URL once (through the owner's query); while it still fails, a note replaces the image. */
-function Slide({ image, alt, active, index, total, queryKey }: Readonly<SlideProps>) {
+function Slide({ image, alt, active, eager, queryKey }: Readonly<SlideProps>) {
   const { t } = useTranslation();
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const refresh = useSignedUrlRefreshOnError(image.url, queryKey);
   const failed = failedUrl === image.url;
   return (
-    <div role="group" aria-roledescription="slide" aria-label={t("catalog.carousel.slide", { position: index + 1, total })} hidden={!active} className="flex min-h-48 items-center justify-center">
+    <div role="group" aria-roledescription="slide" hidden={!active} className="flex size-full items-center justify-center">
       {failed ? (
         <p className="text-body-md text-light-on-surface-variant">{t("catalog.carousel.unavailable")}</p>
       ) : (
@@ -40,10 +40,10 @@ function Slide({ image, alt, active, index, total, queryKey }: Readonly<SlidePro
           src={image.url}
           alt={alt}
           draggable={false}
-          loading={active ? "eager" : "lazy"}
+          loading={eager ? "eager" : "lazy"} decoding="async"
           onError={() => { setFailedUrl(image.url); refresh.onError(); }}
           onLoad={() => { setFailedUrl(null); refresh.onLoad(); }}
-          className="max-h-96 w-full object-contain transition-opacity motion-reduce:transition-none"
+          className="size-full object-contain transition-opacity motion-reduce:transition-none"
         />
       )}
     </div>
@@ -62,10 +62,11 @@ interface ExerciseCarouselProps {
  * The step-by-step images of an exercise: swipe, previous/next buttons, arrow keys and a position indicator announced politely.
  * It never advances on its own and renders nothing when there are no images.
  */
-export function ExerciseCarousel({ name, images, queryKey }: Readonly<ExerciseCarouselProps>) {
+export function ExerciseCarousel({ name, images: unsorted, queryKey }: Readonly<ExerciseCarouselProps>) {
   const { t } = useTranslation();
   const [requested, setRequested] = useState(0);
   const [dragStart, setDragStart] = useState<number | null>(null);
+  const images = inPositionOrder(unsorted);
   if (images.length === 0) return null;
   const total = images.length;
   const index = Math.min(requested, total - 1);
@@ -88,15 +89,15 @@ export function ExerciseCarousel({ name, images, queryKey }: Readonly<ExerciseCa
   }
 
   return (
-    <section aria-roledescription="carousel" aria-label={t("catalog.carousel.label", { name })} tabIndex={0} onKeyDown={onKeyDown} className="flex w-full max-w-xl flex-col gap-gutter-sm rounded-md focus:outline-2 focus:outline-light-primary">
-      <div data-testid="carousel-stage" onPointerDown={(event) => setDragStart(event.clientX)} onPointerUp={onPointerUp} onPointerCancel={() => setDragStart(null)} className="touch-pan-y select-none rounded-md bg-light-surface-container">
-        {images.map((image, position) => <Slide key={image.mediaId} image={image} alt={altOf(position)} active={position === index} index={position} total={total} queryKey={queryKey} />)}
+    <section aria-roledescription="carousel" aria-label={t("catalog.carousel.label", { name })} tabIndex={0} onKeyDown={onKeyDown} className="flex w-full max-w-xl flex-col gap-gutter-sm rounded-md focus-visible:outline-2 focus-visible:outline-light-primary">
+      <div data-testid="carousel-stage" onPointerDown={(event) => setDragStart(event.clientX)} onPointerUp={onPointerUp} onPointerCancel={() => setDragStart(null)} className="aspect-[4/3] touch-pan-y select-none overflow-hidden rounded-md bg-light-surface-container">
+        {images.map((image, position) => <Slide key={image.mediaId} image={image} alt={altOf(position)} active={position === index} eager={Math.abs(position - index) <= 1} queryKey={queryKey} />)}
       </div>
       {total > 1 ? (
         <div className="flex items-center justify-between gap-gutter-sm">
-          <Button type="button" variant="secondary" disabled={index === 0} onClick={() => go(index - 1)}>{t("catalog.carousel.previous")}</Button>
+          <Button type="button" variant="secondary" aria-disabled={index === 0} onClick={() => go(index - 1)}>{t("catalog.carousel.previous")}</Button>
           <p aria-live="polite" aria-atomic="true" className="text-body-md text-light-on-surface-variant">{t("catalog.carousel.position", { label: label(index), position: index + 1, total })}</p>
-          <Button type="button" variant="secondary" disabled={index === total - 1} onClick={() => go(index + 1)}>{t("catalog.carousel.next")}</Button>
+          <Button type="button" variant="secondary" aria-disabled={index === total - 1} onClick={() => go(index + 1)}>{t("catalog.carousel.next")}</Button>
         </div>
       ) : null}
     </section>

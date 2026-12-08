@@ -69,7 +69,7 @@ export function ExerciseDetailPage() {
           <dd>{exercise.description?.trim() ? <ExerciseDescription text={exercise.description} /> : <span className="text-body-md text-light-on-surface">{t("admin.exercises.noDescription")}</span>}</dd>
         </div>
       </dl>
-      <ExerciseCarousel name={exercise.name} images={images} queryKey={getGetExerciseQueryKey(id)} />
+      <ExerciseCarousel key={exercise.id} name={exercise.name} images={images} queryKey={getGetExerciseQueryKey(id)} />
       {images.length === 0 || exercise.mediaUrl ? <ExerciseMedia name={exercise.name} mediaType={exercise.mediaType} mediaUrl={exercise.mediaUrl} onError={media.onError} onLoad={media.onLoad} /> : null}
       {global ? null : <ExerciseGallery exercise={exercise} />}
     </section>
