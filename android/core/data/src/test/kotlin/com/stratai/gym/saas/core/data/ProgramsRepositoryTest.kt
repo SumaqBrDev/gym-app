@@ -184,7 +184,7 @@ class ProgramsRepositoryTest {
         server.enqueue(
             json(
                 200,
-                """{"items":[{"id":"$catalogId","scope":"GLOBAL","name":"Row","muscleGroup":"back","equipment":"barbell"}],"total":1,"limit":50,"offset":0}""",
+                """{"items":[{"id":"$catalogId","scope":"GLOBAL","name":"Row","muscleGroup":"back","equipment":"barbell","images":[]}],"total":1,"limit":50,"offset":0}""",
             ),
         )
 
