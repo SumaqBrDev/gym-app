@@ -30,6 +30,12 @@ interface ObjectStorage {
     /** The object at [key], or null when it does not exist; [ObjectStorageUnavailableException] when the storage cannot say. */
     fun head(key: String): StoredObject?
 
+    /**
+     * Stores [bytes] at [key] with [contentType], replacing any object there, and returns the ETag the storage reports for
+     * it (null when it reports none). Used only by server-side imports; clients upload through [presignUpload].
+     */
+    fun put(key: String, contentType: String, bytes: ByteArray): String?
+
     /** Removes the object at [key]; removing one that does not exist is not an error. */
     fun delete(key: String)
 }

@@ -19,6 +19,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -34,11 +37,18 @@ import com.stratai.gym.saas.core.data.ProgramSource
 import com.stratai.gym.saas.core.designsystem.Notice
 import com.stratai.gym.saas.core.i18n.R
 import com.stratai.gym.saas.core.i18n.Weekdays
+import com.stratai.gym.saas.feature.exercise.ExerciseDetailsButton
 import java.util.Locale
 
 /** The programs of the member. It reloads whenever it enters the screen. */
 @Composable
-fun MyProgramsScreen(onBack: () -> Unit, onCreate: () -> Unit, onEdit: (String) -> Unit, viewModel: MyProgramsViewModel = viewModel()) {
+fun MyProgramsScreen(
+    onBack: () -> Unit,
+    onCreate: () -> Unit,
+    onEdit: (String) -> Unit,
+    onOpenExercise: (exerciseId: String, name: String) -> Unit = { _, _ -> },
+    viewModel: MyProgramsViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
     LaunchedEffect(Unit) { viewModel.onScreenShown() }
@@ -64,7 +74,7 @@ fun MyProgramsScreen(onBack: () -> Unit, onCreate: () -> Unit, onEdit: (String) 
             ProgramsStatus.READY -> {
                 Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.programs_new)) }
                 if (state.programs.isEmpty()) Text(stringResource(R.string.programs_empty))
-                state.programs.forEach { program -> ProgramCard(program, locale, viewModel, onEdit) }
+                state.programs.forEach { program -> ProgramCard(program, locale, viewModel, onEdit, onOpenExercise) }
             }
         }
     }
@@ -72,7 +82,8 @@ fun MyProgramsScreen(onBack: () -> Unit, onCreate: () -> Unit, onEdit: (String) 
 }
 
 @Composable
-private fun ProgramCard(program: Program, locale: Locale, viewModel: MyProgramsViewModel, onEdit: (String) -> Unit) {
+private fun ProgramCard(program: Program, locale: Locale, viewModel: MyProgramsViewModel, onEdit: (String) -> Unit, onOpenExercise: (String, String) -> Unit) {
+    var showExercises by rememberSaveable(program.id) { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
             Text(program.name, style = MaterialTheme.typography.titleMedium)
@@ -80,6 +91,10 @@ private fun ProgramCard(program: Program, locale: Locale, viewModel: MyProgramsV
             val badges = listOfNotNull(stringResource(origin), if (program.active) stringResource(R.string.programs_badge_active) else null)
             Text(badges.joinToString(" - "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(program.days.sortedBy { it.weekday }.joinToString(", ") { Weekdays.name(it.weekday, locale) }, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { showExercises = !showExercises }) {
+                Text(stringResource(if (showExercises) R.string.programs_exercises_hide else R.string.programs_exercises_show))
+            }
+            if (showExercises) ProgramExercises(program, locale, onOpenExercise)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 if (program.active) {
                     OutlinedButton(onClick = viewModel::clearActive) { Text(stringResource(R.string.programs_clear_active)) }
@@ -90,6 +105,22 @@ private fun ProgramCard(program: Program, locale: Locale, viewModel: MyProgramsV
                     TextButton(onClick = { onEdit(program.id) }) { Text(stringResource(R.string.programs_edit)) }
                     TextButton(onClick = { viewModel.delete(program.id) }) { Text(stringResource(R.string.programs_delete)) }
                 }
+            }
+        }
+    }
+}
+
+/** The exercises of each day, each with a way to open its detail; a retired one still opens, to a note that it is gone. */
+@Composable
+private fun ProgramExercises(program: Program, locale: Locale, onOpenExercise: (String, String) -> Unit) {
+    program.days.sortedBy { it.weekday }.forEach { day ->
+        Text("${Weekdays.name(day.weekday, locale)} - ${day.label}", style = MaterialTheme.typography.titleSmall)
+        day.exercises.forEach { exercise ->
+            val name = exercise.name ?: stringResource(R.string.exercise_unavailable)
+            val suffix = if (exercise.removed) " (${stringResource(R.string.training_exercise_retired)})" else ""
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("$name$suffix: ${stringResource(R.string.exercise_sets_reps, exercise.sets, exercise.reps)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                if (exercise.exerciseId.isNotEmpty()) ExerciseDetailsButton(name, onClick = { onOpenExercise(exercise.exerciseId, name) })
             }
         }
     }

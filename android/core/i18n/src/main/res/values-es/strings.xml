@@ -208,4 +208,21 @@
     <string name="trainer_section_failed">No se pudo cargar esta sección.</string>
     <string name="trainer_delete_body">%1$s se eliminará de los programas de este miembro. Su historial se conserva.</string>
     <string name="trainer_message_delete_failed">No se pudo eliminar el programa. Inténtalo de nuevo.</string>
+
+    <string name="exercise_detail_back">Volver</string>
+    <string name="exercise_detail_open">Detalles</string>
+    <string name="exercise_detail_open_description">Ver los detalles de %1$s</string>
+    <string name="exercise_detail_unavailable_title">Detalles no disponibles</string>
+    <string name="exercise_detail_unavailable_body">Este ejercicio se retiró del catálogo, así que ya no están disponibles sus imágenes ni su descripción.</string>
+    <string name="exercise_carousel_label">Imágenes de %1$s</string>
+    <string name="exercise_carousel_previous">Imagen anterior</string>
+    <string name="exercise_carousel_next">Siguiente imagen</string>
+    <string name="exercise_carousel_position">%1$s, %2$d de %3$d</string>
+    <string name="exercise_carousel_step">%1$s, paso %2$d de %3$d: %4$s</string>
+    <string name="exercise_carousel_unavailable">No se pudo cargar esta imagen.</string>
+    <string name="exercise_step_start">Inicio</string>
+    <string name="exercise_step_key">Movimiento clave</string>
+    <string name="exercise_step_end">Final</string>
+    <string name="programs_exercises_show">Ver ejercicios</string>
+    <string name="programs_exercises_hide">Ocultar ejercicios</string>
 </resources>
