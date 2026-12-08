@@ -43,3 +43,8 @@ __pycache__/
 
 # Web: generated API client (rebuilt from contracts/ by npm hooks)
 web/src/shared/api/generated/
+.neon
+
+# Local secrets, never committed
+.secrets/
+.claude/settings.local.json
