@@ -81,3 +81,20 @@ class FakeTrainingRepository : TrainingRepository {
         return attendance ?: DataResult.Success(attended)
     }
 }
+
+/** A scripted catalog: set [exercises] per id, inspect which ones were asked for. */
+class FakeCatalogRepository : CatalogRepository {
+    var answer: DataResult<ExerciseDetail> = DataResult.Failure(FailureReason.OTHER)
+    val exercises = mutableMapOf<String, DataResult<ExerciseDetail>>()
+    val calls = mutableListOf<String>()
+
+    /** When set, [exercise] answers with what was scripted when it was called, but only once this completes. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    override suspend fun exercise(exerciseId: String): DataResult<ExerciseDetail> {
+        calls += exerciseId
+        val result = exercises[exerciseId] ?: answer
+        gate?.await()
+        return result
+    }
+}

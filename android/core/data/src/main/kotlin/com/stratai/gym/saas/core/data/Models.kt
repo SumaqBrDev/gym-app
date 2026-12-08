@@ -30,6 +30,9 @@ enum class FailureReason {
     /** Storage refused the signed upload (403): the link is no longer valid, ask for a new one. */
     UPLOAD_LINK_EXPIRED,
 
+    /** The thing asked for does not exist, or is not visible to the caller: a retired exercise, or another gym's (404). */
+    NOT_FOUND,
+
     /** The server answered with a 5xx: not the member's doing, worth retrying later. */
     SERVER,
     OTHER,
@@ -44,7 +47,7 @@ sealed interface DataResult<out T> {
 enum class DayState { SCHEDULED, REST_DAY, NO_PROGRAM }
 
 /** An exercise of a scheduled day; [id] is the program exercise id, which logs refer to. */
-data class WorkoutExercise(val id: String, val name: String?, val sets: Int, val reps: Int, val completed: Boolean)
+data class WorkoutExercise(val id: String, val name: String?, val sets: Int, val reps: Int, val completed: Boolean, val exerciseId: String = "")
 
 /** A planned day. [scheduledDate] is the server's date for it: logs must send exactly this value. */
 data class WorkoutDay(val scheduledDate: LocalDate, val label: String, val attended: Boolean, val exercises: List<WorkoutExercise>) {
@@ -77,6 +80,12 @@ data class Program(
 
 /** An exercise of the catalog the member can add to a program; [muscleGroup] and [equipment] are the wire values. */
 data class CatalogExercise(val id: String, val name: String, val muscleGroup: String, val equipment: String)
+
+/** One step image of an exercise. [url] is a short-lived signed link: never a cache key, never logged; [mediaId] is the stable identity. */
+data class ExerciseImage(val position: Int, val mediaId: String, val url: String)
+
+/** One exercise of the catalog as the detail screen shows it; [images] are in position order (empty when it has none). */
+data class ExerciseDetail(val id: String, val name: String, val description: String?, val images: List<ExerciseImage>)
 
 enum class ProgressPeriod { WEEK, MONTH }
 
