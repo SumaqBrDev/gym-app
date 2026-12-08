@@ -581,7 +581,7 @@
       "badType": "Only PNG, JPEG or WebP images are accepted."
     },
     "description": {
-      "counter": "{{count}} / {{max}}"
+      "counter": "{{length}} / {{max}}"
     }
   }
 }
