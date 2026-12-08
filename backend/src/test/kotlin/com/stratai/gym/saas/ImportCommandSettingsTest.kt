@@ -69,6 +69,8 @@ class ImportCommandSettingsTest {
         listOf(
             "logging.level.org.springframework.boot.SpringApplication",
             "logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter",
+            "logging.level.org.springframework.context",
+            "logging.level.org.springframework.boot.web.servlet.context",
             "logging.level.com.zaxxer.hikari",
         ).forEach { assertEquals("OFF", defaults[it], it) }
     }
@@ -89,6 +91,21 @@ class ImportCommandSettingsTest {
         assertTrue("DB_OWNER_USER" in message && "DB_OWNER_PASSWORD" in message, message)
         assertNull(embeddedCredentialsMessage("jdbc:postgresql://host:5432/db?sslmode=require"))
         assertNull(embeddedCredentialsMessage(null))
+    }
+
+    @Test
+    fun `every place the database URL can come from is checked`() {
+        val bad = "jdbc:postgresql://u:s3cret@host/db"
+        val ok = "jdbc:postgresql://host/db"
+
+        assertTrue(configuredDatabaseUrls(emptyArray(), mapOf("SPRING_DATASOURCE_URL" to bad), emptyMap()).any { it == bad })
+        assertTrue(configuredDatabaseUrls(emptyArray(), mapOf("SPRING_FLYWAY_URL" to bad), emptyMap()).any { it == bad })
+        assertTrue(configuredDatabaseUrls(arrayOf("--spring.datasource.url=$bad"), emptyMap(), emptyMap()).any { it == bad })
+        assertTrue(configuredDatabaseUrls(arrayOf("--spring.flyway.url=$bad"), emptyMap(), emptyMap()).any { it == bad })
+        assertTrue(configuredDatabaseUrls(emptyArray(), emptyMap(), mapOf("DB_URL" to bad)).any { it == bad })
+        assertTrue(configuredDatabaseUrls(emptyArray(), emptyMap(), mapOf("spring.datasource.url" to bad)).any { it == bad })
+        assertNotNull(embeddedCredentialsMessage(listOf(ok, bad)))
+        assertNull(embeddedCredentialsMessage(listOf(ok, null)))
     }
 
     @Test

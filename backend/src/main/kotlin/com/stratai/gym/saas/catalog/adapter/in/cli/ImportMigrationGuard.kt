@@ -1,6 +1,9 @@
 package com.stratai.gym.saas.catalog.adapter.`in`.cli
 
 import com.stratai.gym.saas.shared.CommandRefusedException
+import java.net.ConnectException
+import java.net.UnknownHostException
+import java.sql.SQLException
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.FlywayException
 import org.flywaydb.core.api.exception.FlywayValidateException
@@ -25,14 +28,28 @@ class ValidateOnlyMigrationStrategy : FlywayMigrationStrategy {
                 e,
             )
         } catch (e: FlywayException) {
-            // Anything else Flyway reports here is the database being unreachable or refusing the login. The cause is not
-            // chained: its message can carry the JDBC URL and the credentials embedded in it.
-            throw CommandRefusedException(
-                "Could not connect to the database; check DB_URL, DB_OWNER_USER and DB_OWNER_PASSWORD. " +
-                    "The import did not touch the database.",
-            )
+            throw refusalFor(e)
         }
     }
+}
+
+private val sqlStateShape = Regex("[0-9A-Z]{5}")
+
+/**
+ * The refusal for a Flyway failure that is not a migration mismatch. It is a connection failure only when the cause
+ * chain says so (SQLState class 08 connection or 28 authorization, or an unknown host or refused connection); anything
+ * else names only the exception class. The cause is never chained and its text never printed: it can carry the JDBC URL
+ * and the credentials embedded in it. The SQLState and the class name are safe and tell DNS, refused and a wrong
+ * password apart.
+ */
+internal fun refusalFor(e: FlywayException): CommandRefusedException {
+    val chain = generateSequence<Throwable>(e) { it.cause }.toList()
+    val sqlState = chain.filterIsInstance<SQLException>().mapNotNull { it.sqlState }.firstOrNull { sqlStateShape.matches(it) }
+    val connection = sqlState?.let { it.startsWith("08") || it.startsWith("28") } == true ||
+        chain.any { it is UnknownHostException || it is ConnectException }
+    if (!connection) return CommandRefusedException("Flyway validation failed: ${e.javaClass.simpleName}")
+    val detail = listOfNotNull(sqlState?.let { "SQLState $it" }, "cause ${chain.last().javaClass.simpleName}").joinToString(", ")
+    return CommandRefusedException("Could not connect to the database ($detail); check DB_URL, DB_OWNER_USER and DB_OWNER_PASSWORD.")
 }
 
 /** Replaces the default migrate-on-start strategy, only while the import command is on. */

@@ -47,4 +47,25 @@ class ConnectionDetailsRedactorTest {
         assertFalse(ConnectionDetailsRedactor.hasEmbeddedCredentials("jdbc:postgresql://host:5432/db?sslmode=require"))
         assertFalse(ConnectionDetailsRedactor.hasEmbeddedCredentials(null))
     }
+
+    @Test
+    fun `special characters in a password never leave a tail after redaction and are all detected`() {
+        listOf("p@ss", "pa/ss", "pa?ss", "pa:ss", "p%40ss", "pa#ss", "a@b@c").forEach { password ->
+            val url = "jdbc:postgresql://u:$password@db.example.com/gym"
+
+            assertTrue(ConnectionDetailsRedactor.hasEmbeddedCredentials(url), url)
+            val redacted = ConnectionDetailsRedactor.redact("UnknownHostException: $url")
+            val secretPart = password.replace("%40", "@").split('@', '/', '?', ':', '#').filter { it.length > 1 }
+            secretPart.forEach { assertFalse(it in redacted, "$it leaked: $redacted") }
+            assertTrue("db.example.com" in redacted, redacted)
+        }
+    }
+
+    @Test
+    fun `a bare host string with an at sign in the password is redacted to the last at sign`() {
+        val redacted = ConnectionDetailsRedactor.redact("java.net.UnknownHostException: u:p@ss@db.example.com")
+
+        assertFalse("ss@" in redacted || "p@" in redacted, redacted)
+        assertTrue("db.example.com" in redacted, redacted)
+    }
 }

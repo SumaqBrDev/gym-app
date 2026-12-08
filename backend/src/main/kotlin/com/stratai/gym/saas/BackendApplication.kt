@@ -70,21 +70,38 @@ internal fun importExerciseImagesDefaults(): Map<String, String> = mapOf(
     // its own message instead, so these stay silent.
     "logging.level.org.springframework.boot.SpringApplication" to "OFF",
     "logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter" to "OFF",
+    // The application context logs the failed refresh, with the cause message, as a warning.
+    "logging.level.org.springframework.context" to "OFF",
+    "logging.level.org.springframework.boot.web.servlet.context" to "OFF",
     "logging.level.com.zaxxer.hikari" to "OFF",
 )
 
 /** The refusal to print when [dbUrl] carries credentials, or null when it does not. It never repeats the URL. */
-internal fun embeddedCredentialsMessage(dbUrl: String?): String? =
-    if (ConnectionDetailsRedactor.hasEmbeddedCredentials(dbUrl)) {
-        "Exercise image import refused: DB_URL must not embed credentials (user:password@ or password=). " +
+internal fun embeddedCredentialsMessage(dbUrl: String?): String? = embeddedCredentialsMessage(listOf(dbUrl))
+
+/** The refusal to print when any of [urls] carries credentials, or null when none does. It never repeats a URL. */
+internal fun embeddedCredentialsMessage(urls: Collection<String?>): String? =
+    if (urls.any { ConnectionDetailsRedactor.hasEmbeddedCredentials(it) }) {
+        "Exercise image import refused: the database URL must not embed credentials (user:password@ or password=). " +
             "Put them in DB_OWNER_USER and DB_OWNER_PASSWORD."
     } else {
         null
     }
 
+private val databaseUrlKeys = listOf("DB_URL", "SPRING_DATASOURCE_URL", "SPRING_FLYWAY_URL", "spring.datasource.url", "spring.flyway.url")
+
+/** Every database URL the command would use: the environment, system properties and `--key=value` arguments. */
+internal fun configuredDatabaseUrls(args: Array<String>, env: Map<String, String>, properties: Map<String, String>): List<String> {
+    val fromArgs = args.mapNotNull { arg ->
+        databaseUrlKeys.firstOrNull { arg.startsWith("--$it=") }?.let { arg.substringAfter("=") }
+    }
+    return databaseUrlKeys.mapNotNull { env[it] } + databaseUrlKeys.mapNotNull { properties[it] } + fromArgs
+}
+
 /** Starts the application only to run the image import and exits with the runner's code; 1 when it cannot start. The flag stays in the arguments: the runner requires it. */
 private fun importExerciseImages(args: Array<String>): Int {
-    embeddedCredentialsMessage(System.getenv("DB_URL"))?.let {
+    val systemProperties = System.getProperties().stringPropertyNames().associateWith { System.getProperty(it) }
+    embeddedCredentialsMessage(configuredDatabaseUrls(args, System.getenv(), systemProperties))?.let {
         System.err.println(it)
         return 1
     }
@@ -136,5 +153,7 @@ internal class ImportCommandSettingsInitializer : ApplicationContextInitializer<
 }
 
 internal fun applyImportCommandSettings(application: SpringApplication) {
+    // The logger levels are read when the environment is prepared, before any initializer runs, so they also go in as defaults.
+    application.setDefaultProperties(importExerciseImagesDefaults())
     application.addInitializers(ImportCommandSettingsInitializer())
 }
