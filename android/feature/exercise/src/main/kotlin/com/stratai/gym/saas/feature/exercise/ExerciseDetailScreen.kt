@@ -89,6 +89,17 @@ fun ExerciseDetailsButton(name: String, onClick: () -> Unit, modifier: Modifier 
     TextButton(onClick = onClick, modifier = modifier.semantics { contentDescription = description }) { Text(stringResource(R.string.exercise_detail_open)) }
 }
 
+/** The first step image as a small decoration next to a name in a list; the name already says what it is. */
+@Composable
+fun ExerciseThumbnail(image: ExerciseImage, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val request = remember(image.url, image.mediaId) {
+        val key = imageCacheKey(image.mediaId)
+        ImageRequest.Builder(context).data(image.url).memoryCacheKey(key).diskCacheKey(key).build()
+    }
+    AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+}
+
 @Composable
 private fun ExerciseBody(detail: ExerciseDetail, imagesRefreshed: Boolean, onImageError: () -> Unit) {
     val images = inPositionOrder(detail.images)

@@ -261,5 +261,5 @@ private fun FailureReason.toMessage() = when (this) {
     FailureReason.BAD_REQUEST -> BodyMessage.FILE_REJECTED
     FailureReason.UPLOAD_LINK_EXPIRED -> BodyMessage.UPLOAD_EXPIRED
     FailureReason.CONFLICT -> BodyMessage.UPLOAD_INCOMPLETE
-    FailureReason.LOG_DATE_NOT_ALLOWED, FailureReason.TOO_MANY_PROGRAMS, FailureReason.OTHER -> BodyMessage.FAILED
+    FailureReason.LOG_DATE_NOT_ALLOWED, FailureReason.TOO_MANY_PROGRAMS, FailureReason.NOT_FOUND, FailureReason.OTHER -> BodyMessage.FAILED
 }

@@ -78,8 +78,11 @@ data class Program(
     val active: Boolean = false,
 )
 
-/** An exercise of the catalog the member can add to a program; [muscleGroup] and [equipment] are the wire values. */
-data class CatalogExercise(val id: String, val name: String, val muscleGroup: String, val equipment: String)
+/**
+ * An exercise of the catalog the member can add to a program; [muscleGroup] and [equipment] are the wire values.
+ * [thumbnail] is its first step image, when it has a gallery.
+ */
+data class CatalogExercise(val id: String, val name: String, val muscleGroup: String, val equipment: String, val thumbnail: ExerciseImage? = null)
 
 /** One step image of an exercise. [url] is a short-lived signed link: never a cache key, never logged; [mediaId] is the stable identity. */
 data class ExerciseImage(val position: Int, val mediaId: String, val url: String)

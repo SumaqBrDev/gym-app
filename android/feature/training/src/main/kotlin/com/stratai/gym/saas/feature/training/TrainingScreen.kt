@@ -35,14 +35,23 @@ import com.stratai.gym.saas.core.data.WorkoutDay
 import com.stratai.gym.saas.core.designsystem.Notice
 import com.stratai.gym.saas.core.i18n.R
 import com.stratai.gym.saas.core.i18n.Weekdays
+import com.stratai.gym.saas.feature.exercise.ExerciseDetailScreen
+import com.stratai.gym.saas.feature.exercise.ExerciseDetailViewModel
+import com.stratai.gym.saas.feature.exercise.ExerciseDetailsButton
 import java.util.Locale
 
 /** The active program and the days the member can log. It reloads whenever it enters the screen. */
 @Composable
-fun TrainingScreen(onOpenPrograms: () -> Unit = {}, viewModel: TrainingViewModel = viewModel()) {
+fun TrainingScreen(onOpenPrograms: () -> Unit = {}, viewModel: TrainingViewModel = viewModel(), exercise: ExerciseDetailViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val detail by exercise.state.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
     LaunchedEffect(Unit) { viewModel.onScreenShown() }
+    // The exercise detail covers the screen; it has its own BackHandler that closes it.
+    if (detail.open) {
+        ExerciseDetailScreen(exercise)
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onOpenPrograms, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.programs_title)) }
         if (state.readOnly) Notice(stringResource(R.string.membership_expired_title), stringResource(R.string.membership_expired_body))
@@ -61,9 +70,9 @@ fun TrainingScreen(onOpenPrograms: () -> Unit = {}, viewModel: TrainingViewModel
             }
             TrainingStatus.NO_PROGRAM -> Text(stringResource(R.string.home_no_program))
             TrainingStatus.READY -> {
-                state.makeUp?.let { DayLog(stringResource(R.string.training_makeup_title, Weekdays.name(it.scheduledDate, locale)), it, viewModel) }
-                state.today?.let { DayLog(stringResource(R.string.training_log_title), it, viewModel) }
-                state.program?.let { ProgramView(it, locale) }
+                state.makeUp?.let { DayLog(stringResource(R.string.training_makeup_title, Weekdays.name(it.scheduledDate, locale)), it, viewModel, exercise) }
+                state.today?.let { DayLog(stringResource(R.string.training_log_title), it, viewModel, exercise) }
+                state.program?.let { ProgramView(it, locale, exercise) }
             }
         }
     }
@@ -75,20 +84,23 @@ private fun TrainingMessage.text(): Int = when (this) {
 }
 
 @Composable
-private fun DayLog(title: String, day: WorkoutDay, viewModel: TrainingViewModel) {
+private fun DayLog(title: String, day: WorkoutDay, viewModel: TrainingViewModel, details: ExerciseDetailViewModel) {
     Text(title, style = MaterialTheme.typography.titleLarge)
     Text(day.label, style = MaterialTheme.typography.titleMedium)
     day.exercises.forEach { exercise ->
         val name = exercise.name ?: stringResource(R.string.exercise_unavailable)
-        Row(
-            Modifier.fillMaxWidth().toggleable(exercise.completed, true, Role.Checkbox) { viewModel.toggleExercise(day.scheduledDate, exercise.id) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(checked = exercise.completed, onCheckedChange = null)
-            Column(Modifier.padding(start = 12.dp)) {
-                Text(name, style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.exercise_sets_reps, exercise.sets, exercise.reps), style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).toggleable(exercise.completed, true, Role.Checkbox) { viewModel.toggleExercise(day.scheduledDate, exercise.id) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = exercise.completed, onCheckedChange = null)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.exercise_sets_reps, exercise.sets, exercise.reps), style = MaterialTheme.typography.bodySmall)
+                }
             }
+            if (exercise.exerciseId.isNotEmpty()) ExerciseDetailsButton(name, onClick = { details.open(exercise.exerciseId, name) })
         }
     }
     Row(
@@ -101,7 +113,7 @@ private fun DayLog(title: String, day: WorkoutDay, viewModel: TrainingViewModel)
 }
 
 @Composable
-private fun ProgramView(program: Program, locale: Locale) {
+private fun ProgramView(program: Program, locale: Locale, details: ExerciseDetailViewModel) {
     Text(stringResource(R.string.training_program_title, program.name), style = MaterialTheme.typography.titleLarge)
     Text(stringResource(R.string.training_days_per_week, program.daysPerWeek), style = MaterialTheme.typography.bodyMedium)
     program.days.forEach { day ->
@@ -109,7 +121,10 @@ private fun ProgramView(program: Program, locale: Locale) {
         day.exercises.forEach { exercise ->
             val name = exercise.name ?: stringResource(R.string.exercise_unavailable)
             val suffix = if (exercise.removed) " (${stringResource(R.string.training_exercise_retired)})" else ""
-            Text("$name$suffix: ${stringResource(R.string.exercise_sets_reps, exercise.sets, exercise.reps)}", style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("$name$suffix: ${stringResource(R.string.exercise_sets_reps, exercise.sets, exercise.reps)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                if (exercise.exerciseId.isNotEmpty()) ExerciseDetailsButton(name, onClick = { details.open(exercise.exerciseId, name) })
+            }
         }
     }
 }
