@@ -28,7 +28,7 @@ class ExerciseImageImportRunnerTest {
 
     private fun output() = captured.toString()
 
-    private fun run(vararg args: String) = runner.run(DefaultApplicationArguments(*args))
+    private fun run(vararg args: String) = runner.run(DefaultApplicationArguments("--import-exercise-images", *args))
 
     @Test
     fun `the options are handed to the import and a clean run exits 0 after printing a line per exercise`() {
@@ -92,5 +92,14 @@ class ExerciseImageImportRunnerTest {
 
         assertEquals(Role.SUPERADMIN, role)
         assertFalse(output().contains("http"))
+    }
+
+    @Test
+    fun `the property alone is not enough, without the command line flag nothing runs`() {
+        runner.run(DefaultApplicationArguments("--dir=/imgs"))
+
+        verify(service, never()).run(Path.of("/imgs"), false, false)
+        assertEquals(0, runner.exitCode)
+        assertEquals("", output())
     }
 }

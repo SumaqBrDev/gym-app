@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.catalog.adapter.`in`.cli
 
 import com.stratai.gym.saas.catalog.application.ExerciseImageImportService
+import com.stratai.gym.saas.catalog.application.ImportReport
 import com.stratai.gym.saas.shared.Role
 import com.stratai.gym.saas.shared.TenantContext
 import com.stratai.gym.saas.shared.TenantContextHolder
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component
 
 /**
  * The exercise image import command: `--import-exercise-images --dir=/path [--dry-run] [--replace]`. Only active when
- * `catalog.image-import.enabled=true`, which `main` sets for that flag. It prints one line per exercise (outcome,
+ * `catalog.image-import.enabled=true` and the `--import-exercise-images` flag is present, both of which `main` provides. It prints one line per exercise (outcome,
  * exercise id, English name) and every validation problem, never a URL, a key or a secret. The exit code is 0 when
  * everything was imported, skipped or planned, and 1 when the manifest was refused or any exercise failed.
  */
@@ -26,9 +27,14 @@ class ExerciseImageImportRunner(private val service: ExerciseImageImportService)
 
     private var exitCode = 0
 
+    /** What the last run reported, for the tests of the wiring. */
+    internal var report: ImportReport? = null
+
     override fun getExitCode(): Int = exitCode
 
     override fun run(args: ApplicationArguments) {
+        // The property alone must never start an import in a serving application (a stray env var), the flag must be there too.
+        if (!args.containsOption(FLAG_OPTION)) return
         val dir = args.getOptionValues(DIR_OPTION)?.singleOrNull()?.takeIf { it.isNotBlank() }
         if (dir == null) {
             out.println("--$DIR_OPTION=<directory with manifest.json and the images> is required. Nothing was changed.")
@@ -40,6 +46,7 @@ class ExerciseImageImportRunner(private val service: ExerciseImageImportService)
         val report = TenantContextHolder.with(TenantContext(gymId = null, userId = null, role = Role.SUPERADMIN)) {
             service.run(Path.of(dir), dryRun, replace)
         }
+        this.report = report
         report.problems.forEach { out.println("problem: $it") }
         report.results.forEach { out.println("${it.outcome} ${it.exerciseId} ${it.en}") }
         if (report.problems.isNotEmpty()) out.println("The import was refused and nothing was uploaded; fix the problems above and run it again.")
@@ -48,6 +55,7 @@ class ExerciseImageImportRunner(private val service: ExerciseImageImportService)
     }
 
     private companion object {
+        const val FLAG_OPTION = "import-exercise-images"
         const val DIR_OPTION = "dir"
         const val DRY_RUN_OPTION = "dry-run"
         const val REPLACE_OPTION = "replace"
