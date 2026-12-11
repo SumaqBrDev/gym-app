@@ -21,6 +21,7 @@ beforeEach(() => {
   current = { name: "Fit Central", locale: "en" };
   meCalls = 0;
   server.use(
+    http.get(`${BASE}/gym`, () => HttpResponse.json({ id: "g1", code: "fitcentral", name: "Fit Central", language: "en", timezone: "America/Lima", status: "ACTIVE", validUntil: "2027-01-01", logoMediaId: null, memberSelfRegistration: false })),
     http.get(`${BASE}/me`, () => {
       meCalls += 1;
       return HttpResponse.json({ id: "u1", role: "GYM_ADMIN", locale: current.locale, gym: { code: "fitcentral", name: current.name, logoMediaId: null, timezone: "America/Lima" } });
@@ -45,6 +46,7 @@ describe("SettingsPage", () => {
     expect(screen.getByLabelText("Language")).toHaveValue("en");
     expect(screen.getByText("America/Lima")).toBeInTheDocument();
     expect(screen.getByLabelText("Choose a logo")).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "Allow members to register with the gym code" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 

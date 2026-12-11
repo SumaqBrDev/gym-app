@@ -13,6 +13,7 @@ const gym: Gym = {
   status: "ACTIVE",
   validUntil: "2027-01-31",
   logoMediaId: null,
+  memberSelfRegistration: false,
 };
 
 describe("validateGymForm", () => {

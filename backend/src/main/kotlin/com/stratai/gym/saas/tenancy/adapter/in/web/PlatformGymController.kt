@@ -58,6 +58,7 @@ data class GymResponse(
     val status: GymStatus,
     val validUntil: LocalDate,
     val logoMediaId: UUID?,
+    val memberSelfRegistration: Boolean,
 )
 
 /** Response of `GET /platform/gyms`; mirrors `GymList`. */
@@ -94,5 +95,5 @@ class PlatformGymController(private val gyms: ManageGymsUseCase) {
     @PostMapping("/platform/gyms/{id}:deactivate")
     fun deactivate(@PathVariable id: UUID) = gyms.deactivate(GymId(id)).toResponse()
 
-    private fun Gym.toResponse() = GymResponse(id.value, code.value, name, language, timezone, status, validUntil, logoMediaId)
+    private fun Gym.toResponse() = GymResponse(id.value, code.value, name, language, timezone, status, validUntil, logoMediaId, memberSelfRegistration)
 }

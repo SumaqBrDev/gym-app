@@ -10,6 +10,7 @@ import { TextField } from "../../shared/ui/TextField";
 import { errorCodeOf } from "../../shared/api/apiErrors";
 import { GYM_LANGUAGES } from "../platform/gymFormRules";
 import { LogoSection } from "./LogoSection";
+import { SelfRegistrationSection } from "./SelfRegistrationSection";
 
 const MAX_NAME_LENGTH = 100;
 
@@ -95,6 +96,7 @@ export function SettingsPage() {
         </div>
       </form>
       <LogoSection name={me.gym.name} logoUrl={me.gym.logoUrl} />
+      <SelfRegistrationSection />
       <section aria-labelledby="platform-fields" className="flex flex-col gap-gutter-sm">
         <h2 id="platform-fields" className="font-headline text-headline-md text-light-on-surface">{t("admin.settings.platformFields")}</h2>
         <dl className="flex flex-col gap-gutter-sm">

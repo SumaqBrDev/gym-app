@@ -258,6 +258,12 @@
         "choose": "Choose a logo",
         "hint": "PNG, JPEG or WebP, up to 2 MB.",
         "saved": "Logo updated."
+      },
+      "selfRegistration": {
+        "title": "Member self-registration",
+        "label": "Allow members to register with the gym code",
+        "hint": "Registrations always wait for your approval. Turning this off stops new requests at once and keeps the existing ones.",
+        "saved": "Setting saved."
       }
     },
     "users": {

@@ -22,6 +22,7 @@ import org.springframework.test.context.event.ApplicationEvents
 import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -93,7 +94,7 @@ class OwnGymEndpointsTest @Autowired constructor(
     )
 
     private fun row(gymId: UUID): Map<String, Any?> = checkNotNull(
-        asSystem { jdbc.queryForMap("select code, name, language, timezone, status, valid_until, logo_media_id, version from gym where id = ?", gymId) },
+        asSystem { jdbc.queryForMap("select code, name, language, timezone, status, valid_until, logo_media_id, member_self_registration, version from gym where id = ?", gymId) },
     )
 
     private fun statusChanges(gymId: UUID) = events.stream(GymStatusChanged::class.java).filter { it.gymId == GymId(gymId) }.count()
@@ -279,8 +280,65 @@ class OwnGymEndpointsTest @Autowired constructor(
         assertEquals(beforeB, row(gymB))
     }
 
+    private fun readGym(caller: Account): ResultActions = mvc.perform(
+        get("/gym").header(HttpHeaders.AUTHORIZATION, "Bearer ${TestJwts.token(jwks.baseUrl(), subject = caller.clerkId)}"),
+    )
+
+    @Test
+    fun `member self-registration is off by default and a gym admin reads it`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+
+        readGym(admin).andExpect(status().isOk).andExpect(jsonPath("$.id").value(gym.toString())).andExpect(jsonPath("$.memberSelfRegistration").value(false))
+        assertEquals(false, row(gym)["member_self_registration"])
+    }
+
+    @Test
+    fun `a gym admin turns member self-registration on and off and the other fields stay as they are`() {
+        val gym = seedGym()
+        val admin = seedUser(gym, "GYM_ADMIN")
+
+        updateGym(admin, """{"memberSelfRegistration":true}""").andExpect(status().isOk).andExpect(jsonPath("$.memberSelfRegistration").value(true))
+        assertEquals(true, row(gym)["member_self_registration"])
+        assertEquals("Seed", row(gym)["name"])
+        readGym(admin).andExpect(jsonPath("$.memberSelfRegistration").value(true))
+
+        updateGym(admin, """{"name":"Renamed"}""").andExpect(status().isOk).andExpect(jsonPath("$.memberSelfRegistration").value(true))
+        updateGym(admin, """{"memberSelfRegistration":null}""").andExpect(status().isOk).andExpect(jsonPath("$.memberSelfRegistration").value(true))
+        updateGym(admin, """{"memberSelfRegistration":false}""").andExpect(status().isOk).andExpect(jsonPath("$.memberSelfRegistration").value(false))
+        assertEquals(false, row(gym)["member_self_registration"])
+    }
+
+    @Test
+    fun `only a gym admin reads or changes the self-registration setting and a non-boolean value is a 400`() {
+        val gym = seedGym()
+        val before = row(gym)
+
+        listOf(seedUser(gym, "TRAINER"), seedUser(gym, "MEMBER"), seedUser(null, "SUPERADMIN")).forEach { caller ->
+            updateGym(caller, """{"memberSelfRegistration":true}""").andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+            readGym(caller).andExpect(status().isForbidden)
+        }
+        updateGym(seedUser(gym, "GYM_ADMIN"), """{"memberSelfRegistration":{"a":1}}""").andExpect(status().isBadRequest)
+
+        assertEquals(before, row(gym))
+    }
+
+    @Test
+    fun `a gym admin changes only the setting of their own gym`() {
+        val gymA = seedGym()
+        val gymB = seedGym()
+        val admin = seedUser(gymA, "GYM_ADMIN")
+        val beforeB = row(gymB)
+
+        updateGym(admin, """{"memberSelfRegistration":true}""").andExpect(status().isOk)
+
+        assertEquals(true, row(gymA)["member_self_registration"])
+        assertEquals(beforeB, row(gymB))
+    }
+
     @Test
     fun `a request without a token is refused`() {
         mvc.perform(patch("/gym").contentType(MediaType.APPLICATION_JSON).content("""{"name":"Leak"}""")).andExpect(status().isUnauthorized)
+        mvc.perform(get("/gym")).andExpect(status().isUnauthorized)
     }
 }

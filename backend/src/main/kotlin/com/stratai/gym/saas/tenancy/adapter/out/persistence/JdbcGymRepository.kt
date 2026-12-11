@@ -51,8 +51,11 @@ class JdbcGymRepository(private val jdbc: JdbcTemplate) : GymRepository {
         )
     }
 
-    override fun updateBranding(id: GymId, name: String, language: String, logoMediaId: UUID?) = linkingLogo {
-        jdbc.update("update gym set name = ?, language = ?, logo_media_id = ?, version = version + 1 where id = ?", name, language, logoMediaId, id.value)
+    override fun updateBranding(id: GymId, name: String, language: String, logoMediaId: UUID?, memberSelfRegistration: Boolean) = linkingLogo {
+        jdbc.update(
+            "update gym set name = ?, language = ?, logo_media_id = ?, member_self_registration = ?, version = version + 1 where id = ?",
+            name, language, logoMediaId, memberSelfRegistration, id.value,
+        )
     }
 
     /**
@@ -77,9 +80,10 @@ class JdbcGymRepository(private val jdbc: JdbcTemplate) : GymRepository {
         status = GymStatus.valueOf(getString("status")),
         validUntil = getObject("valid_until", LocalDate::class.java),
         logoMediaId = getObject("logo_media_id", UUID::class.java),
+        memberSelfRegistration = getBoolean("member_self_registration"),
     )
 
     private companion object {
-        const val COLUMNS = "id, code, name, language, timezone, status, valid_until, logo_media_id"
+        const val COLUMNS = "id, code, name, language, timezone, status, valid_until, logo_media_id, member_self_registration"
     }
 }

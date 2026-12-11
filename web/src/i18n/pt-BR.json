@@ -258,6 +258,12 @@
         "choose": "Escolher um logo",
         "hint": "PNG, JPEG ou WebP, até 2 MB.",
         "saved": "Logo atualizado."
+      },
+      "selfRegistration": {
+        "title": "Autocadastro de alunos",
+        "label": "Permitir que alunos se cadastrem com o código da academia",
+        "hint": "Os cadastros sempre aguardam a sua aprovação. Ao desativar, novas solicitações são interrompidas imediatamente e as existentes são mantidas.",
+        "saved": "Configuração salva."
       }
     },
     "users": {

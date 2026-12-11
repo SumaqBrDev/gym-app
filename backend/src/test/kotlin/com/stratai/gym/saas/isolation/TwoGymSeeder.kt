@@ -21,6 +21,7 @@ import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserId
 import com.stratai.gym.saas.shared.probe.TenantProbe
 import com.stratai.gym.saas.shared.probe.TenantProbeRepository
+import com.stratai.gym.saas.tenancy.application.GetOwnGymUseCase
 import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
@@ -100,6 +101,7 @@ class TwoGymSeeder(
     val gyms: ManageGymsUseCase,
     val dashboard: ViewPlatformDashboardUseCase,
     val ownGym: UpdateOwnGymUseCase,
+    val readOwnGym: GetOwnGymUseCase,
     val media: MediaOperations,
     val catalog: CatalogOperations,
     val programs: ProgramOperations,

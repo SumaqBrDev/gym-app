@@ -87,9 +87,9 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 5: Tenancy flag and web settings
 
-- [ ] 5.1 RED: tenancy tests: default false, gym admin toggles it, non-admin 403, V6 trigger unchanged.
-- [ ] 5.2 GREEN: `JdbcGymRepository`, gym update use case, PATCH `/gym` and `Gym`/`UpdateOwnGymRequest` `memberSelfRegistration`; migration column default false.
-- [ ] 5.3 RED/GREEN: web `SelfRegistrationSection` in `SettingsPage` (vitest); i18n x3 with parity test; orval regen.
+- [x] 5.1 RED: tenancy tests: default false, gym admin toggles it, non-admin 403, V6 trigger unchanged.
+- [x] 5.2 GREEN: `JdbcGymRepository`, gym update use case, PATCH `/gym` and `Gym`/`UpdateOwnGymRequest` `memberSelfRegistration`; migration column default false.
+- [x] 5.3 RED/GREEN: web `SelfRegistrationSection` in `SettingsPage` (vitest); i18n x3 with parity test; orval regen.
 
 ## PR 6: Web queue and approval
 
