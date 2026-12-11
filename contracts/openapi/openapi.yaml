@@ -528,7 +528,11 @@ paths:
         registration stands, and does not need the password when the registration already settled. If the earlier
         attempt failed (or is still `PENDING` past the stale threshold) and the identity provider was unreachable,
         the same key resumes it, and then the password of the retry is the one used: send it again. A key reused with
-        different fields is `409 IDEMPOTENCY_KEY_REUSED`. The request body is limited to 4 KB.
+        different fields is `409 IDEMPOTENCY_KEY_REUSED`. A request without a password whose key nobody used is
+        answered like an unknown gym (`404 REGISTRATION_UNAVAILABLE`), and the key must be 1 to 242 printable ASCII
+        characters (it is validated before the gym is looked up). Treat the key as a secret: use a random UUID per
+        registration, because anyone who knows a key can replay it, or resume a failed attempt with their own
+        password. The request body is limited to 4 KB.
 
         Abuse limits per instance, in memory (a restart forgets them): 100 requests an hour overall, 20 an hour per
         gym code (counted before the gym is looked up) and 5 an hour per gym code and username; over a limit the
@@ -541,12 +545,12 @@ paths:
           in: header
           required: true
           description: >-
-            Client-chosen key that makes retries of the same request safe; unique per gym. 1 to 255 printable
+            Client-chosen key that makes retries of the same request safe; unique per gym. 1 to 242 printable
             ASCII characters, no whitespace.
           schema:
             type: string
             minLength: 1
-            maxLength: 255
+            maxLength: 242
             pattern: "^[!-~]+$"
       requestBody:
         required: true
@@ -574,17 +578,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/Registration"
         "400":
-          $ref: "#/components/responses/Problem"
+          $ref: "#/components/responses/RegistrationProblem"
         "404":
           $ref: "#/components/responses/RegistrationUnavailable"
         "409":
           $ref: "#/components/responses/RegistrationConflict"
+        "415":
+          $ref: "#/components/responses/RegistrationProblem"
         "422":
           $ref: "#/components/responses/RegistrationRejected"
         "429":
           $ref: "#/components/responses/RegistrationRateLimited"
+        "500":
+          $ref: "#/components/responses/RegistrationProblem"
         "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+          $ref: "#/components/responses/RegistrationServiceUnavailable"
   /users:
     post:
       operationId: createUser
@@ -1829,7 +1837,7 @@ components:
         format: uuid
   headers:
     NoStore:
-      description: Always `no-store`, because the body carries a password and must not be cached.
+      description: Always `no-store`, because the body carries a password or concerns one and must not be cached.
       schema:
         type: string
         enum: [no-store]
@@ -1958,6 +1966,8 @@ components:
         displayName:
           type: string
           minLength: 1
+          maxLength: 100
+          description: Shown to the gym admin; at most 100 characters (after trimming) and no control characters.
         password:
           type: string
           writeOnly: true
@@ -3388,16 +3398,33 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProvisioningConflictProblem"
+    RegistrationProblem:
+      description: Error response of the public registration endpoint; never cached
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     RegistrationConflict:
       description: >-
         The username is taken in the gym (`USERNAME_TAKEN`), the idempotency key was used for a different request
         (`IDEMPOTENCY_KEY_REUSED`), or the gym already holds 50 open registrations (`REGISTRATION_QUEUE_FULL`)
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/RegistrationConflictProblem"
     RegistrationUnavailable:
-      description: The gym does not take registrations; the cause is deliberately not distinguishable
+      description: >-
+        The gym does not take registrations, or the request is a password-less replay of a key nobody used; the
+        cause is deliberately not distinguishable
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
       content:
         application/problem+json:
           schema:
@@ -3406,6 +3433,9 @@ components:
       description: >-
         The identity provider refuses the password (`PASSWORD_REJECTED`; choose another one) or the username
         (`USERNAME_REJECTED`); nothing was created
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
       content:
         application/problem+json:
           schema:
@@ -3415,6 +3445,8 @@ components:
     RegistrationRateLimited:
       description: A registration limit is used up; retry after the indicated delay
       headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
         Retry-After:
           description: Seconds until the window ends
           schema:
@@ -3424,6 +3456,20 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/RegistrationRateLimitedProblem"
+    RegistrationServiceUnavailable:
+      description: A dependency is temporarily unavailable; retry after the indicated delay
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ServiceUnavailableProblem"
     GymConflict:
       description: The gym code is already used by another gym (codes are unique in any casing)
       content:

@@ -74,6 +74,7 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 - [x] 3.7 GREEN: OpenAPI `Registration` contract; regenerate clients.
   - Note: the controller validates username, displayName and password (8..128) before any lookup.
   - Note: document that a same-key retry while FAILED or a stale PENDING resumes with the retrier's password.
+  - Note (accepted risks): the limits are a cheap DoS lever by design (D9: a global 100/h and a 50-row cap, D10) and a leaked idempotency key lets its holder replay a registration or resume a failed one with their own password, so clients must send a random UUID per registration and treat it as secret. Review of PR 3 hardened the enumeration oracles: the key and display name are validated before the gym lookup, the per-username limit is counted before it, and a password-less first request answers like an unknown gym.
 
 ## PR 4: Approve, reject, delete, purge
 
