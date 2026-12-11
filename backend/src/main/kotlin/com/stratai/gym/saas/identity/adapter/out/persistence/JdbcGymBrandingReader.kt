@@ -2,7 +2,9 @@ package com.stratai.gym.saas.identity.adapter.out.persistence
 
 import com.stratai.gym.saas.identity.application.GymBranding
 import com.stratai.gym.saas.identity.application.GymBrandingReader
+import com.stratai.gym.saas.identity.application.RegistrationTarget
 import com.stratai.gym.saas.shared.GymId
+import java.time.LocalDate
 import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -30,5 +32,21 @@ class JdbcGymBrandingReader(private val jdbc: JdbcTemplate) : GymBrandingReader 
                 )
             },
             gymId.value,
+        ).firstOrNull()
+
+    override fun findRegistrationTarget(code: String): RegistrationTarget? =
+        jdbc.query(
+            "select id, code, timezone, status, valid_until, member_self_registration from gym where code = ?",
+            { rs, _ ->
+                RegistrationTarget(
+                    gymId = GymId(rs.getObject("id", UUID::class.java)),
+                    code = rs.getString("code"),
+                    timezone = rs.getString("timezone"),
+                    active = rs.getString("status") == "ACTIVE",
+                    validUntil = rs.getObject("valid_until", LocalDate::class.java),
+                    selfRegistrationEnabled = rs.getBoolean("member_self_registration"),
+                )
+            },
+            code,
         ).firstOrNull()
 }
