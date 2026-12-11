@@ -38,8 +38,18 @@
     <string name="register_error_password_rejected">Esa contraseña no es aceptada. Elige otra.</string>
     <string name="register_error_username_rejected">Ese usuario no es aceptado. Elige otro.</string>
     <string name="register_error_rate_limited">Demasiados intentos. Espera unos minutos e inténtalo de nuevo.</string>
-    <string name="register_error_rate_limited_wait">Demasiados intentos. Inténtalo de nuevo en unos %1$d min.</string>
     <string name="register_error_changed">Algo cambió mientras se enviaba tu solicitud. Inténtalo de nuevo.</string>
+    <string name="register_error_service_unavailable">El servicio no está disponible en este momento. Inténtalo más tarde.</string>
+    <plurals name="register_error_rate_limited_wait">
+        <item quantity="one">Demasiados intentos. Inténtalo de nuevo en unos %1$d minuto.</item>
+        <item quantity="many">Demasiados intentos. Inténtalo de nuevo en unos %1$d de minutos.</item>
+        <item quantity="other">Demasiados intentos. Inténtalo de nuevo en unos %1$d minutos.</item>
+    </plurals>
+    <plurals name="register_error_service_unavailable_wait">
+        <item quantity="one">El servicio no está disponible en este momento. Inténtalo de nuevo en unos %1$d minuto.</item>
+        <item quantity="many">El servicio no está disponible en este momento. Inténtalo de nuevo en unos %1$d de minutos.</item>
+        <item quantity="other">El servicio no está disponible en este momento. Inténtalo de nuevo en unos %1$d minutos.</item>
+    </plurals>
     <string name="register_error_unavailable">No pudimos conectar con el servicio. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="register_error_sign_in_failed">Tu solicitud se envió, pero no pudimos iniciar tu sesión. Inténtalo de nuevo para continuar.</string>
 

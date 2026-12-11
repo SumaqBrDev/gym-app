@@ -38,8 +38,18 @@
     <string name="register_error_password_rejected">Essa senha não é aceita. Escolha outra.</string>
     <string name="register_error_username_rejected">Esse usuário não é aceito. Escolha outro.</string>
     <string name="register_error_rate_limited">Muitas tentativas. Aguarde alguns minutos e tente novamente.</string>
-    <string name="register_error_rate_limited_wait">Muitas tentativas. Tente novamente em cerca de %1$d min.</string>
     <string name="register_error_changed">Algo mudou enquanto sua solicitação era enviada. Tente novamente.</string>
+    <string name="register_error_service_unavailable">O serviço não está disponível no momento. Tente mais tarde.</string>
+    <plurals name="register_error_rate_limited_wait">
+        <item quantity="one">Muitas tentativas. Tente novamente em cerca de %1$d minuto.</item>
+        <item quantity="many">Muitas tentativas. Tente novamente em cerca de %1$d de minutos.</item>
+        <item quantity="other">Muitas tentativas. Tente novamente em cerca de %1$d minutos.</item>
+    </plurals>
+    <plurals name="register_error_service_unavailable_wait">
+        <item quantity="one">O serviço não está disponível no momento. Tente novamente em cerca de %1$d minuto.</item>
+        <item quantity="many">O serviço não está disponível no momento. Tente novamente em cerca de %1$d de minutos.</item>
+        <item quantity="other">O serviço não está disponível no momento. Tente novamente em cerca de %1$d minutos.</item>
+    </plurals>
     <string name="register_error_unavailable">Não foi possível acessar o serviço. Verifique sua conexão e tente novamente.</string>
     <string name="register_error_sign_in_failed">Sua solicitação foi enviada, mas não foi possível entrar na sua conta. Tente novamente para continuar.</string>
 

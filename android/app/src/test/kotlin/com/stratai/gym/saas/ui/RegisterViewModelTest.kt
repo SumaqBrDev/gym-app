@@ -92,6 +92,7 @@ class RegisterViewModelTest {
             RegistrationOutcome.PasswordRejected to RegisterError.PASSWORD_REJECTED,
             RegistrationOutcome.UsernameRejected to RegisterError.USERNAME_REJECTED,
             RegistrationOutcome.Failed to RegisterError.UNAVAILABLE,
+            RegistrationOutcome.ServiceUnavailable(null) to RegisterError.SERVICE_UNAVAILABLE,
         ).forEach { (outcome, error) ->
             registration.outcome = outcome
             fill()
@@ -148,21 +149,90 @@ class RegisterViewModelTest {
         assertTrue(registration.calls.isEmpty())
     }
 
+
     @Test
-    fun `a failed automatic sign-in keeps the password so a retry replays and signs in again`() {
+    fun `after the request is accepted a failed sign-in is retried without sending the request again`() {
         auth.outcome = SignInOutcome.Unavailable
         fill()
 
         viewModel.submit()
 
         assertEquals(RegisterError.SIGN_IN_FAILED, viewModel.state.value.error)
+        assertTrue(viewModel.state.value.registered)
         assertEquals("s3cret-pass", viewModel.state.value.password)
 
         auth.outcome = SignInOutcome.Success
         viewModel.submit()
 
-        assertEquals(listOf("key-1", "key-1"), registration.calls.map { it.first })
-        assertNull(viewModel.state.value.error)
+        assertEquals(1, registration.calls.size)
+        assertEquals(listOf("fit01_maria-01" to "s3cret-pass", "fit01_maria-01" to "s3cret-pass"), auth.signIns)
+    }
+
+    @Test
+    fun `the password cannot be edited once the request was accepted`() {
+        auth.outcome = SignInOutcome.Unavailable
+        fill()
+        viewModel.submit()
+
+        viewModel.onPasswordChange("another-pass-1")
+
+        assertEquals("s3cret-pass", viewModel.state.value.password)
+        assertEquals(RegisterError.SIGN_IN_FAILED, viewModel.state.value.error)
+    }
+
+    @Test
+    fun `editing an identity field after an accepted request starts a new attempt with a new key`() {
+        auth.outcome = SignInOutcome.Unavailable
+        fill()
+        viewModel.submit()
+
+        viewModel.onUsernameChange("maria-02")
+
+        assertEquals(false, viewModel.state.value.registered)
+        viewModel.submit()
+        assertEquals(listOf("key-1", "key-2"), registration.calls.map { it.first })
+    }
+
+    @Test
+    fun `success resets the whole form and the key`() {
+        fill()
+        viewModel.submit()
+
+        assertEquals(RegisterUiState(), viewModel.state.value)
+
+        fill()
+        viewModel.submit()
+        assertEquals(listOf("key-1", "key-2"), registration.calls.map { it.first })
+    }
+
+    @Test
+    fun `going back resets the form and the key`() {
+        registration.outcome = RegistrationOutcome.Failed
+        fill()
+        viewModel.submit()
+
+        viewModel.reset()
+
+        assertEquals(RegisterUiState(), viewModel.state.value)
+        fill()
+        viewModel.submit()
+        assertEquals(listOf("key-1", "key-2"), registration.calls.map { it.first })
+    }
+
+    @Test
+    fun `a service problem keeps the retry hint in minutes`() {
+        registration.outcome = RegistrationOutcome.ServiceUnavailable(30)
+        fill()
+
+        viewModel.submit()
+
+        assertEquals(1, viewModel.state.value.retryAfterMinutes)
+    }
+
+    @Test
+    fun `the password is not part of the text form of the state`() {
+        fill(password = "s3cret-pass")
+        assertTrue(!viewModel.state.value.toString().contains("s3cret"))
     }
 
     @Test

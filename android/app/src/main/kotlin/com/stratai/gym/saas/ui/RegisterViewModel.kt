@@ -31,7 +31,11 @@ enum class RegisterError {
     USERNAME_REJECTED,
     RATE_LIMITED,
     CHANGED_TRY_AGAIN,
+    /** No answer at all: a connection problem. */
     UNAVAILABLE,
+
+    /** The service answered with a failure: not the member's connection. */
+    SERVICE_UNAVAILABLE,
 
     /** The request was sent but the automatic sign-in failed: the member can sign in by hand. */
     SIGN_IN_FAILED,
@@ -44,9 +48,14 @@ data class RegisterUiState(
     val password: String = "",
     val loading: Boolean = false,
     val error: RegisterError? = null,
-    /** Whole minutes to wait, set only with [RegisterError.RATE_LIMITED] when the server said how long. */
+    /** Whole minutes to wait, set with [RegisterError.RATE_LIMITED] or [RegisterError.SERVICE_UNAVAILABLE] when the server said how long. */
     val retryAfterMinutes: Int? = null,
-)
+    /** The server accepted the request: a retry only signs in again, with the password that was registered. */
+    val registered: Boolean = false,
+) {
+    // The password must never reach a log through a data class dump.
+    override fun toString() = "RegisterUiState(gymCode=$gymCode, username=$username, loading=$loading, error=$error, registered=$registered)"
+}
 
 /**
  * Drives the self-registration form. Every attempt has one random idempotency key, reused when the same request is
@@ -73,7 +82,16 @@ class RegisterViewModel @Inject constructor(
 
     fun onDisplayNameChange(value: String) = editIdentity { it.copy(displayName = value) }
 
-    fun onPasswordChange(value: String) = mutable.update { it.copy(password = value, error = null, retryAfterMinutes = null) }
+    /** Ignored once the request was accepted: the password to sign in with is the one that was registered. */
+    fun onPasswordChange(value: String) = mutable.update {
+        if (it.registered) it else it.copy(password = value, error = null, retryAfterMinutes = null)
+    }
+
+    /** Forgets everything typed and the attempt key, for when the member leaves the form. */
+    fun reset() {
+        attemptKey = null
+        mutable.value = RegisterUiState()
+    }
 
     fun submit() {
         val form = mutable.value
@@ -86,37 +104,54 @@ class RegisterViewModel @Inject constructor(
             mutable.update { it.copy(error = invalid, retryAfterMinutes = null) }
             return
         }
-        val key = attemptKey ?: newKey().also { attemptKey = it }
         mutable.update { it.copy(loading = true, error = null, retryAfterMinutes = null) }
+        if (form.registered) {
+            // Already accepted: only the sign-in is retried, never the request.
+            viewModelScope.launch { signIn(gymCode, username, form.password) }
+            return
+        }
+        val key = attemptKey ?: newKey().also { attemptKey = it }
         viewModelScope.launch {
             val outcome = registration.register(key, NewRegistration(gymCode, username, displayName, form.password))
-            if (outcome == RegistrationOutcome.Registered) signIn(gymCode, username, form.password) else fail(outcome)
+            if (outcome == RegistrationOutcome.Registered) {
+                mutable.update { it.copy(registered = true) }
+                signIn(gymCode, username, form.password)
+            } else {
+                fail(outcome)
+            }
         }
     }
 
+    /** A new identity is a new attempt: the key and the accepted state belong to the old one. */
     private fun editIdentity(change: (RegisterUiState) -> RegisterUiState) {
         attemptKey = null
-        mutable.update { change(it).copy(error = null, retryAfterMinutes = null) }
+        mutable.update { change(it).copy(error = null, retryAfterMinutes = null, registered = false) }
     }
 
     private suspend fun signIn(gymCode: String, username: String, password: String) {
         val identifier = LoginIdentifier.compose(gymCode, username)
         val outcome = if (identifier == null) SignInOutcome.InvalidCredentials else auth.signIn(identifier, password)
         if (outcome == SignInOutcome.Success) {
-            // The password is only needed until the identity provider has accepted it.
-            mutable.update { it.copy(password = "", loading = false) }
+            // Done: the session manager routes from here, and nothing typed is kept (password included).
+            reset()
         } else {
-            // The password stays, so a retry replays the same attempt and signs in again.
+            // The password stays, so the next tap signs in again without sending the request twice.
             mutable.update { it.copy(loading = false, error = RegisterError.SIGN_IN_FAILED) }
         }
     }
 
     private fun fail(outcome: RegistrationOutcome) {
         if (outcome == RegistrationOutcome.KeyReused) attemptKey = null
-        val minutes = (outcome as? RegistrationOutcome.RateLimited)?.retryAfterSeconds?.let { ((it + 59) / 60).toInt().coerceAtLeast(1) }
+        val seconds = when (outcome) {
+            is RegistrationOutcome.RateLimited -> outcome.retryAfterSeconds
+            is RegistrationOutcome.ServiceUnavailable -> outcome.retryAfterSeconds
+            else -> null
+        }
+        val minutes = seconds?.let { ((it + 59) / 60).toInt().coerceAtLeast(1) }
         mutable.update { it.copy(loading = false, error = outcome.toError(), retryAfterMinutes = minutes) }
     }
 
+    // PASSWORD_LENGTH and USERNAME below mirror the OpenAPI schema (RegistrationRequest); keep them in step with it.
     private fun validate(gymCode: String, username: String, displayName: String, password: String): RegisterError? = when {
         gymCode.isEmpty() || username.isEmpty() || displayName.isEmpty() || password.isEmpty() -> RegisterError.MISSING_FIELDS
         !USERNAME.matches(username) -> RegisterError.USERNAME_FORMAT
@@ -135,6 +170,7 @@ class RegisterViewModel @Inject constructor(
         RegistrationOutcome.PasswordRejected -> RegisterError.PASSWORD_REJECTED
         RegistrationOutcome.UsernameRejected -> RegisterError.USERNAME_REJECTED
         is RegistrationOutcome.RateLimited -> RegisterError.RATE_LIMITED
+        is RegistrationOutcome.ServiceUnavailable -> RegisterError.SERVICE_UNAVAILABLE
         RegistrationOutcome.Failed -> RegisterError.UNAVAILABLE
     }
 

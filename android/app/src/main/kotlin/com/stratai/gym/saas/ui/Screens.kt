@@ -204,10 +204,12 @@ internal fun PasswordField(
     enabled: Boolean = true,
     errorText: String? = null,
     newPassword: Boolean = false,
+    /** Marks the field invalid (border only) when the message is shown elsewhere, so it is not announced twice. */
+    invalid: Boolean = false,
 ) {
     GymTextField(
         value = value, onValueChange = onChange, label = stringResource(label),
-        enabled = enabled, isError = errorText != null, errorMessage = errorText,
+        enabled = enabled, isError = invalid || errorText != null, errorMessage = errorText,
         fieldModifier = Modifier.semantics { contentType = if (newPassword) ContentType.NewPassword else ContentType.Password },
         isPassword = true,
         showPasswordLabel = stringResource(R.string.password_show),
