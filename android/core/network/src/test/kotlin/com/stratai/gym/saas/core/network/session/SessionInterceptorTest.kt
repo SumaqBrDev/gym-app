@@ -66,9 +66,32 @@ class SessionInterceptorTest {
     }
 
     @Test
-    fun `a read of another path ending in registrations still carries the token`() {
+    fun `another path ending in registrations still carries the token whatever the method`() {
+        server.enqueue(MockResponse.Builder().code(200).body("{}").build())
         server.enqueue(MockResponse.Builder().code(200).body("{}").build())
         call("/gym/registrations").close()
+        client.newCall(Request.Builder().url(server.url("/gym/registrations")).post(okhttp3.RequestBody.EMPTY).build()).execute().close()
+        assertEquals("Bearer tok-123", server.takeRequest().headers["Authorization"])
+        assertEquals("Bearer tok-123", server.takeRequest().headers["Authorization"])
+    }
+
+    @Test
+    fun `a GET of the registrations path keeps the token`() {
+        server.enqueue(MockResponse.Builder().code(200).body("{}").build())
+        call("/registrations").close()
+        assertEquals("Bearer tok-123", server.takeRequest().headers["Authorization"])
+    }
+
+    @Test
+    fun `with a base path only the registrations path under it is public`() {
+        val based = OkHttpClient.Builder().addInterceptor(SessionInterceptor(TokenProvider { token }, events, basePath = "/api/v1/")).build()
+        server.enqueue(MockResponse.Builder().code(201).body("{}").build())
+        server.enqueue(MockResponse.Builder().code(201).body("{}").build())
+
+        based.newCall(Request.Builder().url(server.url("/api/v1/registrations")).post(okhttp3.RequestBody.EMPTY).build()).execute().close()
+        based.newCall(Request.Builder().url(server.url("/registrations")).post(okhttp3.RequestBody.EMPTY).build()).execute().close()
+
+        assertNull(server.takeRequest().headers["Authorization"])
         assertEquals("Bearer tok-123", server.takeRequest().headers["Authorization"])
     }
 

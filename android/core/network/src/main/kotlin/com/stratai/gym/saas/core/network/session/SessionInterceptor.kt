@@ -24,6 +24,8 @@ class SessionInterceptor(
     private val tokenProvider: TokenProvider,
     private val sessionEvents: SessionEvents,
     private val tokenTimeoutMillis: Long = DEFAULT_TOKEN_TIMEOUT_MILLIS,
+    /** Encoded path of the API base URL, without a trailing slash (empty when the API is served from the root). */
+    basePath: String = "",
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -41,9 +43,11 @@ class SessionInterceptor(
         return response
     }
 
-    /** The registration call is public: it must work signed out, and no token may travel with it. */
+    private val registrationPath = basePath.trimEnd('/') + "/registrations"
+
+    /** The registration call is public: it must work signed out, and no token may travel with it. Exact path only. */
     private fun isPublicRegistration(request: Request): Boolean =
-        request.method == "POST" && request.url.encodedPath.trimEnd('/').endsWith("/registrations")
+        request.method == "POST" && request.url.encodedPath.trimEnd('/') == registrationPath
 
     private fun currentToken(): String? = try {
         runBlocking { withTimeout(tokenTimeoutMillis) { tokenProvider.token() } }

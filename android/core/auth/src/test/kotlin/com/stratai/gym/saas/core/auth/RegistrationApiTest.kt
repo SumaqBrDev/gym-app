@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.core.auth
 
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -14,6 +15,19 @@ class RegistrationApiTest {
     }
 
     @Test
+    fun `a success never depends on the body`() {
+        assertEquals(RegistrationOutcome.Registered, registrationOutcome(201, """{"userId":"x","status":"SOME_NEW_STATUS"}""", null))
+        assertEquals(RegistrationOutcome.Registered, registrationOutcome(200, "garbage", null))
+    }
+
+    @Test
+    fun `an error body is read only up to a bound`() {
+        val huge = "x".repeat(200_000).toResponseBody()
+        assertEquals(64 * 1024, huge.boundedText()!!.length)
+        assertEquals(null, (null as okhttp3.ResponseBody?).boundedText())
+    }
+
+    @Test
     fun `404 is one answer whatever the cause`() {
         assertEquals(RegistrationOutcome.Unavailable, registrationOutcome(404, problem("REGISTRATION_UNAVAILABLE"), null))
         assertEquals(RegistrationOutcome.Unavailable, registrationOutcome(404, null, null))
@@ -24,20 +38,20 @@ class RegistrationApiTest {
         assertEquals(RegistrationOutcome.UsernameTaken, registrationOutcome(409, problem("USERNAME_TAKEN"), null))
         assertEquals(RegistrationOutcome.QueueFull, registrationOutcome(409, problem("REGISTRATION_QUEUE_FULL"), null))
         assertEquals(RegistrationOutcome.KeyReused, registrationOutcome(409, problem("IDEMPOTENCY_KEY_REUSED"), null))
-        assertEquals(RegistrationOutcome.Failed, registrationOutcome(409, problem("SOMETHING_NEW"), null))
+        assertEquals(RegistrationOutcome.ServiceUnavailable(null), registrationOutcome(409, problem("SOMETHING_NEW"), null))
     }
 
     @Test
     fun `422 is told apart by the problem code`() {
         assertEquals(RegistrationOutcome.PasswordRejected, registrationOutcome(422, problem("PASSWORD_REJECTED"), null))
         assertEquals(RegistrationOutcome.UsernameRejected, registrationOutcome(422, problem("USERNAME_REJECTED"), null))
-        assertEquals(RegistrationOutcome.Failed, registrationOutcome(422, "not json", null))
+        assertEquals(RegistrationOutcome.ServiceUnavailable(null), registrationOutcome(422, "not json", null))
     }
 
     @Test
     fun `400 validation failure is its own outcome`() {
         assertEquals(RegistrationOutcome.Invalid, registrationOutcome(400, problem("VALIDATION_FAILED"), null))
-        assertEquals(RegistrationOutcome.Failed, registrationOutcome(400, null, null))
+        assertEquals(RegistrationOutcome.ServiceUnavailable(null), registrationOutcome(400, problem("OTHER"), null))
     }
 
     @Test
@@ -49,9 +63,9 @@ class RegistrationApiTest {
     }
 
     @Test
-    fun `server errors are a plain failure`() {
-        assertEquals(RegistrationOutcome.Failed, registrationOutcome(503, problem("SERVICE_UNAVAILABLE"), "30"))
-        assertEquals(RegistrationOutcome.Failed, registrationOutcome(500, null, null))
+    fun `server errors are a service problem with the optional retry hint`() {
+        assertEquals(RegistrationOutcome.ServiceUnavailable(30), registrationOutcome(503, problem("SERVICE_UNAVAILABLE"), "30"))
+        assertEquals(RegistrationOutcome.ServiceUnavailable(null), registrationOutcome(500, null, null))
     }
 
     @Test
