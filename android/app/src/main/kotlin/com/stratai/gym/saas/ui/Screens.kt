@@ -1,5 +1,6 @@
 package com.stratai.gym.saas.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -23,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -55,7 +59,7 @@ fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (session) {
             AppSession.Starting -> Centered { CircularProgressIndicator() }
-            AppSession.SignedOut -> SignInScreen()
+            AppSession.SignedOut -> SignedOutFlow()
             AppSession.PasswordChange -> ChangePasswordScreen()
             AppSession.LoadFailed -> MessageScreen(R.string.load_failed_title, R.string.load_failed_body, R.string.retry, onRetry)
             is AppSession.WebOnly -> MessageScreen(R.string.web_only_title, R.string.web_only_body, R.string.sign_out, onSignOut)
@@ -101,8 +105,16 @@ private fun MessageScreen(title: Int, body: Int, action: Int?, onAction: () -> U
     }
 }
 
+/** Sign-in, with a way to the registration form; back returns from the form to sign-in. */
 @Composable
-fun SignInScreen(viewModel: SignInViewModel = viewModel()) {
+private fun SignedOutFlow() {
+    var registering by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = registering) { registering = false }
+    if (registering) RegisterScreen(onBack = { registering = false }) else SignInScreen(onCreateAccount = { registering = true })
+}
+
+@Composable
+fun SignInScreen(onCreateAccount: () -> Unit = {}, viewModel: SignInViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val noAutofix = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
     val errorText = state.error?.let { stringResource(it.message()) }
@@ -124,12 +136,13 @@ fun SignInScreen(viewModel: SignInViewModel = viewModel()) {
             text = stringResource(R.string.sign_in_submit), onClick = viewModel::submit, loading = state.loading,
             loadingText = stringResource(R.string.sign_in_submitting),
         )
+        TextButton(onClick = onCreateAccount, enabled = !state.loading) { Text(stringResource(R.string.sign_in_create_account)) }
     }
 }
 
 /** Centered, scrollable form column capped at 448dp with 16dp spacing, shared by the auth screens. */
 @Composable
-private fun AuthColumn(content: @Composable ColumnScope.() -> Unit) {
+internal fun AuthColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         Arrangement.Center,
@@ -174,7 +187,7 @@ private fun ChangePasswordError.message(): Int = when (this) {
 
 /** Error text announced by screen readers as soon as it appears, without stealing focus. */
 @Composable
-private fun ErrorText(text: String) {
+internal fun ErrorText(text: String) {
     Text(
         text, color = MaterialTheme.colorScheme.error,
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -182,7 +195,7 @@ private fun ErrorText(text: String) {
 }
 
 @Composable
-private fun PasswordField(
+internal fun PasswordField(
     value: String,
     onChange: (String) -> Unit,
     label: Int,

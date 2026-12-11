@@ -98,8 +98,8 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 7: Android registration
 
-- [ ] 7.1 RED: JUnit + Turbine for `RegisterViewModel` (201, 200 replay, 404, 409 codes, 422, 429) and `RegistrationRepository`.
-- [ ] 7.2 GREEN: `RegisterScreen`, `RegisterViewModel`, `RegistrationRepository`; auto sign-in after success; strings x3 with `StringParityTest`.
+- [x] 7.1 RED: JUnit + Turbine for `RegisterViewModel` (201, 200 replay, 404, 409 codes, 422, 429) and `RegistrationRepository`.
+- [x] 7.2 GREEN: `RegisterScreen`, `RegisterViewModel`, `RegistrationRepository`; auto sign-in after success; strings x3 with `StringParityTest`.
 
 ## PR 8: Android pending and rejected
 

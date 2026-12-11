@@ -19,6 +19,29 @@
     <string name="sign_in_error_too_many">Demasiados intentos. Espera unos minutos e inténtalo de nuevo.</string>
     <string name="sign_in_error_contact_admin">Esta cuenta no puede iniciar sesión aquí. Contacta al administrador de tu gimnasio.</string>
     <string name="sign_in_error_unavailable">No pudimos conectar con el servicio. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="sign_in_create_account">Crear cuenta</string>
+
+    <string name="register_title">Crea tu cuenta</string>
+    <string name="register_hint">Pide el código a tu gimnasio. Un administrador del gimnasio debe aprobar tu cuenta antes de que puedas usar la app.</string>
+    <string name="register_display_name">Nombre</string>
+    <string name="register_submit">Crear cuenta</string>
+    <string name="register_submitting">Creando cuenta...</string>
+    <string name="register_back_to_sign_in">Ya tengo una cuenta</string>
+    <string name="register_error_missing_fields">Completa todos los campos.</string>
+    <string name="register_error_username_format">El usuario debe tener entre 3 y 30 caracteres: letras minúsculas, números y guiones, sin guion al principio ni al final.</string>
+    <string name="register_error_display_name">El nombre puede tener como máximo 100 caracteres y no puede contener caracteres de control.</string>
+    <string name="register_error_password_length">La contraseña debe tener entre 8 y 128 caracteres.</string>
+    <string name="register_error_gym_unavailable">El registro no está disponible para este código de gimnasio.</string>
+    <string name="register_error_username_taken">Ese usuario ya está en uso. Elige otro.</string>
+    <string name="register_error_queue_full">Este gimnasio tiene demasiadas solicitudes pendientes ahora mismo. Inténtalo más tarde o contacta al gimnasio.</string>
+    <string name="register_error_invalid">Revisa los datos ingresados e inténtalo de nuevo.</string>
+    <string name="register_error_password_rejected">Esa contraseña no es aceptada. Elige otra.</string>
+    <string name="register_error_username_rejected">Ese usuario no es aceptado. Elige otro.</string>
+    <string name="register_error_rate_limited">Demasiados intentos. Espera unos minutos e inténtalo de nuevo.</string>
+    <string name="register_error_rate_limited_wait">Demasiados intentos. Inténtalo de nuevo en unos %1$d min.</string>
+    <string name="register_error_changed">Algo cambió mientras se enviaba tu solicitud. Inténtalo de nuevo.</string>
+    <string name="register_error_unavailable">No pudimos conectar con el servicio. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="register_error_sign_in_failed">Tu solicitud se envió, pero no pudimos iniciar tu sesión. Inténtalo de nuevo para continuar.</string>
 
     <string name="change_password_title">Elige una contraseña nueva</string>
     <string name="change_password_hint">Debes cambiar tu contraseña antes de continuar. Después tendrás que iniciar sesión de nuevo.</string>

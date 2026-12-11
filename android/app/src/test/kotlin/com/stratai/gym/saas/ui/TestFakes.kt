@@ -3,8 +3,11 @@ package com.stratai.gym.saas.ui
 import com.stratai.gym.saas.core.auth.AccountApi
 import com.stratai.gym.saas.core.auth.AuthFacade
 import com.stratai.gym.saas.core.auth.AuthState
+import com.stratai.gym.saas.core.auth.NewRegistration
 import com.stratai.gym.saas.core.auth.PasswordChangeOutcome
 import com.stratai.gym.saas.core.auth.Profile
+import com.stratai.gym.saas.core.auth.RegistrationApi
+import com.stratai.gym.saas.core.auth.RegistrationOutcome
 import com.stratai.gym.saas.core.auth.SignInOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +58,19 @@ class FakeAccount(var outcome: PasswordChangeOutcome = PasswordChangeOutcome.Suc
 
     override suspend fun changePassword(currentPassword: String, newPassword: String): PasswordChangeOutcome {
         changes += currentPassword to newPassword
+        return outcome
+    }
+}
+
+class FakeRegistration(var outcome: RegistrationOutcome = RegistrationOutcome.Registered) : RegistrationApi {
+    val calls = mutableListOf<Pair<String, NewRegistration>>()
+
+    /** When set, [register] suspends until it completes, to observe the in-flight state. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    override suspend fun register(idempotencyKey: String, registration: NewRegistration): RegistrationOutcome {
+        calls += idempotencyKey to registration
+        gate?.await()
         return outcome
     }
 }
