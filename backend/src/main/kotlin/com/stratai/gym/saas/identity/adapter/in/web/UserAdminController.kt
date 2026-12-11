@@ -2,6 +2,7 @@ package com.stratai.gym.saas.identity.adapter.`in`.web
 
 import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonIgnore
+import com.stratai.gym.saas.identity.application.ApproveRegistrationUseCase
 import com.stratai.gym.saas.identity.application.ManageUserException
 import com.stratai.gym.saas.identity.application.ManageUsersUseCase
 import com.stratai.gym.saas.identity.application.UserLifecycleUseCase
@@ -49,6 +50,11 @@ data class ManagedUserDetailResponse(
     val membershipValidUntil: LocalDate?,
 )
 
+/** Body of `POST /users/{id}:approve`; mirrors `ApproveRegistrationRequest`. */
+class ApproveRegistrationRequest : StrictRequest() {
+    var membershipValidUntil: LocalDate? = null
+}
+
 /** Response of `POST /users/{id}:deactivate`; mirrors the `DeactivatedUser` schema: the user plus whether the identity provider banned the account. */
 data class DeactivatedUserResponse(
     val id: UUID,
@@ -74,7 +80,11 @@ internal fun UserDetail.toDetailResponse() = ManagedUserDetailResponse(
  * users). The gym always comes from the caller's tenant context, never from the request.
  */
 @RestController
-class UserAdminController(private val manageUsers: ManageUsersUseCase, private val lifecycle: UserLifecycleUseCase) {
+class UserAdminController(
+    private val manageUsers: ManageUsersUseCase,
+    private val lifecycle: UserLifecycleUseCase,
+    private val registrations: ApproveRegistrationUseCase,
+) {
 
     @GetMapping("/users")
     fun list(
@@ -103,6 +113,15 @@ class UserAdminController(private val manageUsers: ManageUsersUseCase, private v
             user.trainerId, user.membershipValidUntil, result.banned,
         )
     }
+
+    @PostMapping("/users/{id}:approve")
+    fun approve(@PathVariable id: UUID, @RequestBody request: ApproveRegistrationRequest): ManagedUserDetailResponse {
+        if (request.hasUnknownProperties()) throw ManageUserException.Invalid("The body must be exactly {\"membershipValidUntil\": <date>}")
+        return registrations.approve(UserId(id), request.membershipValidUntil).toDetailResponse()
+    }
+
+    @PostMapping("/users/{id}:reject")
+    fun reject(@PathVariable id: UUID): ManagedUserDetailResponse = registrations.reject(UserId(id)).toDetailResponse()
 
     @DeleteMapping("/users/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -23,6 +23,7 @@ class ImportCommandSettingsTest {
         assertEquals("true", defaults["catalog.image-import.enabled"])
         assertEquals("false", defaults["media.cleanup.enabled"])
         assertEquals("false", defaults["identity.reconciler.enabled"])
+        assertEquals("false", defaults["identity.registration.purge.enabled"])
         assertEquals("0", defaults["server.port"])
     }
 

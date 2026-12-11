@@ -83,6 +83,17 @@ object IsolationRegistry {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.lifecycle.deactivate(gyms.userB) }
             }
         },
+        // Same as deactivation: gym B's pending request addressed by gym A's admin is not found and stays pending.
+        "approveRegistration" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ManageUserException.NotFound::class.java, leak = "approved gym B's registration") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.registrations.approve(gyms.userB, LocalDate.now().plusDays(30)) }
+            }
+        },
+        "rejectRegistration" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ManageUserException.NotFound::class.java, leak = "rejected gym B's registration") {
+                TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.registrations.reject(gyms.userB) }
+            }
+        },
         "deleteUser" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = ManageUserException.NotFound::class.java, leak = "deleted gym B's user") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.lifecycle.delete(gyms.userB) }

@@ -78,12 +78,12 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 4: Approve, reject, delete, purge
 
-- [ ] 4.1 RED: approve requires `membershipValidUntil`, sets `approved_at` in the same tx, no Clerk call; reject; version fence; same-transition idempotent 200 else 409; cache eviction via `UserChanged`.
-- [ ] 4.2 GREEN: `ApproveRegistrationUseCase`, `POST /users/{id}:approve` and `:reject` in `UserAdminController` (GYM_ADMIN only).
+- [x] 4.1 RED: approve requires `membershipValidUntil`, sets `approved_at` in the same tx, no Clerk call; reject; version fence; same-transition idempotent 200 else 409; cache eviction via `UserChanged`.
+- [x] 4.2 GREEN: `ApproveRegistrationUseCase`, `POST /users/{id}:approve` and `:reject` in `UserAdminController` (GYM_ADMIN only).
   - Note: the approve statement must use `where status='AWAITING_APPROVAL' and origin='SELF'` plus the version fence.
-- [ ] 4.3 RED/GREEN: `UserLifecycleUseCase` delete of REJECTED and AWAITING (flip to REJECTED first); deactivate on either -> 409; REJECTED reserves username.
-- [ ] 4.4 RED: purge test: SELF AWAITING older than 14 days deleted locally then in Clerk; REJECTED not purged; Clerk failure logs `identity.registration.purge.orphan`.
-- [ ] 4.5 GREEN: `PurgeRegistrationsUseCase` + `RegistrationPurgeJob` (hourly, batch 50, SYSTEM).
+- [x] 4.3 RED/GREEN: `UserLifecycleUseCase` delete of REJECTED and AWAITING (flip to REJECTED first); deactivate on either -> 409; REJECTED reserves username.
+- [x] 4.4 RED: purge test: SELF AWAITING older than 14 days deleted locally then in Clerk; REJECTED not purged; Clerk failure logs `identity.registration.purge.orphan`.
+- [x] 4.5 GREEN: `PurgeRegistrationsUseCase` + `RegistrationPurgeJob` (hourly, batch 50, SYSTEM).
 
 ## PR 5: Tenancy flag and web settings
 

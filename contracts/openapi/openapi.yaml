@@ -766,7 +766,9 @@ paths:
         deactivated instead) and a user of another gym is `NOT_FOUND`. The member is blocked first, then the identity
         provider account is deleted, then the local rows are removed. If the identity provider cannot be reached the
         answer is `503`, the member stays deactivated and the same request may be repeated. A user whose provisioning
-        is not finished (`PENDING`, `FAILED`) is a `409`.
+        is not finished (`PENDING`, `FAILED`) is a `409`. A self-registration that is
+        `AWAITING_APPROVAL` is rejected first, so an approval cannot win, and a `REJECTED` one is deleted as it is; the
+        username is free again afterwards.
       tags: [identity]
       responses:
         "204":
@@ -796,7 +798,7 @@ paths:
         (`PENDING`, `FAILED`) is a `409`. The local status blocks the user at once; the identity provider ban is
         best effort and its failure does not fail the request: `banned` tells whether it happened (false when the plan
         has no bans or the provider was unreachable; the server logs it for operators and repeating the request retries
-        the ban). There is no reactivation.
+        the ban). There is no reactivation. A self-registration that is `AWAITING_APPROVAL` or `REJECTED` is a `409` too.
       tags: [identity]
       responses:
         "200":
@@ -817,6 +819,69 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /users/{id}:approve:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      operationId: approveRegistration
+      summary: Approve a self-registered member of the caller's gym, who becomes ACTIVE with the given membership end
+      description: >-
+        Only a GYM_ADMIN may call it; another admin is `FORBIDDEN` and a user of another gym is `NOT_FOUND`. The user
+        must be a self-registration that is `AWAITING_APPROVAL`. `membershipValidUntil` is required and must be between
+        2000-01-01 and 2100-12-31. The change is local: the identity provider is not called. The member's next request
+        is served with the new status. Idempotent: repeating it for a member already approved answers `200` and changes
+        nothing. Any other state (a rejected request, a user an admin created) is a `409`.
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveRegistrationRequest"
+      responses:
+        "200":
+          description: The member, now ACTIVE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  /users/{id}:reject:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      operationId: rejectRegistration
+      summary: Reject a self-registered member of the caller's gym; the row is kept and the username stays reserved
+      description: >-
+        Only a GYM_ADMIN may call it; another admin is `FORBIDDEN` and a user of another gym is `NOT_FOUND`. The user
+        must be a self-registration that is `AWAITING_APPROVAL`. The change is local: the identity provider is not
+        called, and the member's next request is refused with `ACCOUNT_REJECTED`. The username stays reserved until an
+        admin deletes the user. Idempotent: repeating it for a rejected member answers `200`. Any other state is a `409`.
+      tags: [identity]
+      responses:
+        "200":
+          description: The member, now REJECTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserDetail"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
   /users/{id}/password-reset:
     post:
       operationId: resetUserPassword
@@ -2078,6 +2143,15 @@ components:
           type: [string, "null"]
           format: uuid
           description: The trainer to assign, or null to clear the assignment.
+    ApproveRegistrationRequest:
+      type: object
+      additionalProperties: false
+      required: [membershipValidUntil]
+      properties:
+        membershipValidUntil:
+          type: string
+          format: date
+          description: The last day the approved member may write, on the gym's calendar.
     SetMembershipRequest:
       type: object
       additionalProperties: false

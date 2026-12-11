@@ -75,7 +75,8 @@ class UserLifecycleUseCase(
      * A gym admin deletes a MEMBER of their gym (a trainer is deactivated instead). Three steps, so that no failure
      * leaves a member who can still sign in or a Clerk account without its local row:
      *
-     * 1. One transaction blocks the member (DISABLED, [UserChanged]); a member already DISABLED skips it.
+     * 1. One transaction blocks the member (DISABLED, [UserChanged]); a member already DISABLED skips it. A self-registration
+     *    awaiting approval is blocked by flipping it to REJECTED instead, and a REJECTED one is already blocked.
      * 2. Clerk deletes the account outside any transaction; a missing account counts as done. A Clerk failure is a 503
      *    and leaves the member blocked, so the admin simply repeats the request.
      * 3. One transaction deletes the local rows (the member profile and the idempotency keys with it) under the version
@@ -104,14 +105,18 @@ class UserLifecycleUseCase(
         // The role is decided on the locked row: it may have changed since the unlocked read above.
         if (!AccessPolicy.canManageUser(principal, user.gymId, user.role) || !AccessPolicy.canDeleteUser(user.role)) throw ManageUserException.NotAllowed()
         when (user.status) {
-            UserStatus.DISABLED -> Unit
+            // A rejected request is already refused at the gate.
+            UserStatus.DISABLED, UserStatus.REJECTED -> Unit
             UserStatus.ACTIVE -> {
                 if (!users.setStatus(id, UserStatus.DISABLED, user.version)) throw ManageUserException.Conflict("The user changed meanwhile; retry")
                 events.publishEvent(UserChanged(id))
             }
             UserStatus.PENDING, UserStatus.FAILED -> throw ManageUserException.Conflict("The user's provisioning is not finished")
-            UserStatus.AWAITING_APPROVAL, UserStatus.REJECTED ->
-                throw ManageUserException.Conflict("The user is a self-registration that is awaiting approval or was rejected")
+            // Flipped to REJECTED first (fenced), so an approval racing with this deletion finds it already closed.
+            UserStatus.AWAITING_APPROVAL -> {
+                if (!users.setStatus(id, UserStatus.REJECTED, user.version)) throw ManageUserException.Conflict("The user changed meanwhile; retry")
+                events.publishEvent(UserChanged(id))
+            }
         }
         return user.clerkUserId
     }
@@ -129,7 +134,7 @@ class UserLifecycleUseCase(
     private fun removeLocally(id: UserId) {
         val gymId = checkNotNull(requireGymAdmin().gymId)
         val user = users.findByIdForUpdate(id)?.takeIf { it.gymId == gymId } ?: return
-        if (user.status != UserStatus.DISABLED) throw ManageUserException.Conflict("The user changed meanwhile; retry")
+        if (user.status != UserStatus.DISABLED && user.status != UserStatus.REJECTED) throw ManageUserException.Conflict("The user changed meanwhile; retry")
         if (!users.delete(id, user.version)) throw ManageUserException.Conflict("The user changed meanwhile; retry")
         events.publishEvent(UserChanged(id))
         events.publishEvent(MemberDeleted(id, gymId))

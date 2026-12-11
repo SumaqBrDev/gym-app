@@ -6,6 +6,7 @@ import com.stratai.gym.saas.catalog.application.ManageGlobalExercisesUseCase
 import com.stratai.gym.saas.identity.application.ListGymAdminsUseCase
 import com.stratai.gym.saas.identity.application.ManageMembersUseCase
 import com.stratai.gym.saas.identity.application.ManageUsersUseCase
+import com.stratai.gym.saas.identity.application.ApproveRegistrationUseCase
 import com.stratai.gym.saas.identity.application.UserLifecycleUseCase
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
 import com.stratai.gym.saas.identity.application.ResetPasswordUseCase
@@ -66,6 +67,7 @@ class IdentityOperations(
     val manageUsers: ManageUsersUseCase,
     val lifecycle: UserLifecycleUseCase,
     val members: ManageMembersUseCase,
+    val registrations: ApproveRegistrationUseCase,
 )
 
 /** The media use cases the isolation cases drive directly, as the web adapter would. */
