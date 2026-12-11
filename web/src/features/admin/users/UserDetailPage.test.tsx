@@ -168,4 +168,69 @@ describe("UserDetailPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a display name.");
     expect(bodies).toHaveLength(0);
   });
+
+
+  describe("self-registration states", () => {
+    beforeEach(() => {
+      users.p1 = { id: "p1", role: "MEMBER", ...base, username: "pia", displayName: "Pia Lopez", status: "AWAITING_APPROVAL", mustChangePassword: false, trainerId: null, membershipValidUntil: null };
+      users.r1 = { ...users.p1, id: "r1", username: "rex", displayName: "Rex Soto", status: "REJECTED" };
+    });
+
+    it("offers approve, reject and delete for a member awaiting approval, and no lifecycle actions", async () => {
+      await renderAt("/admin/members/p1");
+
+      expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Delete member" })).toBeInTheDocument();
+      expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Generate new password" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Deactivate" })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("New end date")).not.toBeInTheDocument();
+    });
+
+    it("offers only delete for a rejected member", async () => {
+      await renderAt("/admin/members/r1");
+
+      expect(await screen.findByRole("button", { name: "Delete member" })).toBeInTheDocument();
+      expect(screen.getByText("Rejected")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    });
+
+    it("does not offer approve or reject for an active member", async () => {
+      await renderAt("/admin/members/m1");
+
+      await screen.findByRole("heading", { name: "Bea Diaz" });
+      expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    });
+
+    it("approves with the prefilled date and shows the member as active", async () => {
+      let approved = false;
+      server.use(
+        http.post(`${BASE}/users/p1\\:approve`, () => { approved = true; users.p1 = { ...users.p1, status: "ACTIVE", membershipValidUntil: "2027-01-31" }; return HttpResponse.json(users.p1); }),
+      );
+      await renderAt("/admin/members/p1");
+      const actor = userEvent.setup();
+
+      await actor.click(await screen.findByRole("button", { name: "Approve" }));
+      await actor.click(screen.getByRole("button", { name: "Approve registration" }));
+
+      await waitFor(() => expect(approved).toBe(true));
+      expect(await screen.findByText("Active")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    });
+
+    it("tells the admin the request was already handled and shows the current state after a conflict", async () => {
+      server.use(http.post(`${BASE}/users/p1\\:reject`, () => { users.p1 = { ...users.p1, status: "ACTIVE", membershipValidUntil: "2027-01-31" }; return problem(409, "CONFLICT"); }));
+      await renderAt("/admin/members/p1");
+      const actor = userEvent.setup();
+
+      await actor.click(await screen.findByRole("button", { name: "Reject" }));
+      await actor.click(screen.getByRole("button", { name: "Reject registration" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Another admin already handled this registration. The member is shown as it is now.");
+      expect(await screen.findByText("Active")).toBeInTheDocument();
+    });
+  });
 });
