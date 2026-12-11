@@ -7,39 +7,41 @@ import type { ManagedUserDetail } from "../../../shared/api/generated/model";
 import { Button } from "../../../shared/ui/Button";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { invalidateUsers } from "./invalidateUsers";
-import { isRegistrationConflict } from "./registrationConflict";
+import { isRegistrationConflict, type RegistrationResult } from "./registrationConflict";
 
 /**
  * Rejects a self-registered member after a confirmation. A conflict (another admin already handled it) closes the
  * dialog, refreshes the user and tells the page through `onConflict`.
  */
-export function RejectRegistrationButton({ user, onConflict }: Readonly<{ user: ManagedUserDetail; onConflict: () => void }>) {
+export function RejectRegistrationButton({ user, onOpen, onResult }: Readonly<{ user: ManagedUserDetail; onOpen: () => void; onResult: (result: RegistrationResult) => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const close = () => {
-    mutation.reset();
-    setOpen(false);
-  };
   const mutation = useRejectRegistration({
     mutation: {
       onSuccess: async () => {
         await invalidateUsers(queryClient, user.id);
         close();
+        onResult("done");
       },
       onError: async (error) => {
         if (!isRegistrationConflict(error)) return;
         close();
-        onConflict();
+        // Wait for the fresh user so the page can tell "handled by another admin" from "changed, retry".
         await invalidateUsers(queryClient, user.id);
+        onResult("conflict");
       },
     },
   });
+  const close = () => {
+    mutation.reset();
+    setOpen(false);
+  };
   const errorCode = errorCodeOf(mutation.error);
 
   return (
     <>
-      <Button type="button" variant="secondary" onClick={() => setOpen(true)}>{t("admin.users.reject.button")}</Button>
+      <Button type="button" variant="secondary" onClick={() => { onOpen(); setOpen(true); }}>{t("admin.users.reject.button")}</Button>
       {open ? (
         <Dialog title={t("admin.users.reject.title")} onEscape={mutation.isPending ? () => undefined : close}>
           <p className="text-body-md text-light-on-surface">{t("admin.users.reject.intro", { username: user.username })}</p>

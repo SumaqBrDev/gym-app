@@ -9,41 +9,46 @@ import { Dialog } from "../../../shared/ui/Dialog";
 import { TextField } from "../../../shared/ui/TextField";
 import { invalidateUsers } from "./invalidateUsers";
 import { isValidDay, MAX_DAY, MIN_DAY, oneMonthAfter } from "./membershipDays";
-import { isRegistrationConflict } from "./registrationConflict";
+import { useGymTimeZone } from "./useGymTimeZone";
+import { isRegistrationConflict, type RegistrationResult } from "./registrationConflict";
 
 /**
- * Approves a self-registered member after choosing their membership end date, prefilled one month from today.
- * A conflict (another admin already handled it) closes the dialog, refreshes the user and tells the page through `onConflict`.
+ * Approves a self-registered member after choosing their membership end date, prefilled one month from today in the gym's calendar.
+ * The page is told when the dialog opens and, once the user is refreshed, how it ended (`done`, or `conflict` on a 409).
  */
-export function ApproveRegistrationButton({ user, onConflict }: Readonly<{ user: ManagedUserDetail; onConflict: () => void }>) {
+export function ApproveRegistrationButton({ user, onOpen, onResult }: Readonly<{ user: ManagedUserDetail; onOpen: () => void; onResult: (result: RegistrationResult) => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const timeZone = useGymTimeZone();
   const [open, setOpen] = useState(false);
   const [day, setDay] = useState("");
   const [fieldError, setFieldError] = useState<string>();
-  const close = () => {
-    mutation.reset();
-    setFieldError(undefined);
-    setOpen(false);
-  };
   const mutation = useApproveRegistration({
     mutation: {
       onSuccess: async () => {
         await invalidateUsers(queryClient, user.id);
         close();
+        onResult("done");
       },
       onError: async (error) => {
         if (!isRegistrationConflict(error)) return;
         close();
-        onConflict();
+        // Wait for the fresh user so the page can tell "handled by another admin" from "changed, retry".
         await invalidateUsers(queryClient, user.id);
+        onResult("conflict");
       },
     },
   });
+  const close = () => {
+    mutation.reset();
+    setFieldError(undefined);
+    setOpen(false);
+  };
   const errorCode = errorCodeOf(mutation.error);
 
   function openDialog() {
-    setDay(oneMonthAfter());
+    setDay(oneMonthAfter(timeZone));
+    onOpen();
     setOpen(true);
   }
 

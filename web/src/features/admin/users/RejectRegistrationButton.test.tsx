@@ -19,10 +19,14 @@ const user = { id: "m1", username: "bea", displayName: "Bea Diaz", role: "MEMBER
 const problem = (status: number, code: string) =>
   HttpResponse.json({ type: "about:blank", title: "x", status, code }, { status, headers: { "Content-Type": "application/problem+json" } });
 
-const onConflict = vi.fn();
-beforeEach(() => onConflict.mockReset());
+const onOpen = vi.fn();
+const onResult = vi.fn();
+beforeEach(() => {
+  onOpen.mockReset();
+  onResult.mockReset();
+});
 const open = async () => {
-  await renderWithProviders(<RejectRegistrationButton user={user} onConflict={onConflict} />);
+  await renderWithProviders(<RejectRegistrationButton user={user} onOpen={onOpen} onResult={onResult} />);
   const typer = userEvent.setup();
   await typer.click(screen.getByRole("button", { name: "Reject" }));
   return typer;
@@ -48,6 +52,8 @@ describe("RejectRegistrationButton", () => {
 
     await waitFor(() => expect(called).toBe(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(onResult).toHaveBeenCalledWith("done");
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it("does not call the API when cancelled", async () => {
@@ -58,13 +64,13 @@ describe("RejectRegistrationButton", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("reports a conflict to the page and closes when another admin already handled it", async () => {
+  it("closes and reports a conflict result when another admin changed it", async () => {
     server.use(http.post(`${BASE}/users/m1\\:reject`, () => problem(409, "CONFLICT")));
     const typer = await open();
 
     await typer.click(screen.getByRole("button", { name: "Reject registration" }));
 
-    await waitFor(() => expect(onConflict).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith("conflict"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

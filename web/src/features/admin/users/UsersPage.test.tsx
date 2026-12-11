@@ -168,7 +168,6 @@ describe("UsersPage", () => {
     expect(await screen.findByText("Member 1")).toBeInTheDocument();
   });
 
-
   it("offers the approval states in the status filter and asks the API for awaiting approval", async () => {
     const requests = listReplies(() => page([member(1, "AWAITING_APPROVAL"), member(2, "REJECTED")]));
     await renderWithProviders(<UsersPage role="MEMBER" />);
