@@ -44,6 +44,8 @@ private fun bootstrapSuperadmin(args: Array<String>): Int {
             mapOf(
                 "identity.bootstrap.enabled" to "true",
                 "identity.reconciler.enabled" to "false",
+    "identity.registration.purge.enabled" to "false",
+                "identity.registration.purge.enabled" to "false",
                 "server.port" to "0",
             ),
         )
