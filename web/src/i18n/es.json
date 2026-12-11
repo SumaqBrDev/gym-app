@@ -258,6 +258,12 @@
         "choose": "Elegir un logo",
         "hint": "PNG, JPEG o WebP, hasta 2 MB.",
         "saved": "Logo actualizado."
+      },
+      "selfRegistration": {
+        "title": "Autoregistro de socios",
+        "label": "Permitir que los socios se registren con el código del gimnasio",
+        "hint": "Los registros siempre esperan tu aprobación. Al desactivarlo se detienen las nuevas solicitudes de inmediato y se mantienen las existentes.",
+        "saved": "Ajuste guardado."
       }
     },
     "users": {
