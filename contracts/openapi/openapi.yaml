@@ -1842,7 +1842,7 @@ components:
           type: boolean
     UserStatus:
       type: string
-      enum: [PENDING, ACTIVE, DISABLED, FAILED]
+      enum: [PENDING, ACTIVE, DISABLED, FAILED, AWAITING_APPROVAL, REJECTED]
     CreateUserRequest:
       type: object
       required: [username, displayName, role]
@@ -3182,6 +3182,8 @@ components:
             - GYM_INACTIVE
             - GYM_EXPIRED
             - USER_DISABLED
+            - ACCOUNT_PENDING_APPROVAL
+            - ACCOUNT_REJECTED
             - PASSWORD_CHANGE_REQUIRED
             - MEMBERSHIP_EXPIRED
   responses:

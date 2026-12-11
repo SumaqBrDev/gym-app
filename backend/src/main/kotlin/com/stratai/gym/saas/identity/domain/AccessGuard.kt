@@ -25,7 +25,9 @@ data class PrincipalSnapshot(
 data class RequestKind(val readOnly: Boolean, val allowedWhilePasswordChangePending: Boolean)
 
 /** Why a request is refused; each name is the stable `code` of the problem response. */
-enum class AccessDenial { FORBIDDEN, USER_DISABLED, GYM_INACTIVE, GYM_EXPIRED, PASSWORD_CHANGE_REQUIRED, MEMBERSHIP_EXPIRED }
+enum class AccessDenial {
+    FORBIDDEN, USER_DISABLED, GYM_INACTIVE, GYM_EXPIRED, ACCOUNT_PENDING_APPROVAL, ACCOUNT_REJECTED, PASSWORD_CHANGE_REQUIRED, MEMBERSHIP_EXPIRED,
+}
 
 /** The per-request gate. Dates are judged on the gym's calendar, never the server's. */
 class AccessGuard(private val clock: Clock) {
@@ -36,6 +38,8 @@ class AccessGuard(private val clock: Clock) {
             UserStatus.ACTIVE -> Unit
             UserStatus.DISABLED -> return AccessDenial.USER_DISABLED
             UserStatus.PENDING, UserStatus.FAILED -> return AccessDenial.FORBIDDEN
+            // Judged after the gym checks below: a blocked gym refuses its pending and rejected members first.
+            UserStatus.AWAITING_APPROVAL, UserStatus.REJECTED -> Unit
         }
         val gym = principal.gym
         val today = gym?.let { LocalDate.now(clock.withZone(it.timezone)) }
@@ -43,6 +47,8 @@ class AccessGuard(private val clock: Clock) {
             if (!gym.active) return AccessDenial.GYM_INACTIVE
             if (today!! > gym.validUntil) return AccessDenial.GYM_EXPIRED
         }
+        if (principal.status == UserStatus.AWAITING_APPROVAL) return AccessDenial.ACCOUNT_PENDING_APPROVAL
+        if (principal.status == UserStatus.REJECTED) return AccessDenial.ACCOUNT_REJECTED
         if (principal.mustChangePassword && !request.allowedWhilePasswordChangePending) {
             return AccessDenial.PASSWORD_CHANGE_REQUIRED
         }

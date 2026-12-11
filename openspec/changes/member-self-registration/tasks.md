@@ -44,19 +44,20 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 1: Schema, domain, guard, reconciler safety
 
-- [ ] 1.1 RED: Testcontainers test: a SELF row stuck in PENDING and FAILED is reconciled to AWAITING_APPROVAL and never ACTIVE (security-critical; spec "crashed registration never ACTIVE").
-- [ ] 1.2 RED: integration test: direct `UPDATE ... status='ACTIVE'` on a SELF row without `approved_at` violates the CHECK.
-- [ ] 1.3 GREEN: `V18__member_self_registration.sql` (origin, approved_at, widened status CHECK, `app_user_self_approved` CHECK).
-- [ ] 1.4 GREEN: `AppUser.kt` origin/approvedAt; `UserStatus` += AWAITING_APPROVAL, REJECTED; `JdbcAppUserRepository.activate` uses CASE on origin and `must_change_password = (origin='ADMIN')`.
-- [ ] 1.5 RED: `AccessGuard` unit tests: pending -> `ACCOUNT_PENDING_APPROVAL`, rejected -> `ACCOUNT_REJECTED`, gym denial wins over both.
-- [ ] 1.6 GREEN: `AccessGuard.kt` + `BlockedProblem` codes; `ProblemResponses` mapping.
-- [ ] 1.7 GREEN: OpenAPI enums (UserStatus, BlockedProblem); regenerate clients; verify V1-V17 checksums unchanged.
+- [x] 1.1 RED: Testcontainers test: a SELF row stuck in PENDING and FAILED is reconciled to AWAITING_APPROVAL and never ACTIVE (security-critical; spec "crashed registration never ACTIVE").
+- [x] 1.2 RED: integration test: direct `UPDATE ... status='ACTIVE'` on a SELF row without `approved_at` violates the CHECK.
+- [x] 1.3 GREEN: `V18__member_self_registration.sql` (origin, approved_at, widened status CHECK, `app_user_self_approved` CHECK).
+- [x] 1.4 GREEN: `AppUser.kt` origin/approvedAt; `UserStatus` += AWAITING_APPROVAL, REJECTED; `JdbcAppUserRepository.activate` uses CASE on origin and `must_change_password = (origin='ADMIN')`.
+- [x] 1.5 RED: `AccessGuard` unit tests: pending -> `ACCOUNT_PENDING_APPROVAL`, rejected -> `ACCOUNT_REJECTED`, gym denial wins over both.
+- [x] 1.6 GREEN: `AccessGuard.kt` + `BlockedProblem` codes; `ProblemResponses` mapping.
+- [x] 1.7 GREEN: OpenAPI enums (UserStatus, BlockedProblem); regenerate clients; verify V1-V17 checksums unchanged.
 
 ## PR 2: Saga generalization and use case
 
 - [ ] 2.1 RED: unit tests: `PasswordSource.Supplied` makes one attempt, `PasswordRejected` -> `removeLocal` + `PASSWORD_REJECTED`; Generated keeps 3 retries.
 - [ ] 2.2 RED: `RegisterMemberUseCase` tests: happy path -> AWAITING_APPROVAL, `mustChangePassword=false`, placeholder date = today in gym tz; PENDING not reused by resume.
 - [ ] 2.3 GREEN: generalize `ProvisionUserUseCase.kt` (origin, password source, `link()` re-reads row, `linkedAnyway` origin-expected status); `findStaleIds`/resume stay PENDING/FAILED only.
+  - Note: `linkedAnyway` (ProvisionUserUseCase.kt:294) and the returned result (:304) must be origin-aware; add a lost-response test for SELF.
 - [ ] 2.4 GREEN: `GymBrandingReader.findRegistrationTarget(code)` + JDBC impl; new `RegisterMemberUseCase` under `TenantContext(gymId, null, SYSTEM)`.
 - [ ] 2.5 RED/GREEN: uniform refusal for unknown code, flag off, gym inactive, gym expired (4 causes, identical response).
 - [ ] 2.6 RED/GREEN: `toString` redaction on `RegisterMemberCommand`; RLS check with `TwoGymSeeder`.
@@ -75,6 +76,7 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 - [ ] 4.1 RED: approve requires `membershipValidUntil`, sets `approved_at` in the same tx, no Clerk call; reject; version fence; same-transition idempotent 200 else 409; cache eviction via `UserChanged`.
 - [ ] 4.2 GREEN: `ApproveRegistrationUseCase`, `POST /users/{id}:approve` and `:reject` in `UserAdminController` (GYM_ADMIN only).
+  - Note: the approve statement must use `where status='AWAITING_APPROVAL' and origin='SELF'` plus the version fence.
 - [ ] 4.3 RED/GREEN: `UserLifecycleUseCase` delete of REJECTED and AWAITING (flip to REJECTED first); deactivate on either -> 409; REJECTED reserves username.
 - [ ] 4.4 RED: purge test: SELF AWAITING older than 14 days deleted locally then in Clerk; REJECTED not purged; Clerk failure logs `identity.registration.purge.orphan`.
 - [ ] 4.5 GREEN: `PurgeRegistrationsUseCase` + `RegistrationPurgeJob` (hourly, batch 50, SYSTEM).

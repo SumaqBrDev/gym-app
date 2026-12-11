@@ -6,6 +6,7 @@ import com.stratai.gym.saas.identity.application.SUPERADMIN_BOOTSTRAP_LOCK
 import com.stratai.gym.saas.identity.application.UserFilter
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.UserDetail
+import com.stratai.gym.saas.identity.domain.UserOrigin
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
@@ -165,7 +166,8 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
 
     override fun activate(id: UserId, clerkUserId: String, fence: Long): Boolean =
         jdbc.update(
-            "update app_user set clerk_user_id = ?, status = 'ACTIVE', must_change_password = true, " +
+            "update app_user set clerk_user_id = ?, status = case origin when 'SELF' then 'AWAITING_APPROVAL' else 'ACTIVE' end, " +
+                "must_change_password = (origin = 'ADMIN'), " +
                 "updated_at = now(), version = version + 1 " +
                 "where id = ? and version = ? and status = 'PENDING' and clerk_user_id is null",
             clerkUserId, id.value, fence,
@@ -232,6 +234,8 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         status = UserStatus.valueOf(getString("status")),
         mustChangePassword = getBoolean("must_change_password"),
         version = getLong("version"),
+        origin = UserOrigin.valueOf(getString("origin")),
+        approvedAt = getTimestamp("approved_at")?.toInstant(),
     )
 
     private fun ResultSet.toDetail() = UserDetail(
@@ -243,9 +247,9 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
     )
 
     private companion object {
-        const val COLUMNS = "id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password, version"
+        const val COLUMNS = "id, gym_id, clerk_user_id, username, display_name, role, status, must_change_password, version, origin, approved_at"
         const val DETAIL_SELECT = "select u.id, u.gym_id, u.clerk_user_id, u.username, u.display_name, u.role, u.status, " +
-            "u.must_change_password, u.version, m.trainer_id, m.membership_valid_until, m.active_program_id, m.active_program_since " +
+            "u.must_change_password, u.version, u.origin, u.approved_at, m.trainer_id, m.membership_valid_until, m.active_program_id, m.active_program_since " +
             "from app_user u left join member_profile m on m.user_id = u.id"
     }
 }
