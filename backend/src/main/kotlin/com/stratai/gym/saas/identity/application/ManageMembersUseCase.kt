@@ -68,7 +68,7 @@ class ManageMembersUseCase(
         users.findDetail(id)?.takeIf { it.user.gymId == principal.gymId && it.user.role == Role.MEMBER }
             ?: throw ManageUserException.NotFound()
 
-    private companion object {
+    internal companion object {
         val EARLIEST: LocalDate = LocalDate.of(2000, 1, 1)
         val LATEST: LocalDate = LocalDate.of(2100, 12, 31)
     }

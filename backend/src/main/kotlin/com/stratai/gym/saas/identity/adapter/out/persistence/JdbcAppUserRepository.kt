@@ -165,6 +165,21 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         ),
     )
 
+    override fun approve(id: UserId, fence: Long): Boolean =
+        jdbc.update(
+            "update app_user set status = 'ACTIVE', approved_at = now(), updated_at = now(), version = version + 1 " +
+                "where id = ? and version = ? and status = 'AWAITING_APPROVAL' and origin = 'SELF'",
+            id.value, fence,
+        ) == 1
+
+    override fun findExpiredRegistrationIds(olderThan: Duration, limit: Int): List<UserId> =
+        jdbc.query(
+            "select id from app_user where status = 'AWAITING_APPROVAL' and origin = 'SELF' " +
+                "and created_at < now() - make_interval(secs => ?) order by created_at, id limit ?",
+            { rs, _ -> UserId(rs.getObject("id", UUID::class.java)) },
+            olderThan.toMillis() / 1000.0, limit,
+        )
+
     override fun resume(id: UserId, staleAfter: Duration): Boolean =
         jdbc.update(
             "update app_user set status = 'PENDING', updated_at = now(), version = version + 1 where id = ? " +

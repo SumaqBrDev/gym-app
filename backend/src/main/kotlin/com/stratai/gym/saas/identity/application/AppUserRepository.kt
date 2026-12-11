@@ -128,6 +128,18 @@ interface AppUserRepository {
      */
     fun countOpenSelfRegistrations(gymId: GymId): Long
 
+    /**
+     * Approves a self-registration: AWAITING_APPROVAL becomes ACTIVE and `approved_at` is set, when the user is a SELF
+     * row in that status and its version is still [fence]. False (changing nothing) otherwise.
+     */
+    fun approve(id: UserId, fence: Long): Boolean
+
+    /**
+     * Ids of SELF users still AWAITING_APPROVAL that were created more than [olderThan] ago, oldest first, at most
+     * [limit]. Row level security applies: only the SYSTEM role sees users of every gym.
+     */
+    fun findExpiredRegistrationIds(olderThan: Duration, limit: Int): List<UserId>
+
     /** Clears the assigned trainer of every member of [gymId] assigned to [trainerId]; returns how many members were unassigned. */
     fun unassignMembers(trainerId: UserId, gymId: GymId): Int
 
