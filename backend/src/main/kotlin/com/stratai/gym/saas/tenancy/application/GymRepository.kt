@@ -22,6 +22,6 @@ interface GymRepository {
     /** Writes every editable field of [gym]; the code never changes. Platform use only. */
     fun update(gym: Gym)
 
-    /** Writes only the name, language and logo of the gym and bumps its version: all a gym's own admin may change. */
-    fun updateBranding(id: GymId, name: String, language: String, logoMediaId: UUID?)
+    /** Writes only the name, language, logo and self-registration flag of the gym and bumps its version: all a gym's own admin may change. */
+    fun updateBranding(id: GymId, name: String, language: String, logoMediaId: UUID?, memberSelfRegistration: Boolean)
 }

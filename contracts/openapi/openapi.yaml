@@ -64,15 +64,37 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /gym:
+    get:
+      operationId: getMyGym
+      summary: Read the caller's own gym, including its member self-registration setting
+      description: >-
+        Only a GYM_ADMIN may call it; the gym is the caller's own and no id is accepted.
+      tags: [tenancy]
+      responses:
+        "200":
+          description: The caller's gym
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gym"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrBlocked"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     patch:
       operationId: updateMyGym
-      summary: Edit the name, language and logo of the caller's own gym
+      summary: Edit the name, language, logo and member self-registration setting of the caller's own gym
       description: >-
         Only a GYM_ADMIN may call it; the gym is the caller's own and no id is accepted. Absent fields stay as they
         are. The timezone, the validity, the status and the code belong to the platform: a request that carries a
         value for any of them is refused with `403`. `logoMediaId` links a logo uploaded through the media endpoints:
         it must be a READY media with purpose GYM_LOGO of this gym, otherwise `400`. Any other unknown property is
-        refused with `400`.
+        refused with `400`. `memberSelfRegistration` opens or closes the public registration of new members with the
+        gym code; closing it stops new requests at once and leaves existing pending, rejected and active users as they are.
       tags: [tenancy]
       requestBody:
         required: true
@@ -2225,7 +2247,7 @@ components:
       enum: [ACTIVE, INACTIVE]
     Gym:
       type: object
-      required: [id, code, name, language, timezone, status, validUntil, logoMediaId]
+      required: [id, code, name, language, timezone, status, validUntil, logoMediaId, memberSelfRegistration]
       properties:
         id:
           type: string
@@ -2249,6 +2271,9 @@ components:
         logoMediaId:
           type: [string, "null"]
           format: uuid
+        memberSelfRegistration:
+          type: boolean
+          description: Whether people may register as members of this gym with its code; off by default.
     PlatformDashboard:
       type: object
       required: [gyms, users, membersByGym, expiringSoon]
@@ -2401,6 +2426,9 @@ components:
           type: string
           format: uuid
           description: A READY media with purpose GYM_LOGO of this gym (see `createMediaUpload`); anything else is rejected with 400.
+        memberSelfRegistration:
+          type: boolean
+          description: Turns member self-registration on or off; null or absent leaves it as it is.
     MediaPurpose:
       type: string
       enum: [GYM_LOGO, EXERCISE_MEDIA, PROGRESS_PHOTO, AVATAR]

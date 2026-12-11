@@ -40,11 +40,12 @@ class JdbcGymRepositoryBrandingTest @Autowired constructor(
         )
         val admin = TenantContext(gymId = GymId(gymId), userId = UserId(UUID.randomUUID()), role = Role.GYM_ADMIN)
 
-        TenantContextHolder.with(admin) { tx.execute { gyms.updateBranding(GymId(gymId), "Renamed", "pt-BR", null) } }
+        TenantContextHolder.with(admin) { tx.execute { gyms.updateBranding(GymId(gymId), "Renamed", "pt-BR", null, true) } }
 
-        val stored = checkNotNull(asSystem { jdbc.queryForMap("select name, language, timezone, status, valid_until::text as valid_until, version from gym where id = ?", gymId) })
+        val stored = checkNotNull(asSystem { jdbc.queryForMap("select name, language, member_self_registration, timezone, status, valid_until::text as valid_until, version from gym where id = ?", gymId) })
         assertEquals("Renamed", stored["name"])
         assertEquals("pt-BR", stored["language"])
+        assertEquals(true, stored["member_self_registration"])
         assertEquals("America/Lima", stored["timezone"])
         assertEquals("ACTIVE", stored["status"])
         assertEquals("2027-01-31", stored["valid_until"])

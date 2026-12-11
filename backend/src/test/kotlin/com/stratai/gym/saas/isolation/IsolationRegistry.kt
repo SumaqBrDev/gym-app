@@ -120,18 +120,29 @@ object IsolationRegistry {
         // gym id it supplies, is refused before anything is looked up.
         // The operation takes no gym id: it edits the gym of the caller's tenant. Gym B is reachable only if that binding
         // is ever bypassed, so gym A's admin edits and gym B must be exactly as it was (and a non-admin is refused).
+        // The read takes no gym id either: gym A's admin gets gym A (flag included) and never gym B; a member is refused.
+        "getMyGym" to IsolationCase.Covered { gyms ->
+            val seen = TenantContextHolder.with(gyms.adminA) { gyms.probes.readOwnGym.get() }
+            val asMember = runCatching { TenantContextHolder.with(gyms.a) { gyms.probes.readOwnGym.get() } }
+            when {
+                seen.id != gyms.a.gymId -> IsolationOutcome.Leaked("gym A's admin read another gym")
+                asMember.exceptionOrNull() !is GymException.NotAllowed -> IsolationOutcome.Leaked("a member read the gym settings")
+                else -> IsolationOutcome.NotFound
+            }
+        },
         "updateMyGym" to IsolationCase.Covered { gyms ->
             val gymA = checkNotNull(gyms.a.gymId)
             val gymB = checkNotNull(gyms.b.gymId)
             val before = gyms.probes.gymName(gymB)
             TenantContextHolder.with(gyms.adminA) { gyms.probes.ownGym.update(UpdateOwnGymCommand(name = "Edited by A")) }
             val asMember = runCatching { TenantContextHolder.with(gyms.a) { gyms.probes.ownGym.update(UpdateOwnGymCommand(name = "Edited by a member")) } }
+            val flagAsMember = runCatching { TenantContextHolder.with(gyms.a) { gyms.probes.ownGym.update(UpdateOwnGymCommand(memberSelfRegistration = true)) } }
             // Gym B's completed logo is invisible to gym A, so it cannot become gym A's logo either.
             val linkB = runCatching { TenantContextHolder.with(gyms.adminA) { gyms.probes.ownGym.update(UpdateOwnGymCommand(logoMediaId = gyms.mediaB)) } }
             when {
                 gyms.probes.gymName(gymB) != before -> IsolationOutcome.Leaked("gym A's admin changed gym B")
                 gyms.probes.gymName(gymA) != "Edited by A" -> IsolationOutcome.Leaked("the edit did not land on the caller's own gym")
-                asMember.exceptionOrNull() !is GymException.NotAllowed -> IsolationOutcome.Leaked("a member edited the gym")
+                asMember.exceptionOrNull() !is GymException.NotAllowed || flagAsMember.exceptionOrNull() !is GymException.NotAllowed -> IsolationOutcome.Leaked("a member edited the gym")
                 linkB.exceptionOrNull() !is GymException.Invalid || gyms.probes.gymLogo(gymA) != null -> IsolationOutcome.Leaked("gym A linked gym B's logo")
                 else -> IsolationOutcome.NotFound
             }

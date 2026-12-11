@@ -18,6 +18,8 @@ data class Gym(
     val status: GymStatus,
     val validUntil: LocalDate,
     val logoMediaId: UUID?,
+    /** Whether people may ask to join as members with the gym code; off until the gym's own admin turns it on. */
+    val memberSelfRegistration: Boolean = false,
 )
 
 /** Validation of the editable gym fields; each function returns the normalized value or throws [IllegalArgumentException]. */
