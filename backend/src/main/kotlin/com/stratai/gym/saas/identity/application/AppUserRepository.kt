@@ -94,7 +94,9 @@ interface AppUserRepository {
     fun resume(id: UserId, staleAfter: Duration): Boolean
 
     /**
-     * Links the Clerk user and makes the user ACTIVE; the user must change the generated password.
+     * Links the Clerk user and settles the user by origin: an ADMIN-created user becomes ACTIVE and must change the generated
+     * password; a SELF-registered one becomes AWAITING_APPROVAL (never ACTIVE: only an approval does that) and keeps its own password.
+     * The reconciler shares this statement, so a crashed self-registration is settled the same way.
      * Only a PENDING user without a Clerk id whose version is still [fence] qualifies: returns false
      * (changing nothing) when another request took the user over, got there first or the user is gone.
      */

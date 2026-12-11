@@ -53,6 +53,28 @@ class AccessGuardTest {
     }
 
     @Test
+    fun `an awaiting approval user is ACCOUNT_PENDING_APPROVAL and a rejected one is ACCOUNT_REJECTED`() {
+        assertEquals(AccessDenial.ACCOUNT_PENDING_APPROVAL, check(principal(role = Role.MEMBER, status = UserStatus.AWAITING_APPROVAL)))
+        assertEquals(AccessDenial.ACCOUNT_REJECTED, check(principal(role = Role.MEMBER, status = UserStatus.REJECTED)))
+    }
+
+    @Test
+    fun `a gym denial wins over the pending and rejected denials`() {
+        val inactive = GymAccess(active = false, validUntil = march9, timezone = saoPaulo)
+        val expired = GymAccess(active = true, validUntil = LocalDate.parse("2026-03-08"), timezone = saoPaulo)
+        listOf(UserStatus.AWAITING_APPROVAL, UserStatus.REJECTED).forEach {
+            assertEquals(AccessDenial.GYM_INACTIVE, check(principal(role = Role.MEMBER, status = it, gym = inactive)))
+            assertEquals(AccessDenial.GYM_EXPIRED, check(principal(role = Role.MEMBER, status = it, gym = expired)))
+        }
+    }
+
+    @Test
+    fun `a disabled user is still USER_DISABLED before any gym check`() {
+        val inactive = GymAccess(active = false, validUntil = march9, timezone = saoPaulo)
+        assertEquals(AccessDenial.USER_DISABLED, check(principal(status = UserStatus.DISABLED, gym = inactive)))
+    }
+
+    @Test
     fun `an inactive gym is GYM_INACTIVE for every gym role`() {
         val inactive = GymAccess(active = false, validUntil = march9, timezone = saoPaulo)
         Role.entries.filter { it in setOf(Role.MEMBER, Role.TRAINER, Role.GYM_ADMIN) }.forEach {

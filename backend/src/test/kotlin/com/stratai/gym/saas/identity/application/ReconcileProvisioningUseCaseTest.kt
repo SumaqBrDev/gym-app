@@ -54,7 +54,7 @@ class ReconcileProvisioningUseCaseTest @Autowired constructor(
     private fun <T> asSystem(block: () -> T): T? = TenantContextHolder.with(system) { tx.execute { block() } }
 
     /** A gym with one user in [status] last touched [minutesAgo] minutes ago, claiming a key like a real request does. */
-    private fun seedUser(status: String, minutesAgo: Long, clerkId: String? = null): UserId {
+    private fun seedUser(status: String, minutesAgo: Long, clerkId: String? = null, origin: String = "ADMIN"): UserId {
         val id = UUID.randomUUID()
         val code = "g" + id.toString().replace("-", "").take(8)
         asSystem {
@@ -66,9 +66,9 @@ class ReconcileProvisioningUseCaseTest @Autowired constructor(
                 ),
             )
             jdbc.update(
-                "insert into app_user (id, gym_id, username, display_name, role, status, must_change_password, updated_at, clerk_user_id) " +
-                    "values (?, ?, 'ana', 'Ana', 'TRAINER', ?, true, now() - make_interval(mins => ?), ?)",
-                id, gym, status, minutesAgo.toInt(), clerkId,
+                "insert into app_user (id, gym_id, username, display_name, role, status, must_change_password, updated_at, clerk_user_id, origin) " +
+                    "values (?, ?, 'ana', 'Ana', ?, ?, true, now() - make_interval(mins => ?), ?, ?)",
+                id, gym, if (origin == "SELF") "MEMBER" else "TRAINER", status, minutesAgo.toInt(), clerkId, origin,
             )
             jdbc.update("insert into idempotency_key (gym_id, key, fingerprint, user_id) values (?, ?, 'f', ?)", gym, "key-$id", id)
         }
@@ -96,6 +96,24 @@ class ReconcileProvisioningUseCaseTest @Autowired constructor(
         assertEquals("user_found", row["clerk_user_id"])
         assertEquals(true, row["must_change_password"])
         assertTrue(id in events.users, "UserChanged must be published when the reconciler moves a user out of FAILED")
+    }
+
+    @Test
+    fun `a stale SELF row in PENDING or FAILED is settled to AWAITING_APPROVAL and never ACTIVE`() {
+        for (stuck in listOf("PENDING", "FAILED")) {
+            val id = seedUser(stuck, minutesAgo = 10, origin = "SELF")
+            clerk.existing[id] = "user_self_$stuck"
+
+            val report = reconciler().reconcile()
+
+            assertEquals(1, report.linked, stuck)
+            val row = checkNotNull(row(id))
+            assertEquals("AWAITING_APPROVAL", row["status"], "a crashed self-registration must wait for approval ($stuck)")
+            assertEquals("user_self_$stuck", row["clerk_user_id"])
+            assertEquals(false, row["must_change_password"], "the member chose the password")
+            assertNull(row["approved_at"])
+            assertTrue(id in events.users)
+        }
     }
 
     @Test
