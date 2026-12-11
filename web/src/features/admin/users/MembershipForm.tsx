@@ -7,18 +7,20 @@ import type { ManagedUserDetail } from "../../../shared/api/generated/model";
 import { Button } from "../../../shared/ui/Button";
 import { TextField } from "../../../shared/ui/TextField";
 import { invalidateUsers } from "./invalidateUsers";
-import { isValidDay, MAX_DAY, MIN_DAY, todayLocal } from "./membershipDays";
+import { useGymTimeZone } from "./useGymTimeZone";
+import { isValidDay, MAX_DAY, MIN_DAY, todayInZone } from "./membershipDays";
 
 /** Sets the last day a member may write. A past date is accepted on purpose (it expires the membership) and gets a warning. */
 export function MembershipForm({ user }: Readonly<{ user: ManagedUserDetail }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const timeZone = useGymTimeZone();
   const [day, setDay] = useState("");
   const [fieldError, setFieldError] = useState<string>();
   const mutation = useSetMemberMembership({ mutation: { onSuccess: async () => { await invalidateUsers(queryClient, user.id); setDay(""); } } });
   const errorCode = errorCodeOf(mutation.error);
   const valid = isValidDay(day);
-  const isPast = valid && day < todayLocal();
+  const isPast = valid && day < todayInZone(timeZone);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
