@@ -44,13 +44,13 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 1: Schema, domain, guard, reconciler safety
 
-- [ ] 1.1 RED: Testcontainers test: a SELF row stuck in PENDING and FAILED is reconciled to AWAITING_APPROVAL and never ACTIVE (security-critical; spec "crashed registration never ACTIVE").
-- [ ] 1.2 RED: integration test: direct `UPDATE ... status='ACTIVE'` on a SELF row without `approved_at` violates the CHECK.
-- [ ] 1.3 GREEN: `V18__member_self_registration.sql` (origin, approved_at, widened status CHECK, `app_user_self_approved` CHECK).
-- [ ] 1.4 GREEN: `AppUser.kt` origin/approvedAt; `UserStatus` += AWAITING_APPROVAL, REJECTED; `JdbcAppUserRepository.activate` uses CASE on origin and `must_change_password = (origin='ADMIN')`.
-- [ ] 1.5 RED: `AccessGuard` unit tests: pending -> `ACCOUNT_PENDING_APPROVAL`, rejected -> `ACCOUNT_REJECTED`, gym denial wins over both.
-- [ ] 1.6 GREEN: `AccessGuard.kt` + `BlockedProblem` codes; `ProblemResponses` mapping.
-- [ ] 1.7 GREEN: OpenAPI enums (UserStatus, BlockedProblem); regenerate clients; verify V1-V17 checksums unchanged.
+- [x] 1.1 RED: Testcontainers test: a SELF row stuck in PENDING and FAILED is reconciled to AWAITING_APPROVAL and never ACTIVE (security-critical; spec "crashed registration never ACTIVE").
+- [x] 1.2 RED: integration test: direct `UPDATE ... status='ACTIVE'` on a SELF row without `approved_at` violates the CHECK.
+- [x] 1.3 GREEN: `V18__member_self_registration.sql` (origin, approved_at, widened status CHECK, `app_user_self_approved` CHECK).
+- [x] 1.4 GREEN: `AppUser.kt` origin/approvedAt; `UserStatus` += AWAITING_APPROVAL, REJECTED; `JdbcAppUserRepository.activate` uses CASE on origin and `must_change_password = (origin='ADMIN')`.
+- [x] 1.5 RED: `AccessGuard` unit tests: pending -> `ACCOUNT_PENDING_APPROVAL`, rejected -> `ACCOUNT_REJECTED`, gym denial wins over both.
+- [x] 1.6 GREEN: `AccessGuard.kt` + `BlockedProblem` codes; `ProblemResponses` mapping.
+- [x] 1.7 GREEN: OpenAPI enums (UserStatus, BlockedProblem); regenerate clients; verify V1-V17 checksums unchanged.
 
 ## PR 2: Saga generalization and use case
 
