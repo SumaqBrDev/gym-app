@@ -54,6 +54,25 @@ class SessionInterceptorTest {
     }
 
     @Test
+    fun `the public registration call never carries the session token and does not even ask for it`() {
+        var asked = false
+        val spying = OkHttpClient.Builder().addInterceptor(SessionInterceptor(TokenProvider { asked = true; token }, events)).build()
+        server.enqueue(MockResponse.Builder().code(201).body("{}").build())
+
+        spying.newCall(Request.Builder().url(server.url("/registrations")).post(okhttp3.RequestBody.EMPTY).build()).execute().close()
+
+        assertNull(server.takeRequest().headers["Authorization"])
+        assertEquals(false, asked)
+    }
+
+    @Test
+    fun `a read of another path ending in registrations still carries the token`() {
+        server.enqueue(MockResponse.Builder().code(200).body("{}").build())
+        call("/gym/registrations").close()
+        assertEquals("Bearer tok-123", server.takeRequest().headers["Authorization"])
+    }
+
+    @Test
     fun `sends the request without credentials when there is no token`() {
         token = null
         server.enqueue(MockResponse.Builder().code(200).body("{}").build())
