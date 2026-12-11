@@ -12,7 +12,9 @@
       "ACTIVE": "Activo",
       "PENDING": "Pendiente",
       "DISABLED": "Deshabilitado",
-      "FAILED": "Fallido"
+      "FAILED": "Fallido",
+      "AWAITING_APPROVAL": "Pendiente de aprobación",
+      "REJECTED": "Rechazado"
     },
     "passwordReset": {
       "title": "Generar nueva contraseña",
@@ -237,7 +239,9 @@
       "members": "Socios",
       "trainers": "Entrenadores",
       "settings": "Ajustes",
-      "exercises": "Ejercicios"
+      "exercises": "Ejercicios",
+      "pending_one": "{{count}} pendiente de aprobación",
+      "pending_other": "{{count}} pendientes de aprobación"
     },
     "settings": {
       "title": "Ajustes del gimnasio",
@@ -373,7 +377,24 @@
         "saved": "Fecha de membresía guardada.",
         "invalid": "Ingresa una fecha entre 2000-01-01 y 2100-12-31.",
         "past": "Esta fecha ya pasó: el miembro quedará en solo lectura de inmediato (puede leer, no escribir)."
-      }
+      },
+      "approve": {
+        "button": "Aprobar",
+        "title": "Aprobar registro",
+        "intro": "¿Aprobar a {{username}}? Podrá iniciar sesión y escribir hasta la fecha que elijas.",
+        "dateLabel": "Membresía válida hasta",
+        "dateHint": "Último día en que el socio puede escribir. Se propone un mes desde hoy.",
+        "confirm": "Aprobar registro",
+        "confirming": "Aprobando..."
+      },
+      "reject": {
+        "button": "Rechazar",
+        "title": "Rechazar registro",
+        "intro": "¿Rechazar el registro de {{username}}? No podrá iniciar sesión. Después puedes eliminar la solicitud.",
+        "confirm": "Rechazar registro",
+        "confirming": "Rechazando..."
+      },
+      "registrationConflict": "Otro administrador ya gestionó este registro. Se muestra el socio tal como está ahora."
     },
     "logoAlt": "Logo de {{name}}",
     "exercises": {

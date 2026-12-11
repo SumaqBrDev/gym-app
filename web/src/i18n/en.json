@@ -12,7 +12,9 @@
       "ACTIVE": "Active",
       "PENDING": "Pending",
       "DISABLED": "Disabled",
-      "FAILED": "Failed"
+      "FAILED": "Failed",
+      "AWAITING_APPROVAL": "Awaiting approval",
+      "REJECTED": "Rejected"
     },
     "passwordReset": {
       "title": "Generate new password",
@@ -237,7 +239,9 @@
       "members": "Members",
       "trainers": "Trainers",
       "settings": "Settings",
-      "exercises": "Exercises"
+      "exercises": "Exercises",
+      "pending_one": "{{count}} awaiting approval",
+      "pending_other": "{{count}} awaiting approval"
     },
     "settings": {
       "title": "Gym settings",
@@ -373,7 +377,24 @@
         "saved": "Membership date saved.",
         "invalid": "Enter a date between 2000-01-01 and 2100-12-31.",
         "past": "This date has passed: the member will be read-only right away (can read, cannot write)."
-      }
+      },
+      "approve": {
+        "button": "Approve",
+        "title": "Approve registration",
+        "intro": "Approve {{username}}? They can sign in and write until the date you choose.",
+        "dateLabel": "Membership valid until",
+        "dateHint": "Last day the member may write. Prefilled one month from today.",
+        "confirm": "Approve registration",
+        "confirming": "Approving..."
+      },
+      "reject": {
+        "button": "Reject",
+        "title": "Reject registration",
+        "intro": "Reject the registration of {{username}}? They will not be able to sign in. You can delete the request afterwards.",
+        "confirm": "Reject registration",
+        "confirming": "Rejecting..."
+      },
+      "registrationConflict": "Another admin already handled this registration. The member is shown as it is now."
     },
     "logoAlt": "{{name}} logo",
     "exercises": {

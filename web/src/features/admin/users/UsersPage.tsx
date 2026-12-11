@@ -14,7 +14,7 @@ import { ROUTE_OF, type ManagedRole } from "./roles";
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-const STATUSES: readonly UserStatus[] = ["ACTIVE", "PENDING", "DISABLED", "FAILED"];
+const STATUSES: readonly UserStatus[] = ["ACTIVE", "PENDING", "DISABLED", "FAILED", "AWAITING_APPROVAL", "REJECTED"];
 
 /** `/admin/members` and `/admin/trainers`: the gym's users of one role, filterable by status and search text, paged by limit/offset. */
 export function UsersPage({ role }: Readonly<{ role: ManagedRole }>) {

@@ -167,4 +167,20 @@ describe("UsersPage", () => {
     await actor.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Member 1")).toBeInTheDocument();
   });
+
+
+  it("offers the approval states in the status filter and asks the API for awaiting approval", async () => {
+    const requests = listReplies(() => page([member(1, "AWAITING_APPROVAL"), member(2, "REJECTED")]));
+    await renderWithProviders(<UsersPage role="MEMBER" />);
+    const actor = userEvent.setup();
+
+    const list = await screen.findByRole("list", { name: "Members" });
+    expect(within(list).getByText("Awaiting approval")).toBeInTheDocument();
+    expect(within(list).getByText("Rejected")).toBeInTheDocument();
+    await actor.selectOptions(screen.getByLabelText("Status"), "Awaiting approval");
+
+    await waitFor(() => expect(requests.at(-1)!.get("status")).toBe("AWAITING_APPROVAL"));
+    await actor.selectOptions(screen.getByLabelText("Status"), "Rejected");
+    await waitFor(() => expect(requests.at(-1)!.get("status")).toBe("REJECTED"));
+  });
 });
