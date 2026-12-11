@@ -14,12 +14,17 @@ import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
-/** What a prospective member sends to register. The password only travels to the identity provider. */
+/**
+ * What a prospective member sends to register. The password only travels to the identity provider. It may be left out
+ * to replay a registration that already settled (a lost response); any request that has to create the account needs it.
+ * Retrying the same key while the earlier attempt is FAILED, or PENDING and stale, resumes it with the password of the
+ * retry, not the first one.
+ */
 data class RegisterMemberCommand(
     val gymCode: String,
     val username: String,
     val displayName: String,
-    val password: String,
+    val password: String?,
     val idempotencyKey: String,
 ) {
     /** A data class would print the password; nothing that logs a command may ever see it. */
@@ -56,15 +61,20 @@ class RegisterMemberUseCase(
     private val provisioning: ProvisionUserUseCase,
     private val tx: TransactionTemplate,
     private val clock: Clock,
+    private val limiter: RegistrationLimiter,
 ) {
     fun register(command: RegisterMemberCommand): RegistrationResult {
         // Input that needs no gym is checked first, so an invalid request gets the same answer whatever the gym is:
         // validation errors must not become a way to tell which gyms exist or accept registrations.
         requireValidInput(command)
-        val target = findTarget(command.gymCode)
+        val code = command.gymCode.trim().lowercase()
+        // Counted before the lookup, so an unknown code costs the same as a real one.
+        limiter.acquireForCode(code)
+        val target = findTarget(code)
         if (target == null || !target.selfRegistrationEnabled || !target.active) throw RegistrationUnavailableException()
         val today = LocalDate.now(clock.withZone(ZoneId.of(target.timezone)))
         if (today > target.validUntil) throw RegistrationUnavailableException()
+        limiter.acquireForUsername(code, command.username.trim().lowercase())
         val provision = ProvisionUserCommand(
             gymId = target.gymId,
             role = Role.MEMBER,
@@ -73,7 +83,7 @@ class RegisterMemberUseCase(
             membershipValidUntil = today,
             idempotencyKey = command.idempotencyKey,
             origin = UserOrigin.SELF,
-            passwordSource = PasswordSource.Supplied(command.password),
+            passwordSource = command.password?.let { PasswordSource.Supplied(it) } ?: PasswordSource.Absent,
         )
         val result = TenantContextHolder.with(TenantContext(target.gymId, null, Role.SYSTEM)) { provisioning.register(provision) }
         return when (result) {
@@ -83,8 +93,7 @@ class RegisterMemberUseCase(
     }
 
     /** The gym a code points at, looked up as `SYSTEM`; a malformed code is just an unknown one. */
-    private fun findTarget(rawCode: String): RegistrationTarget? {
-        val code = rawCode.trim().lowercase()
+    private fun findTarget(code: String): RegistrationTarget? {
         if (!GYM_CODE_FORMAT.matches(code)) return null
         return TenantContextHolder.with(SYSTEM_CONTEXT) { tx.execute { gyms.findRegistrationTarget(code) } }
     }
@@ -94,7 +103,8 @@ class RegisterMemberUseCase(
             throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or hyphens, not starting or ending with a hyphen")
         }
         if (command.displayName.isBlank()) throw ProvisioningException.Invalid("A display name is required")
-        if (command.password.length !in PASSWORD_LENGTH) {
+        // A missing password is not judged here: it is fine for a replay, and the saga refuses it where it would matter.
+        if (command.password != null && command.password.length !in PASSWORD_LENGTH) {
             throw ProvisioningException.Invalid("The password must have ${PASSWORD_LENGTH.first} to ${PASSWORD_LENGTH.last} characters")
         }
     }
