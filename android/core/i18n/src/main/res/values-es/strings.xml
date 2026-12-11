@@ -74,6 +74,8 @@
     <string name="pending_title">Esperando aprobación</string>
     <string name="pending_body">Tu gimnasio todavía tiene que aprobar tu cuenta. Vuelve más tarde y comprueba de nuevo.</string>
     <string name="pending_check_again">Comprobar de nuevo</string>
+    <string name="pending_checking">Comprobando...</string>
+    <string name="pending_still_waiting">Todavía esperando aprobación. Inténtalo de nuevo más tarde.</string>
     <string name="rejected_title">Solicitud rechazada</string>
     <string name="rejected_body">Tu gimnasio rechazó la solicitud de tu cuenta. Contacta a tu gimnasio si crees que es un error.</string>
 

@@ -33,6 +33,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -46,6 +47,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.stratai.gym.saas.core.auth.AppSession
 import com.stratai.gym.saas.core.auth.Profile
+import com.stratai.gym.saas.core.auth.RecheckState
 import com.stratai.gym.saas.core.designsystem.GymButton
 import com.stratai.gym.saas.core.designsystem.GymTextField
 import com.stratai.gym.saas.core.i18n.R
@@ -54,7 +56,7 @@ import com.stratai.gym.saas.core.network.session.BlockReason
 
 /** Chooses the screen for the current session; the session manager owns every routing decision. */
 @Composable
-fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit, onRecheck: () -> Unit) {
+fun AppRoot(session: AppSession, recheckState: RecheckState, onSignOut: () -> Unit, onRetry: () -> Unit, onRecheck: () -> Unit) {
     ForgetMemberOnSignOut((session as? AppSession.Ready)?.profile?.userId)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (session) {
@@ -63,7 +65,7 @@ fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit, onR
             AppSession.PasswordChange -> ChangePasswordScreen()
             AppSession.LoadFailed -> MessageScreen(R.string.load_failed_title, R.string.load_failed_body, R.string.retry, onRetry)
             is AppSession.WebOnly -> MessageScreen(R.string.web_only_title, R.string.web_only_body, R.string.sign_out, onSignOut)
-            is AppSession.Blocked -> BlockedScreen(session.reason, onSignOut, onRecheck)
+            is AppSession.Blocked -> BlockedScreen(session.reason, recheckState, onSignOut, onRecheck)
             // Member and trainer sessions both keep their view models in a store of their own user id.
             is AppSession.Ready ->
                 MemberScope(session.profile.userId) {
@@ -75,32 +77,44 @@ fun AppRoot(session: AppSession, onSignOut: () -> Unit, onRetry: () -> Unit, onR
 
 /** A blocked account: self-registered members get their own pending and declined screens, the rest share one. */
 @Composable
-private fun BlockedScreen(reason: BlockReason, onSignOut: () -> Unit, onRecheck: () -> Unit) {
+internal fun BlockedScreen(reason: BlockReason, recheckState: RecheckState, onSignOut: () -> Unit, onRecheck: () -> Unit) {
     when (reason) {
-        BlockReason.ACCOUNT_PENDING_APPROVAL ->
+        BlockReason.ACCOUNT_PENDING_APPROVAL -> {
+            val checking = recheckState == RecheckState.CHECKING
             AuthColumn {
-                Text(stringResource(R.string.pending_title), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+                ScreenTitle(R.string.pending_title)
                 Text(stringResource(R.string.pending_body), style = MaterialTheme.typography.bodyLarge)
-                GymButton(text = stringResource(R.string.pending_check_again), onClick = onRecheck)
+                if (recheckState == RecheckState.STILL_BLOCKED) {
+                    Text(
+                        stringResource(R.string.pending_still_waiting), style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                GymButton(
+                    text = stringResource(R.string.pending_check_again), onClick = onRecheck,
+                    loading = checking, loadingText = stringResource(R.string.pending_checking),
+                )
                 TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_out)) }
             }
+        }
         BlockReason.ACCOUNT_REJECTED ->
             AuthColumn {
-                Text(stringResource(R.string.rejected_title), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+                ScreenTitle(R.string.rejected_title)
                 Text(stringResource(R.string.rejected_body), style = MaterialTheme.typography.bodyLarge)
                 GymButton(text = stringResource(R.string.sign_out), onClick = onSignOut)
             }
-        else -> MessageScreen(R.string.blocked_title, reason.message(), R.string.sign_out, onSignOut)
+        BlockReason.GYM_INACTIVE -> MessageScreen(R.string.blocked_title, R.string.blocked_gym_inactive, R.string.sign_out, onSignOut)
+        BlockReason.GYM_EXPIRED -> MessageScreen(R.string.blocked_title, R.string.blocked_gym_expired, R.string.sign_out, onSignOut)
+        BlockReason.USER_DISABLED -> MessageScreen(R.string.blocked_title, R.string.blocked_user_disabled, R.string.sign_out, onSignOut)
     }
 }
 
-private fun BlockReason.message(): Int = when (this) {
-    BlockReason.GYM_INACTIVE -> R.string.blocked_gym_inactive
-    BlockReason.GYM_EXPIRED -> R.string.blocked_gym_expired
-    BlockReason.USER_DISABLED -> R.string.blocked_user_disabled
-    // Both have a screen of their own in BlockedScreen; the generic text is only a safe fallback.
-    BlockReason.ACCOUNT_PENDING_APPROVAL -> R.string.pending_body
-    BlockReason.ACCOUNT_REJECTED -> R.string.rejected_body
+@Composable
+private fun ScreenTitle(title: Int) {
+    Text(
+        stringResource(title), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.semantics { heading() },
+    )
 }
 
 /** Shown by a debug build that was built without a Clerk key. */

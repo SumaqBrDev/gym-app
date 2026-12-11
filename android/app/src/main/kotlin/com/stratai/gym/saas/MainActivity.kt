@@ -34,8 +34,10 @@ class MainActivity : AppCompatActivity() {
                     (session as? AppSession.Ready)?.let { ready ->
                         LaunchedEffect(ready.profile.locale) { AppLocale.apply(ready.profile.locale) }
                     }
+                    val recheckState by sessionManager.recheckState.collectAsStateWithLifecycle()
                     AppRoot(
                         session = session,
+                        recheckState = recheckState,
                         onSignOut = { lifecycleScope.launch { sessionManager.signOut() } },
                         onRetry = sessionManager::retry,
                         onRecheck = sessionManager::recheck,

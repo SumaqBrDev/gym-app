@@ -72,6 +72,8 @@
     <string name="pending_title">Waiting for approval</string>
     <string name="pending_body">Your gym still has to approve your account. Come back later and check again.</string>
     <string name="pending_check_again">Check again</string>
+    <string name="pending_checking">Checking...</string>
+    <string name="pending_still_waiting">Still waiting for approval. Try again later.</string>
     <string name="rejected_title">Request declined</string>
     <string name="rejected_body">Your gym declined your account request. Contact your gym if you think this is a mistake.</string>
 

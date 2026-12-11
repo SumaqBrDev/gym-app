@@ -74,6 +74,8 @@
     <string name="pending_title">Aguardando aprovação</string>
     <string name="pending_body">Sua academia ainda precisa aprovar sua conta. Volte mais tarde e verifique novamente.</string>
     <string name="pending_check_again">Verificar novamente</string>
+    <string name="pending_checking">Verificando...</string>
+    <string name="pending_still_waiting">Ainda aguardando aprovação. Tente novamente mais tarde.</string>
     <string name="rejected_title">Solicitação recusada</string>
     <string name="rejected_body">Sua academia recusou a solicitação da sua conta. Fale com a sua academia se achar que foi um engano.</string>
 
