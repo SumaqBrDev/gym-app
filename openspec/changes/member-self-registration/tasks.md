@@ -103,5 +103,5 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 8: Android pending and rejected
 
-- [ ] 8.1 RED: `SessionInterceptor` maps 403 `ACCOUNT_PENDING_APPROVAL`/`ACCOUNT_REJECTED` to `BlockReason`; `SessionManager.recheck()` resets events and reloads; test that Android only receives UserStatus via ACTIVE-filtered trainer lists.
-- [ ] 8.2 GREEN: `SessionEvent`, `SessionInterceptor`, `SessionManager.recheck()`, pending/declined screens with Check again in `Screens.kt`; strings x3.
+- [x] 8.1 RED: `SessionInterceptor` maps 403 `ACCOUNT_PENDING_APPROVAL`/`ACCOUNT_REJECTED` to `BlockReason`; `SessionManager.recheck()` resets events and reloads. Compatibility note: UserStatus never reaches Android (OpenAPI `TrainerMember` has no status field); the backend `ProgressEndpointsTest` pins that only ACTIVE members are listed and that items carry no `status`, so no Android decode test is needed.
+- [x] 8.2 GREEN: `SessionEvent`, `SessionInterceptor`, `SessionManager.recheck()`, pending/declined screens with Check again in `Screens.kt`; strings x3.

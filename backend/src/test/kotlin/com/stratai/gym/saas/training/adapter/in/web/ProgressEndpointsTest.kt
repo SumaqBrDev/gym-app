@@ -333,6 +333,9 @@ class ProgressEndpointsTest @Autowired constructor(
         val ada = seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Ada")
         val bea = seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Bea")
         seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Dan", status = "DISABLED")
+        // Self-registered members who are not approved yet (or were declined) never reach a trainer, and so never reach an old Android build.
+        seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Eve", status = "AWAITING_APPROVAL")
+        seedUser(gym.id, "MEMBER", gym.trainer, displayName = "Fay", status = "REJECTED")
         val other = seedUser(gym.id, "TRAINER")
         seedUser(gym.id, "MEMBER", other, displayName = "Zoe")
         seedUser(gym.id, "MEMBER", displayName = "Una")
@@ -343,6 +346,7 @@ class ProgressEndpointsTest @Autowired constructor(
         val items: List<JsonNode> = result["items"].toList()
         assertEquals(listOf(ada.id, gym.member.id, bea.id).map { it.toString() }, items.map { it["memberId"].asString() })
         assertEquals(listOf("Ada", "Ana", "Bea"), items.map { it["displayName"].asString() })
+        assertTrue(items.none { it.has("status") })
         assertTrue(items.all { it["username"].asString().isNotBlank() && (it["monthlyProgress"] == null || it["monthlyProgress"].isNull) })
         assertEquals(0, body(overview(seedUser(gym.id, "TRAINER")))["items"].size())
     }

@@ -158,6 +158,19 @@ class RegistrationApprovalEndpointsTest @Autowired constructor(
     }
 
     @Test
+    fun `a pending member of an expired or inactive gym gets the gym denial, not the pending one`() {
+        val expired = seedGym()
+        val inactive = seedGym()
+        asSystem { jdbc.update("update gym set valid_until = current_date - 2 where id = ?", expired.id) }
+        asSystem { jdbc.update("update gym set status = 'INACTIVE' where id = ?", inactive.id) }
+
+        mvc.perform(get("/me").header(HttpHeaders.AUTHORIZATION, bearer(seedPending(expired))))
+            .andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("GYM_EXPIRED"))
+        mvc.perform(get("/me").header(HttpHeaders.AUTHORIZATION, bearer(seedPending(inactive))))
+            .andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("GYM_INACTIVE"))
+    }
+
+    @Test
     fun `approving without a membership date is a validation error and the user stays pending`() {
         val gym = seedGym()
         val admin = seedUser(gym, "GYM_ADMIN")

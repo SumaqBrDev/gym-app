@@ -42,6 +42,9 @@ sealed interface AppSession {
     data object LoadFailed : AppSession
 }
 
+/** Progress of a "check again" request from a blocked member. */
+enum class RecheckState { IDLE, CHECKING, STILL_BLOCKED }
+
 /**
  * Turns the identity SDK state plus the blocking signals published by the API layer into one [AppSession].
  * Started once from `Application.onCreate`, before any API call, so a blocking response is never missed.
@@ -59,14 +62,23 @@ class SessionManager @Inject constructor(
     @Volatile private var started = false
     @Volatile private var authFailed = false
 
+    private val recheckProgress = MutableStateFlow(RecheckState.IDLE)
+
     val state: StateFlow<AppSession> = current.asStateFlow()
+
+    /** Lets the blocked screen show that a check is running and that it came back still blocked. */
+    val recheckState: StateFlow<RecheckState> = recheckProgress.asStateFlow()
 
     fun start() {
         if (started) return
         started = true
         scope.launch {
             combine(auth.state.distinctUntilChanged(), events.state, reload) { authState, sessionState, _ -> authState to sessionState }
-                .collectLatest { (authState, sessionState) -> current.value = resolve(authState, sessionState) }
+                .collectLatest { (authState, sessionState) ->
+                    val resolved = resolve(authState, sessionState)
+                    current.value = resolved
+                    finishRecheck(resolved)
+                }
         }
     }
 
@@ -78,8 +90,28 @@ class SessionManager @Inject constructor(
         reload.update { it + 1 }
     }
 
+    /**
+     * Lets a blocked member (e.g. awaiting approval) try again: clears the stored block and reads `/me` once more.
+     * If the account is still blocked the API answers 403 again and the same screen returns.
+     */
+    fun recheck() {
+        // One check at a time: repeated taps must not repeat the /me call.
+        if (!recheckProgress.compareAndSet(RecheckState.IDLE, RecheckState.CHECKING) &&
+            !recheckProgress.compareAndSet(RecheckState.STILL_BLOCKED, RecheckState.CHECKING)
+        ) {
+            return
+        }
+        // Clearing a stored block already re-runs the load; only an unblocked session needs the explicit reload.
+        if (events.state.value == SessionState.Active) reload.update { it + 1 } else events.reset()
+    }
+
     /** Reads `/me` again, e.g. after the member chose another program. A failed read keeps what the session already knows. */
     fun refreshProfile() = reload.update { it + 1 }
+
+    private fun finishRecheck(resolved: AppSession) {
+        if (recheckProgress.value != RecheckState.CHECKING) return
+        recheckProgress.value = if (resolved is AppSession.Blocked) RecheckState.STILL_BLOCKED else RecheckState.IDLE
+    }
 
     private suspend fun resolve(authState: AuthState, sessionState: SessionState): AppSession {
         authFailed = authState == AuthState.FAILED
@@ -106,7 +138,7 @@ class SessionManager @Inject constructor(
 
     private suspend fun load(): AppSession {
         // A failed refresh must not kick out a user who is already using the app: only the first load fails visibly.
-        val profile = account.me() ?: return current.value as? AppSession.Ready ?: AppSession.LoadFailed
+        val profile = account.me() ?: return afterFailedRead()
         return when {
             profile.mustChangePassword -> AppSession.PasswordChange
             !profile.usesMobileApp -> AppSession.WebOnly(profile.role)
@@ -115,6 +147,13 @@ class SessionManager @Inject constructor(
                 AppSession.Ready(profile)
             }
         }
+    }
+
+    /** A failed read may have been a 403 the API layer just published: show that block instead of flashing an error. */
+    private suspend fun afterFailedRead(): AppSession {
+        val blocking = events.state.value
+        if (blocking != SessionState.Active) return route(AuthState.SIGNED_IN, blocking)
+        return current.value as? AppSession.Ready ?: AppSession.LoadFailed
     }
 
     private fun forgetUser() {

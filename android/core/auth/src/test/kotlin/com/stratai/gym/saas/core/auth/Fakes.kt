@@ -43,10 +43,12 @@ class FakeAccountApi(
     var passwordOutcome: PasswordChangeOutcome = PasswordChangeOutcome.Success,
 ) : AccountApi {
     var meCalls = 0
+    var onMe: () -> Unit = {}
     val passwordChanges = mutableListOf<Pair<String, String>>()
 
     override suspend fun me(): Profile? {
         meCalls++
+        onMe()
         return profile
     }
 
