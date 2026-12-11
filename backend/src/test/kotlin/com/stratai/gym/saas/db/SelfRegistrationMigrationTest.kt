@@ -65,6 +65,32 @@ class SelfRegistrationMigrationTest {
         insertUser("ADMIN", "ACTIVE", "adminone")
         insertUser("SELF", "REJECTED", "selfthree")
         insertUser("SELF", "AWAITING_APPROVAL", "selffour")
+
+        val statuses = conn.createStatement().use { st ->
+            st.executeQuery("select username || ':' || status from app_user order by username").use { rs -> generateSequence { if (rs.next()) rs.getString(1) else null }.toList() }
+        }
+        assertEquals(listOf("adminone:ACTIVE", "selffour:AWAITING_APPROVAL", "selfthree:REJECTED"), statuses)
+    }
+
+    @Test
+    fun `a SELF row cannot be inserted directly as ACTIVE without approved_at`() {
+        seedGym()
+
+        val failure = assertFailsWith<SQLException> { insertUser("SELF", "ACTIVE", "sneaky") }
+
+        assertEquals("23514", failure.sqlState, failure.message)
+        assertTrue(failure.message.orEmpty().contains("app_user_self_approved"), failure.message)
+    }
+
+    @Test
+    fun `an ADMIN row cannot carry approved_at`() {
+        seedGym()
+        insertUser("ADMIN", "ACTIVE", "admintwo")
+
+        val failure = assertFailsWith<SQLException> { update("update app_user set approved_at = now() where username = 'admintwo'") }
+
+        assertEquals("23514", failure.sqlState, failure.message)
+        assertTrue(failure.message.orEmpty().contains("app_user_approved_is_self"), failure.message)
     }
 
     @Test

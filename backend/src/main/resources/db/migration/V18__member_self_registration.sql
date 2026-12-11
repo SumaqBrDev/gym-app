@@ -13,4 +13,7 @@ alter table app_user add constraint app_user_self_approved
     check (origin <> 'SELF' or status <> 'ACTIVE' or approved_at is not null);
 
 -- The admin's approval queue and the per-gym cap read the open self-registrations of one gym.
+-- Only a self-registered account is ever approved.
+alter table app_user add constraint app_user_approved_is_self check (origin = 'SELF' or approved_at is null);
+
 create index app_user_awaiting_approval_idx on app_user (gym_id) where status = 'AWAITING_APPROVAL';

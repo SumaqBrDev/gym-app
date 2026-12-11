@@ -57,6 +57,7 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 - [ ] 2.1 RED: unit tests: `PasswordSource.Supplied` makes one attempt, `PasswordRejected` -> `removeLocal` + `PASSWORD_REJECTED`; Generated keeps 3 retries.
 - [ ] 2.2 RED: `RegisterMemberUseCase` tests: happy path -> AWAITING_APPROVAL, `mustChangePassword=false`, placeholder date = today in gym tz; PENDING not reused by resume.
 - [ ] 2.3 GREEN: generalize `ProvisionUserUseCase.kt` (origin, password source, `link()` re-reads row, `linkedAnyway` origin-expected status); `findStaleIds`/resume stay PENDING/FAILED only.
+  - Note: `linkedAnyway` (ProvisionUserUseCase.kt:294) and the returned result (:304) must be origin-aware; add a lost-response test for SELF.
 - [ ] 2.4 GREEN: `GymBrandingReader.findRegistrationTarget(code)` + JDBC impl; new `RegisterMemberUseCase` under `TenantContext(gymId, null, SYSTEM)`.
 - [ ] 2.5 RED/GREEN: uniform refusal for unknown code, flag off, gym inactive, gym expired (4 causes, identical response).
 - [ ] 2.6 RED/GREEN: `toString` redaction on `RegisterMemberCommand`; RLS check with `TwoGymSeeder`.
@@ -75,6 +76,7 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 - [ ] 4.1 RED: approve requires `membershipValidUntil`, sets `approved_at` in the same tx, no Clerk call; reject; version fence; same-transition idempotent 200 else 409; cache eviction via `UserChanged`.
 - [ ] 4.2 GREEN: `ApproveRegistrationUseCase`, `POST /users/{id}:approve` and `:reject` in `UserAdminController` (GYM_ADMIN only).
+  - Note: the approve statement must use `where status='AWAITING_APPROVAL' and origin='SELF'` plus the version fence.
 - [ ] 4.3 RED/GREEN: `UserLifecycleUseCase` delete of REJECTED and AWAITING (flip to REJECTED first); deactivate on either -> 409; REJECTED reserves username.
 - [ ] 4.4 RED: purge test: SELF AWAITING older than 14 days deleted locally then in Clerk; REJECTED not purged; Clerk failure logs `identity.registration.purge.orphan`.
 - [ ] 4.5 GREEN: `PurgeRegistrationsUseCase` + `RegistrationPurgeJob` (hourly, batch 50, SYSTEM).

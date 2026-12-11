@@ -65,8 +65,9 @@ class UserLifecycleUseCase(
                 events.publishEvent(UserChanged(id))
                 detail.copy(user = detail.user.copy(status = UserStatus.DISABLED, version = user.version + 1)) to user.clerkUserId
             }
-            UserStatus.PENDING, UserStatus.FAILED, UserStatus.AWAITING_APPROVAL, UserStatus.REJECTED ->
-                throw ManageUserException.Conflict("The user's provisioning is not finished")
+            UserStatus.PENDING, UserStatus.FAILED -> throw ManageUserException.Conflict("The user's provisioning is not finished")
+            UserStatus.AWAITING_APPROVAL, UserStatus.REJECTED ->
+                throw ManageUserException.Conflict("The user is a self-registration that is awaiting approval or was rejected")
         }
     }
 
@@ -108,8 +109,9 @@ class UserLifecycleUseCase(
                 if (!users.setStatus(id, UserStatus.DISABLED, user.version)) throw ManageUserException.Conflict("The user changed meanwhile; retry")
                 events.publishEvent(UserChanged(id))
             }
-            UserStatus.PENDING, UserStatus.FAILED, UserStatus.AWAITING_APPROVAL, UserStatus.REJECTED ->
-                throw ManageUserException.Conflict("The user's provisioning is not finished")
+            UserStatus.PENDING, UserStatus.FAILED -> throw ManageUserException.Conflict("The user's provisioning is not finished")
+            UserStatus.AWAITING_APPROVAL, UserStatus.REJECTED ->
+                throw ManageUserException.Conflict("The user is a self-registration that is awaiting approval or was rejected")
         }
         return user.clerkUserId
     }
