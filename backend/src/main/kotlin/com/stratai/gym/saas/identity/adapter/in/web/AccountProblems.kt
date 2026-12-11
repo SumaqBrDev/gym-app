@@ -4,6 +4,8 @@ import com.stratai.gym.saas.identity.adapter.`in`.security.ProblemResponses
 import com.stratai.gym.saas.identity.application.ManageUserException
 import com.stratai.gym.saas.identity.application.PasswordException
 import com.stratai.gym.saas.identity.application.ProvisioningException
+import com.stratai.gym.saas.identity.application.RegistrationRateLimitedException
+import com.stratai.gym.saas.identity.application.RegistrationUnavailableException
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -21,7 +23,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Details are fixed strings or messages the use cases wrote for callers: nothing of the request body (which can
  * hold a password) or of an exception is echoed back.
  */
-@RestControllerAdvice(assignableTypes = [UserController::class, MeController::class, PlatformUserController::class, UserAdminController::class, MemberAdminController::class])
+@RestControllerAdvice(assignableTypes = [UserController::class, MeController::class, PlatformUserController::class, UserAdminController::class, MemberAdminController::class, RegistrationController::class])
 class AccountProblems {
 
     @ExceptionHandler(
@@ -53,6 +55,23 @@ class AccountProblems {
     @ExceptionHandler(ProvisioningException.UsernameRejected::class)
     fun usernameRejected(failure: ProvisioningException.UsernameRejected) =
         problem(HttpStatus.UNPROCESSABLE_CONTENT, "USERNAME_REJECTED", "Username rejected", failure.message)
+
+    @ExceptionHandler(ProvisioningException.PasswordRejected::class)
+    fun registrationPasswordRejected() =
+        problem(HttpStatus.UNPROCESSABLE_CONTENT, "PASSWORD_REJECTED", "Password rejected", "The password was not accepted; choose another one")
+
+    /** One answer for every reason a gym does not take registrations, so a caller cannot tell them apart. */
+    @ExceptionHandler(RegistrationUnavailableException::class)
+    fun registrationUnavailable() = problem(HttpStatus.NOT_FOUND, "REGISTRATION_UNAVAILABLE", "Registration unavailable", "Registration is not available")
+
+    @ExceptionHandler(ProvisioningException.QueueFull::class)
+    fun registrationQueueFull() =
+        problem(HttpStatus.CONFLICT, "REGISTRATION_QUEUE_FULL", "Registration queue full", "The gym has too many registrations awaiting approval; try again later")
+
+    @ExceptionHandler(RegistrationRateLimitedException::class)
+    fun registrationRateLimited(failure: RegistrationRateLimitedException): ResponseEntity<ProblemDetail> =
+        problem(HttpStatus.TOO_MANY_REQUESTS, "REGISTRATION_RATE_LIMITED", "Too many registration attempts", failure.message)
+            .also { it.headers.set(HttpHeaders.RETRY_AFTER, failure.retryAfterSeconds.toString()) }
 
     @ExceptionHandler(ProvisioningException.IdempotencyKeyReused::class)
     fun keyReused() = problem(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "Idempotency key reused", "The key was used for a different request")

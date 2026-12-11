@@ -30,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate
 
 /** member-self-registration: Public registration request, Uniform registration refusal, Crashed registration never becomes active. */
 @ExtendWith(OutputCaptureExtension::class)
-@Import(TestcontainersConfiguration::class, ProvisionUserUseCaseTest.Fakes::class)
+@Import(TestcontainersConfiguration::class, ProvisionUserUseCaseTest.Fakes::class, GenerousRegistrationLimits::class)
 @SpringBootTest
 class RegisterMemberUseCaseTest @Autowired constructor(
     private val useCase: RegisterMemberUseCase,

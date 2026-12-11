@@ -162,11 +162,6 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         @Primary
         fun fakeIdentityProvider() = FakeIdentityProvider()
 
-        /** Generous limits: the suites share one context, and the real ones (100 an hour) would cut them off. The limits are tested on their own. */
-        @Bean
-        @Primary
-        fun registrationLimiter() = RegistrationLimiter(1_000_000, 1_000, 1_000, java.time.Duration.ofHours(1), com.github.benmanes.caffeine.cache.Ticker.systemTicker())
-
         @Bean
         fun events() = Events()
 
