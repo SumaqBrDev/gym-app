@@ -7,6 +7,8 @@ import com.stratai.gym.saas.core.network.session.SessionEvent
 import com.stratai.gym.saas.core.network.session.SessionEvents
 import com.stratai.gym.saas.core.network.session.SessionState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -105,6 +107,45 @@ class SessionManagerTest {
         assertEquals(AppSession.Ready(profile()), sessionManager.state.value)
         assertEquals(listOf("user-1" to "gym-1"), analytics.identified)
         assertEquals(SessionState.Active, events.state.value)
+        assertEquals(RecheckState.IDLE, sessionManager.recheckState.value)
+    }
+
+    @Test
+    fun `a pending member whose gym expired meanwhile lands on the gym block`() = runTest(UnconfinedTestDispatcher()) {
+        events.publish(SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL))
+        account.onMe = { events.publish(SessionEvent.Blocked(BlockReason.GYM_EXPIRED)) }
+        account.profile = null
+        val sessionManager = manager()
+
+        sessionManager.recheck()
+
+        assertEquals(AppSession.Blocked(BlockReason.GYM_EXPIRED), sessionManager.state.value)
+        assertEquals(RecheckState.STILL_BLOCKED, sessionManager.recheckState.value)
+    }
+
+    @Test
+    fun `a 403 published during a failed read shows the block without flashing a load error`() = runTest(UnconfinedTestDispatcher()) {
+        account.onMe = { events.publish(SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL)) }
+        account.profile = null
+        val seen = mutableListOf<AppSession>()
+        val sessionManager = SessionManager(auth, account, events, analytics, backgroundScope)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sessionManager.state.toList(seen) }
+
+        sessionManager.start()
+
+        assertEquals(AppSession.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL), sessionManager.state.value)
+        assertTrue(seen.none { it == AppSession.LoadFailed })
+    }
+
+    @Test
+    fun `a second check while one is running does not read me again`() = runTest(UnconfinedTestDispatcher()) {
+        events.publish(SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL))
+        val sessionManager = manager()
+        account.onMe = { sessionManager.recheck() }
+
+        sessionManager.recheck()
+
+        assertEquals(1, account.meCalls)
     }
 
     @Test
@@ -117,6 +158,7 @@ class SessionManagerTest {
         sessionManager.recheck()
 
         assertEquals(AppSession.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL), sessionManager.state.value)
+        assertEquals(RecheckState.STILL_BLOCKED, sessionManager.recheckState.value)
         assertEquals(emptyList<Pair<String, String?>>(), analytics.identified)
     }
 

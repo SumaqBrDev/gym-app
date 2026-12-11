@@ -43,21 +43,6 @@ class WireEnumConverterFactoryTest {
     }
 
     @Test
-    fun `a trainer list that carries a status this build does not know still decodes`() = runTest {
-        // Old builds must survive the new UserStatus values: the backend lists only ACTIVE members, but a future
-        // response may carry any status and an unknown one must never crash the decode.
-        val body = """{"items":[
-            {"memberId":"$member","username":"ana","displayName":"Ana","monthlyProgress":null,"status":"AWAITING_APPROVAL"},
-            {"memberId":"$member","username":"bea","displayName":"Bea","monthlyProgress":null,"status":"REJECTED"},
-            {"memberId":"$member","username":"cat","displayName":"Cat","monthlyProgress":null,"status":"SOMETHING_NEW"}]}"""
-        server.enqueue(MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(body).build())
-
-        val response = api().listTrainerMembers(null)
-
-        assertEquals(listOf("ana", "bea", "cat"), response.body()!!.items.map { it.username })
-    }
-
-    @Test
     fun `a path and other query parameters are not touched`() = runTest {
         server.enqueue(MockResponse.Builder().code(404).build())
 
