@@ -347,7 +347,7 @@ class ProgressEndpointsTest @Autowired constructor(
         assertEquals(listOf(ada.id, gym.member.id, bea.id).map { it.toString() }, items.map { it["memberId"].asString() })
         assertEquals(listOf("Ada", "Ana", "Bea"), items.map { it["displayName"].asString() })
         assertTrue(items.none { it.has("status") })
-        assertTrue(items.all { it["username"].asString().isNotBlank() &&(it["monthlyProgress"] == null || it["monthlyProgress"].isNull) })
+        assertTrue(items.all { it["username"].asString().isNotBlank() && (it["monthlyProgress"] == null || it["monthlyProgress"].isNull) })
         assertEquals(0, body(overview(seedUser(gym.id, "TRAINER")))["items"].size())
     }
 
