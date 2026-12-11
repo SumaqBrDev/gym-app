@@ -13,6 +13,7 @@
     <string name="sign_in_username">Usuario</string>
     <string name="sign_in_password">Contraseña</string>
     <string name="sign_in_submit">Iniciar sesión</string>
+    <string name="sign_in_submitting">Iniciando sesión...</string>
     <string name="sign_in_error_missing_fields">Ingresa el código del gimnasio y tu usuario.</string>
     <string name="sign_in_error_invalid">El código del gimnasio, el usuario o la contraseña no son correctos.</string>
     <string name="sign_in_error_too_many">Demasiados intentos. Espera unos minutos e inténtalo de nuevo.</string>
