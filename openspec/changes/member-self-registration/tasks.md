@@ -65,13 +65,13 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 3: Public endpoint
 
-- [ ] 3.1 RED: security tests: `/registrations` ignores a bad bearer token; every other route still requires auth.
-- [ ] 3.2 GREEN: `RegistrationSecurityConfig` (`@Order(1)`, permitAll, no oauth2ResourceServer); `RegistrationController`; `RegistrationRequest` (redacted `toString`).
-- [ ] 3.3 RED/GREEN: extract `FixedWindowLimiter<K>` from `PasswordChangeLimiter` (existing tests stay green); `RegistrationLimiter` with a fake Ticker; 429 + Retry-After.
-- [ ] 3.4 RED/GREEN: soft cap of 50 open SELF rows in `begin()` -> 409 `REGISTRATION_QUEUE_FULL`.
-- [ ] 3.5 RED/GREEN: Idempotency-Key replay returns 200 without password; fingerprint excludes password; FAILED resumes with current password; `IDEMPOTENCY_KEY_REUSED`.
-- [ ] 3.6 GREEN: `/registrations` in `AccountBodyLimitFilter` (4KB), `Cache-Control: no-store`; test no password in logs (OutputCapture).
-- [ ] 3.7 GREEN: OpenAPI `Registration` contract; regenerate clients.
+- [x] 3.1 RED: security tests: `/registrations` ignores a bad bearer token; every other route still requires auth.
+- [x] 3.2 GREEN: `RegistrationSecurityConfig` (`@Order(1)`, permitAll, no oauth2ResourceServer); `RegistrationController`; `RegistrationRequest` (redacted `toString`).
+- [x] 3.3 RED/GREEN: extract `FixedWindowLimiter<K>` from `PasswordChangeLimiter` (existing tests stay green); `RegistrationLimiter` with a fake Ticker; 429 + Retry-After.
+- [x] 3.4 RED/GREEN: soft cap of 50 open SELF rows in `begin()` -> 409 `REGISTRATION_QUEUE_FULL`.
+- [x] 3.5 RED/GREEN: Idempotency-Key replay returns 200 without password; fingerprint excludes password; FAILED resumes with current password; `IDEMPOTENCY_KEY_REUSED`.
+- [x] 3.6 GREEN: `/registrations` in `AccountBodyLimitFilter` (4KB), `Cache-Control: no-store`; test no password in logs (OutputCapture).
+- [x] 3.7 GREEN: OpenAPI `Registration` contract; regenerate clients.
   - Note: the controller validates username, displayName and password (8..128) before any lookup.
   - Note: document that a same-key retry while FAILED or a stale PENDING resumes with the retrier's password.
 
