@@ -18,6 +18,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Named
 import javax.inject.Singleton
 import java.util.concurrent.TimeUnit
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -32,8 +33,12 @@ import retrofit2.converter.scalars.ScalarsConverterFactory
 object NetworkModule {
     @Provides
     @Singleton
-    fun okHttpClient(tokenProvider: TokenProvider, sessionEvents: SessionEvents): OkHttpClient =
-        OkHttpClient.Builder().addInterceptor(SessionInterceptor(tokenProvider, sessionEvents)).build()
+    fun provideOkHttpClient(tokenProvider: TokenProvider, sessionEvents: SessionEvents, @Named("apiBaseUrl") baseUrl: String): OkHttpClient =
+        okHttpClient(tokenProvider, sessionEvents, baseUrl.toHttpUrl().encodedPath)
+
+    /** The client for an API served from [basePath] (the encoded path of the base URL); tests use the root default. */
+    fun okHttpClient(tokenProvider: TokenProvider, sessionEvents: SessionEvents, basePath: String = ""): OkHttpClient =
+        OkHttpClient.Builder().addInterceptor(SessionInterceptor(tokenProvider, sessionEvents, basePath = basePath)).build()
 
     @Provides
     @Singleton
@@ -61,6 +66,10 @@ object NetworkModule {
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(3, TimeUnit.MINUTES)
         .build()
+
+    /** The registration call with its answer left raw, so a success never depends on how the body decodes. */
+    @Provides
+    fun registrationService(apiClient: ApiClient): RegistrationService = apiClient.createService(RegistrationService::class.java)
 
     @Provides
     fun identityApi(apiClient: ApiClient): IdentityApi = apiClient.createService(IdentityApi::class.java)

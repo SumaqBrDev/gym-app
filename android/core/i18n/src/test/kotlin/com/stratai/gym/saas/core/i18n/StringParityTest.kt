@@ -40,4 +40,16 @@ class StringParityTest {
             }
         }
     }
+
+    private fun plurals(folder: String): Set<String> {
+        val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml")).getElementsByTagName("plurals")
+        return (0 until nodes.length).map { nodes.item(it).attributes.getNamedItem("name").nodeValue }.toSet()
+    }
+
+    @Test
+    fun `the three languages define the same plurals`() {
+        val default = plurals("values")
+        assertTrue(default.isNotEmpty())
+        folders.drop(1).forEach { assertEquals("plurals of $it", default, plurals(it)) }
+    }
 }

@@ -13,11 +13,45 @@
     <string name="sign_in_username">Usuário</string>
     <string name="sign_in_password">Senha</string>
     <string name="sign_in_submit">Entrar</string>
+    <string name="sign_in_submitting">Entrando...</string>
     <string name="sign_in_error_missing_fields">Informe o código da academia e o seu usuário.</string>
     <string name="sign_in_error_invalid">O código da academia, o usuário ou a senha não estão corretos.</string>
     <string name="sign_in_error_too_many">Muitas tentativas. Aguarde alguns minutos e tente novamente.</string>
     <string name="sign_in_error_contact_admin">Esta conta não pode entrar aqui. Fale com o administrador da sua academia.</string>
     <string name="sign_in_error_unavailable">Não foi possível acessar o serviço. Verifique sua conexão e tente novamente.</string>
+    <string name="sign_in_create_account">Criar conta</string>
+
+    <string name="register_title">Crie sua conta</string>
+    <string name="register_hint">Peça o código à sua academia. Um administrador da academia precisa aprovar sua conta antes de você usar o app.</string>
+    <string name="register_display_name">Nome</string>
+    <string name="register_submit">Criar conta</string>
+    <string name="register_submitting">Criando conta...</string>
+    <string name="register_back_to_sign_in">Já tenho uma conta</string>
+    <string name="register_error_missing_fields">Preencha todos os campos.</string>
+    <string name="register_error_username_format">O usuário deve ter de 3 a 30 caracteres: letras minúsculas, números e hífens, sem hífen no início nem no fim.</string>
+    <string name="register_error_display_name">O nome pode ter no máximo 100 caracteres e não pode conter caracteres de controle.</string>
+    <string name="register_error_password_length">A senha deve ter entre 8 e 128 caracteres.</string>
+    <string name="register_error_gym_unavailable">O cadastro não está disponível para este código de academia.</string>
+    <string name="register_error_username_taken">Esse usuário já está em uso. Escolha outro.</string>
+    <string name="register_error_queue_full">Esta academia tem solicitações pendentes demais no momento. Tente mais tarde ou fale com a academia.</string>
+    <string name="register_error_invalid">Confira os dados informados e tente novamente.</string>
+    <string name="register_error_password_rejected">Essa senha não é aceita. Escolha outra.</string>
+    <string name="register_error_username_rejected">Esse usuário não é aceito. Escolha outro.</string>
+    <string name="register_error_rate_limited">Muitas tentativas. Aguarde alguns minutos e tente novamente.</string>
+    <string name="register_error_changed">Algo mudou enquanto sua solicitação era enviada. Tente novamente.</string>
+    <string name="register_error_service_unavailable">O serviço não está disponível no momento. Tente mais tarde.</string>
+    <plurals name="register_error_rate_limited_wait">
+        <item quantity="one">Muitas tentativas. Tente novamente em cerca de %1$d minuto.</item>
+        <item quantity="many">Muitas tentativas. Tente novamente em cerca de %1$d de minutos.</item>
+        <item quantity="other">Muitas tentativas. Tente novamente em cerca de %1$d minutos.</item>
+    </plurals>
+    <plurals name="register_error_service_unavailable_wait">
+        <item quantity="one">O serviço não está disponível no momento. Tente novamente em cerca de %1$d minuto.</item>
+        <item quantity="many">O serviço não está disponível no momento. Tente novamente em cerca de %1$d de minutos.</item>
+        <item quantity="other">O serviço não está disponível no momento. Tente novamente em cerca de %1$d minutos.</item>
+    </plurals>
+    <string name="register_error_unavailable">Não foi possível acessar o serviço. Verifique sua conexão e tente novamente.</string>
+    <string name="register_error_sign_in_failed">Sua solicitação foi enviada, mas não foi possível entrar na sua conta. Tente novamente para continuar.</string>
 
     <string name="change_password_title">Escolha uma nova senha</string>
     <string name="change_password_hint">Você precisa trocar a senha antes de continuar. Depois, entre novamente.</string>

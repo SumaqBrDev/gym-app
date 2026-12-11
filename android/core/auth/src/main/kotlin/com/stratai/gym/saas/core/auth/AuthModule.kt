@@ -24,6 +24,9 @@ abstract class AuthModule {
     @Binds
     abstract fun accountApi(impl: RetrofitAccountApi): AccountApi
 
+    @Binds
+    abstract fun registrationApi(impl: RetrofitRegistrationApi): RegistrationApi
+
     companion object {
         @Provides
         @Singleton

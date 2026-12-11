@@ -6,6 +6,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.Interceptor
+import okhttp3.Request
 import okhttp3.Response
 
 /**
@@ -23,10 +24,12 @@ class SessionInterceptor(
     private val tokenProvider: TokenProvider,
     private val sessionEvents: SessionEvents,
     private val tokenTimeoutMillis: Long = DEFAULT_TOKEN_TIMEOUT_MILLIS,
+    /** Encoded path of the API base URL, without a trailing slash (empty when the API is served from the root). */
+    basePath: String = "",
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val token = currentToken()
+        val token = if (isPublicRegistration(chain.request())) null else currentToken()
         val request = if (token == null) {
             chain.request()
         } else {
@@ -39,6 +42,12 @@ class SessionInterceptor(
         }
         return response
     }
+
+    private val registrationPath = basePath.trimEnd('/') + "/registrations"
+
+    /** The registration call is public: it must work signed out, and no token may travel with it. Exact path only. */
+    private fun isPublicRegistration(request: Request): Boolean =
+        request.method == "POST" && request.url.encodedPath.trimEnd('/') == registrationPath
 
     private fun currentToken(): String? = try {
         runBlocking { withTimeout(tokenTimeoutMillis) { tokenProvider.token() } }

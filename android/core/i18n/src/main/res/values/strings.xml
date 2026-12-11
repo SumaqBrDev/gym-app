@@ -13,11 +13,43 @@
     <string name="sign_in_username">Username</string>
     <string name="sign_in_password">Password</string>
     <string name="sign_in_submit">Sign in</string>
+    <string name="sign_in_submitting">Signing in...</string>
     <string name="sign_in_error_missing_fields">Enter your gym code and username.</string>
     <string name="sign_in_error_invalid">The gym code, username or password is not correct.</string>
     <string name="sign_in_error_too_many">Too many attempts. Wait a few minutes and try again.</string>
     <string name="sign_in_error_contact_admin">This account cannot sign in here. Contact your gym administrator.</string>
     <string name="sign_in_error_unavailable">We could not reach the service. Check your connection and try again.</string>
+    <string name="sign_in_create_account">Create account</string>
+
+    <string name="register_title">Create your account</string>
+    <string name="register_hint">Ask your gym for its code. A gym administrator must approve your account before you can use the app.</string>
+    <string name="register_display_name">Name</string>
+    <string name="register_submit">Create account</string>
+    <string name="register_submitting">Creating account...</string>
+    <string name="register_back_to_sign_in">I already have an account</string>
+    <string name="register_error_missing_fields">Fill in every field.</string>
+    <string name="register_error_username_format">The username must have 3 to 30 characters: lowercase letters, numbers and hyphens, not starting or ending with a hyphen.</string>
+    <string name="register_error_display_name">The name must have at most 100 characters and no control characters.</string>
+    <string name="register_error_password_length">The password must have between 8 and 128 characters.</string>
+    <string name="register_error_gym_unavailable">Registration is not available for this gym code.</string>
+    <string name="register_error_username_taken">That username is already in use. Choose a different one.</string>
+    <string name="register_error_queue_full">This gym has too many pending requests right now. Try again later or contact the gym.</string>
+    <string name="register_error_invalid">Check the details you entered and try again.</string>
+    <string name="register_error_password_rejected">That password is not accepted. Choose a different one.</string>
+    <string name="register_error_username_rejected">That username is not accepted. Choose a different one.</string>
+    <string name="register_error_rate_limited">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="register_error_changed">Something changed while sending your request. Try again.</string>
+    <string name="register_error_service_unavailable">The service is not available right now. Try again later.</string>
+    <plurals name="register_error_rate_limited_wait">
+        <item quantity="one">Too many attempts. Try again in about %1$d minute.</item>
+        <item quantity="other">Too many attempts. Try again in about %1$d minutes.</item>
+    </plurals>
+    <plurals name="register_error_service_unavailable_wait">
+        <item quantity="one">The service is not available right now. Try again in about %1$d minute.</item>
+        <item quantity="other">The service is not available right now. Try again in about %1$d minutes.</item>
+    </plurals>
+    <string name="register_error_unavailable">We could not reach the service. Check your connection and try again.</string>
+    <string name="register_error_sign_in_failed">Your request was sent, but we could not sign you in. Try again to continue.</string>
 
     <string name="change_password_title">Choose a new password</string>
     <string name="change_password_hint">You must change your password before you continue. You will sign in again afterwards.</string>

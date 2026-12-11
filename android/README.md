@@ -85,3 +85,9 @@ real backend before turning it on.
 - The generated `ApiClient` references `HttpLoggingInterceptor`, so `okhttp-logging` must stay on the compile
   classpath even though `NetworkModule` never uses that default builder.
 - CI installs `platforms;android-37.2` and `build-tools;36.0.0` explicitly after `setup-android`.
+
+## Bundled fonts
+
+`:core:designsystem` bundles Barlow Condensed (SemiBold, Bold) and Lexend (variable, weight axis) under
+`core/designsystem/src/main/res/font`. Both are licensed under the SIL Open Font License 1.1; the license texts live in
+`core/designsystem/licenses/`. Barlow Condensed drives the display and headline roles, Lexend the title, body and label roles.
