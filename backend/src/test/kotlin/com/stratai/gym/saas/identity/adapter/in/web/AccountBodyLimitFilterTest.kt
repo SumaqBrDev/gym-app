@@ -29,7 +29,7 @@ class AccountBodyLimitFilterTest {
 
     @Test
     fun `a path parameter in the URI does not take an account path out of the cap`() {
-        listOf("/users", "/me/password", "/platform/gyms/3f2c/admins", "/users/3f2c/password-reset", "/platform/users/3f2c/password-reset").forEach { path ->
+        listOf("/users", "/me/password", "/registrations", "/platform/gyms/3f2c/admins", "/users/3f2c/password-reset", "/platform/users/3f2c/password-reset").forEach { path ->
             assertFailsWith<IOException>(path) { bytesReadThrough(post(servletPath = path, requestUri = "$path;jsessionid=1")) }
         }
     }

@@ -34,6 +34,12 @@ sealed interface PasswordSource {
         /** A data class would print the password; nothing that logs a command may ever see it. */
         override fun toString() = "Supplied(redacted)"
     }
+
+    /**
+     * No password was sent. That is enough to replay a registration that already settled (the caller lost the response);
+     * a request that would have to create the account is refused as an unavailable registration (the same answer as an unknown gym), and one that would resume it as invalid, before either changes anything.
+     */
+    data object Absent : PasswordSource
 }
 
 /** Everything needed to create one account; who may ask for it is decided by the caller (adapter). */
@@ -82,6 +88,9 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
     class IdempotencyKeyReused : ProvisioningException("Idempotency key was used for a different request")
 
     class GymNotFound : ProvisioningException("Gym not found")
+
+    /** The gym already has 50 open self-registrations; nothing was written. A soft cap: concurrent requests can overshoot it slightly. */
+    class QueueFull : ProvisioningException("The gym has too many registrations awaiting approval")
 
     /** The caller may not create this kind of account. */
     class NotAllowed : ProvisioningException("Not allowed to create this account")
@@ -194,7 +203,7 @@ class ProvisionUserUseCase(
      * key can never replay or collide with an admin's.
      */
     fun register(command: ProvisionUserCommand): ProvisionResult {
-        if (command.origin != UserOrigin.SELF || command.passwordSource !is PasswordSource.Supplied || command.role != Role.MEMBER) {
+        if (command.origin != UserOrigin.SELF || command.passwordSource == PasswordSource.Generated || command.role != Role.MEMBER) {
             throw ProvisioningException.NotAllowed()
         }
         requireValidKey(command.idempotencyKey, MAX_KEY_LENGTH - REGISTRATION_KEY_PREFIX.length)
@@ -232,6 +241,12 @@ class ProvisionUserUseCase(
         val id = UserId(UUID.randomUUID())
         val earlier = keys.claim(command.gymId, command.idempotencyKey, fingerprint(command), id)
         if (earlier == null) {
+            // Both refusals roll the claim back: a refused request leaves nothing behind, not even its key. A key nobody
+            // claimed answers as the gym refusals do (a replay of nothing), so a password-less probe learns nothing about the gym.
+            if (command.passwordSource == PasswordSource.Absent) throw RegistrationUnavailableException()
+            if (command.origin == UserOrigin.SELF && users.countOpenSelfRegistrations(command.gymId) >= SELF_REGISTRATION_CAP) {
+                throw ProvisioningException.QueueFull()
+            }
             try {
                 users.insertPending(id, command.gymId, command.role, command.username, command.displayName, command.membershipValidUntil, command.origin)
             } catch (e: DuplicateUsernameException) {
@@ -244,6 +259,8 @@ class ProvisionUserUseCase(
         // of them take the user over. Everyone else sees what the winner left and replays it.
         val user = checkNotNull(users.findByIdForUpdate(earlier.userId)) { "Idempotency key points at a missing user" }
         if (!users.resume(user.id, pendingTimeout)) return Start.Existing(user)
+        // Taking the account over needs a password: refusing here rolls the takeover back, the row stays as it was.
+        if (command.passwordSource == PasswordSource.Absent) throw ProvisioningException.Invalid(PASSWORD_REQUIRED)
         events.publishEvent(UserChanged(user.id))
         // Re-read so the fence is the version this takeover produced; an older request still holds a smaller one.
         return Start.Register(checkNotNull(users.findById(user.id)), gym.code)
@@ -275,6 +292,8 @@ class ProvisionUserUseCase(
             val password = when (source) {
                 PasswordSource.Generated -> passwords.generate()
                 is PasswordSource.Supplied -> source.value
+                // begin() refuses every request that would get here without a password.
+                PasswordSource.Absent -> error("A registration without a password cannot create an account")
             }
             val result = try {
                 identity.createUser(clerkUsername, password, user.id)
@@ -418,6 +437,11 @@ class ProvisionUserUseCase(
 
     private companion object {
         const val MAX_ATTEMPTS = 3
+
+        /** Open self-registrations a gym accepts before refusing more (design D10). */
+        const val SELF_REGISTRATION_CAP = 50L
+
+        const val PASSWORD_REQUIRED = "A password is required"
 
         /** Mirrors the `idempotency_key_length` check of the table. */
         const val MAX_KEY_LENGTH = 255

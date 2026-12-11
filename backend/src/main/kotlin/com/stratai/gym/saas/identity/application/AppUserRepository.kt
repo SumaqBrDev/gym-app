@@ -122,6 +122,12 @@ interface AppUserRepository {
      */
     fun findStaleIds(staleAfter: Duration, limit: Int): List<UserId>
 
+    /**
+     * How many self-registrations of [gymId] are still open: AWAITING_APPROVAL, or PENDING/FAILED on their way there.
+     * A REJECTED one is closed and does not count.
+     */
+    fun countOpenSelfRegistrations(gymId: GymId): Long
+
     /** Clears the assigned trainer of every member of [gymId] assigned to [trainerId]; returns how many members were unassigned. */
     fun unassignMembers(trainerId: UserId, gymId: GymId): Int
 

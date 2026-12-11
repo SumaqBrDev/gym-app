@@ -158,6 +158,13 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
             id.value,
         ).firstOrNull()
 
+    override fun countOpenSelfRegistrations(gymId: GymId): Long = checkNotNull(
+        jdbc.queryForObject(
+            "select count(*) from app_user where gym_id = ? and origin = 'SELF' and status in ('AWAITING_APPROVAL', 'PENDING', 'FAILED')",
+            Long::class.java, gymId.value,
+        ),
+    )
+
     override fun resume(id: UserId, staleAfter: Duration): Boolean =
         jdbc.update(
             "update app_user set status = 'PENDING', updated_at = now(), version = version + 1 where id = ? " +

@@ -14,12 +14,17 @@ import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
-/** What a prospective member sends to register. The password only travels to the identity provider. */
+/**
+ * What a prospective member sends to register. The password only travels to the identity provider. It may be left out
+ * to replay a registration that already settled (a lost response); any request that has to create the account needs it.
+ * Retrying the same key while the earlier attempt is FAILED, or PENDING and stale, resumes it with the password of the
+ * retry, not the first one.
+ */
 data class RegisterMemberCommand(
     val gymCode: String,
     val username: String,
     val displayName: String,
-    val password: String,
+    val password: String?,
     val idempotencyKey: String,
 ) {
     /** A data class would print the password; nothing that logs a command may ever see it. */
@@ -56,12 +61,19 @@ class RegisterMemberUseCase(
     private val provisioning: ProvisionUserUseCase,
     private val tx: TransactionTemplate,
     private val clock: Clock,
+    private val limiter: RegistrationLimiter,
 ) {
     fun register(command: RegisterMemberCommand): RegistrationResult {
         // Input that needs no gym is checked first, so an invalid request gets the same answer whatever the gym is:
         // validation errors must not become a way to tell which gyms exist or accept registrations.
         requireValidInput(command)
-        val target = findTarget(command.gymCode)
+        val code = command.gymCode.trim().lowercase()
+        // Both limits are counted before the lookup, so an unknown code costs the same as a real one and the limiter
+        // cannot be used to tell them apart. Malformed codes share one counter so they cannot fill the tracked keys.
+        val wellFormed = GYM_CODE_FORMAT.matches(code)
+        limiter.acquireForCode(if (wellFormed) code else MALFORMED_CODE_KEY)
+        if (wellFormed) limiter.acquireForUsername(code, command.username.trim().lowercase())
+        val target = findTarget(code)
         if (target == null || !target.selfRegistrationEnabled || !target.active) throw RegistrationUnavailableException()
         val today = LocalDate.now(clock.withZone(ZoneId.of(target.timezone)))
         if (today > target.validUntil) throw RegistrationUnavailableException()
@@ -73,7 +85,7 @@ class RegisterMemberUseCase(
             membershipValidUntil = today,
             idempotencyKey = command.idempotencyKey,
             origin = UserOrigin.SELF,
-            passwordSource = PasswordSource.Supplied(command.password),
+            passwordSource = command.password?.let { PasswordSource.Supplied(it) } ?: PasswordSource.Absent,
         )
         val result = TenantContextHolder.with(TenantContext(target.gymId, null, Role.SYSTEM)) { provisioning.register(provision) }
         return when (result) {
@@ -83,8 +95,7 @@ class RegisterMemberUseCase(
     }
 
     /** The gym a code points at, looked up as `SYSTEM`; a malformed code is just an unknown one. */
-    private fun findTarget(rawCode: String): RegistrationTarget? {
-        val code = rawCode.trim().lowercase()
+    private fun findTarget(code: String): RegistrationTarget? {
         if (!GYM_CODE_FORMAT.matches(code)) return null
         return TenantContextHolder.with(SYSTEM_CONTEXT) { tx.execute { gyms.findRegistrationTarget(code) } }
     }
@@ -93,8 +104,17 @@ class RegisterMemberUseCase(
         if (!USERNAME_FORMAT.matches(command.username.trim().lowercase())) {
             throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or hyphens, not starting or ending with a hyphen")
         }
-        if (command.displayName.isBlank()) throw ProvisioningException.Invalid("A display name is required")
-        if (command.password.length !in PASSWORD_LENGTH) {
+        val displayName = command.displayName.trim()
+        if (displayName.isEmpty()) throw ProvisioningException.Invalid("A display name is required")
+        if (displayName.length > DISPLAY_NAME_MAX_LENGTH || displayName.any { it.isISOControl() }) {
+            throw ProvisioningException.Invalid("The display name must have at most $DISPLAY_NAME_MAX_LENGTH characters and no control characters")
+        }
+        // The key is judged here too: a bad one is refused the same way whatever the gym, not after its lookup.
+        if (command.idempotencyKey.length !in 1..MAX_KEY_LENGTH || !command.idempotencyKey.all { it in '!'..'~' }) {
+            throw ProvisioningException.Invalid("The idempotency key must have 1 to $MAX_KEY_LENGTH printable ASCII characters without spaces")
+        }
+        // A missing password is not judged here: it is fine for a replay, and the saga refuses it where it would matter.
+        if (command.password != null && command.password.length !in PASSWORD_LENGTH) {
             throw ProvisioningException.Invalid("The password must have ${PASSWORD_LENGTH.first} to ${PASSWORD_LENGTH.last} characters")
         }
     }
@@ -103,5 +123,10 @@ class RegisterMemberUseCase(
         /** Mirrors the `gym_code_format` check of the table. */
         val GYM_CODE_FORMAT = Regex("^[a-z0-9]{3,20}$")
         val PASSWORD_LENGTH = 8..128
+        const val DISPLAY_NAME_MAX_LENGTH = 100
+        const val MALFORMED_CODE_KEY = "!malformed"
+
+        /** What the 255 characters of the stored key leave once the saga prefixes it with `registration:` (13 characters). */
+        const val MAX_KEY_LENGTH = 255 - 13
     }
 }

@@ -30,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate
 
 /** member-self-registration: Public registration request, Uniform registration refusal, Crashed registration never becomes active. */
 @ExtendWith(OutputCaptureExtension::class)
-@Import(TestcontainersConfiguration::class, ProvisionUserUseCaseTest.Fakes::class)
+@Import(TestcontainersConfiguration::class, ProvisionUserUseCaseTest.Fakes::class, GenerousRegistrationLimits::class)
 @SpringBootTest
 class RegisterMemberUseCaseTest @Autowired constructor(
     private val useCase: RegisterMemberUseCase,
@@ -62,7 +62,7 @@ class RegisterMemberUseCaseTest @Autowired constructor(
         return GymId(checkNotNull(id)) to code
     }
 
-    private fun command(code: String, username: String = "ana", key: String = UUID.randomUUID().toString(), password: String = "my-own-passphrase") =
+    private fun command(code: String, username: String = "ana", key: String = UUID.randomUUID().toString(), password: String? = "my-own-passphrase") =
         RegisterMemberCommand(gymCode = code, username = username, displayName = "Ana Silva", password = password, idempotencyKey = key)
 
     private fun rows(gym: GymId): List<Map<String, Any?>> =
@@ -199,6 +199,159 @@ class RegisterMemberUseCaseTest @Autowired constructor(
             assertEquals(unknown.message, available.message)
         }
         assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `a replay of a settled registration succeeds without the password`() {
+        val (gym, code) = seedGym()
+        val key = UUID.randomUUID().toString()
+        val first = assertIs<RegistrationResult.Registered>(useCase.register(command(code, key = key)))
+
+        val replay = assertIs<RegistrationResult.Replayed>(useCase.register(command(code, key = key, password = null)))
+
+        assertEquals(first.user.id, replay.user.id)
+        assertEquals(UserStatus.AWAITING_APPROVAL, replay.user.status)
+        assertEquals(1, clerk.created.size)
+        assertEquals(1, rows(gym).size)
+    }
+
+    @Test
+    fun `a replay of a settled registration ignores the password it sends`() {
+        val (_, code) = seedGym()
+        val key = UUID.randomUUID().toString()
+        useCase.register(command(code, key = key))
+
+        assertIs<RegistrationResult.Replayed>(useCase.register(command(code, key = key, password = "another-passphrase")))
+
+        assertEquals(1, clerk.created.size)
+    }
+
+    @Test
+    fun `a first request without a password is refused like an unavailable gym and leaves neither a row nor the claimed key`() {
+        val (gym, code) = seedGym()
+        val key = UUID.randomUUID().toString()
+
+        assertFailsWith<RegistrationUnavailableException> { useCase.register(command(code, key = key, password = null)) }
+
+        assertTrue(rows(gym).isEmpty())
+        assertTrue(clerk.created.isEmpty())
+        assertIs<RegistrationResult.Registered>(useCase.register(command(code, key = key)))
+    }
+
+    @Test
+    fun `an unclaimed key without a password gets the answer of an unknown gym, for a real gym and a missing one`() {
+        val (_, code) = seedGym()
+
+        val real = assertFailsWith<RegistrationUnavailableException> { useCase.register(command(code, password = null)) }
+        val unknown = assertFailsWith<RegistrationUnavailableException> { useCase.register(command("nosuchgym", password = null)) }
+
+        assertEquals(real.message, unknown.message)
+    }
+
+    @Test
+    fun `a bad idempotency key, an overlong or control character display name are invalid whatever the gym`() {
+        val (_, code) = seedGym()
+        val bad = listOf<(String) -> RegisterMemberCommand>(
+            { c -> command(c, key = "") },
+            { c -> command(c, key = "has space") },
+            { c -> command(c, key = "k".repeat(243)) },
+            { c -> command(c).copy(displayName = "a".repeat(101)) },
+            { c -> command(c).copy(displayName = "Ana\u0007") },
+        )
+
+        bad.forEach { build ->
+            val unknown = assertFailsWith<ProvisioningException.Invalid> { useCase.register(build("nosuchgym")) }
+            val real = assertFailsWith<ProvisioningException.Invalid> { useCase.register(build(code)) }
+            assertEquals(unknown.message, real.message)
+        }
+        assertIs<RegistrationResult.Registered>(useCase.register(command(code, key = "k".repeat(242))))
+    }
+
+    @Test
+    fun `a failed registration resumes with the password of the retry`() {
+        val (gym, code) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.down = true
+        assertFailsWith<ProvisioningException.Unavailable> { useCase.register(command(code, key = key, password = "first-passphrase")) }
+        assertEquals("FAILED", rows(gym).single()["status"])
+        clerk.down = false
+
+        val retry = assertIs<RegistrationResult.Registered>(useCase.register(command(code, key = key, password = "second-passphrase")))
+
+        assertEquals(UserStatus.AWAITING_APPROVAL, retry.user.status)
+        assertEquals("second-passphrase", clerk.created.last().second)
+        assertEquals(1, rows(gym).size)
+    }
+
+    @Test
+    fun `a failed registration cannot be resumed without a password and stays failed`() {
+        val (gym, code) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.down = true
+        assertFailsWith<ProvisioningException.Unavailable> { useCase.register(command(code, key = key)) }
+        clerk.down = false
+
+        assertFailsWith<ProvisioningException.Invalid> { useCase.register(command(code, key = key, password = null)) }
+
+        assertEquals("FAILED", rows(gym).single()["status"])
+        assertEquals(1, clerk.created.size)
+    }
+
+    @Test
+    fun `the same key with another username is refused as a different request`() {
+        val (gym, code) = seedGym()
+        val key = UUID.randomUUID().toString()
+        useCase.register(command(code, username = "ana", key = key))
+
+        assertFailsWith<ProvisioningException.IdempotencyKeyReused> { useCase.register(command(code, username = "bob", key = key, password = null)) }
+
+        assertEquals(1, rows(gym).size)
+    }
+
+    @Test
+    fun `a gym at its cap of open registrations refuses the next one and frees up when one closes`() {
+        val (gym, code) = seedGym()
+        repeat(50) { seedSelfRow(gym, "open$it", if (it % 2 == 0) "AWAITING_APPROVAL" else "FAILED") }
+
+        assertFailsWith<ProvisioningException.QueueFull> { useCase.register(command(code, username = "latecomer")) }
+        assertTrue(clerk.created.isEmpty())
+        assertEquals(50, rows(gym).size)
+
+        asSystem { jdbc.update("update app_user set status = 'REJECTED' where gym_id = ? and username = 'open0'", gym.value) }
+        assertIs<RegistrationResult.Registered>(useCase.register(command(code, username = "latecomer")))
+    }
+
+    @Test
+    fun `rejected and admin created rows do not count toward the cap`() {
+        val (gym, code) = seedGym()
+        repeat(49) { seedSelfRow(gym, "open$it", "AWAITING_APPROVAL") }
+        repeat(5) { seedSelfRow(gym, "rejected$it", "REJECTED") }
+        asSystem {
+            jdbc.update("insert into app_user (gym_id, username, display_name, role, status, must_change_password, origin) values (?, 'admin1', 'Admin', 'TRAINER', 'ACTIVE', false, 'ADMIN')", gym.value)
+        }
+
+        assertIs<RegistrationResult.Registered>(useCase.register(command(code, username = "fiftieth")))
+    }
+
+    @Test
+    fun `a replay is not blocked by a full queue`() {
+        val (gym, code) = seedGym()
+        val key = UUID.randomUUID().toString()
+        useCase.register(command(code, username = "early", key = key))
+        repeat(49) { seedSelfRow(gym, "open$it", "AWAITING_APPROVAL") }
+
+        assertIs<RegistrationResult.Replayed>(useCase.register(command(code, username = "early", key = key, password = null)))
+    }
+
+    private fun seedSelfRow(gym: GymId, username: String, status: String) {
+        asSystem {
+            val id = jdbc.queryForObject(
+                "insert into app_user (gym_id, username, display_name, role, status, must_change_password, origin, clerk_user_id, approved_at) " +
+                    "values (?, ?, 'Seed', 'MEMBER', ?, false, 'SELF', ?, null) returning id",
+                UUID::class.java, gym.value, username, status, if (status == "AWAITING_APPROVAL") "user_${UUID.randomUUID()}" else null,
+            )
+            jdbc.update("insert into member_profile (user_id, gym_id, membership_valid_until) values (?, ?, current_date)", id, gym.value)
+        }
     }
 
     @Test
