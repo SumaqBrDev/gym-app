@@ -8,9 +8,11 @@ import com.stratai.gym.saas.catalog.application.ExerciseFilter
 import com.stratai.gym.saas.catalog.application.GlobalExerciseCommand
 import com.stratai.gym.saas.identity.application.ManageUserException
 import com.stratai.gym.saas.identity.application.PasswordException
+import com.stratai.gym.saas.identity.application.PasswordSource
 import com.stratai.gym.saas.identity.application.ProvisionResult
 import com.stratai.gym.saas.identity.application.ProvisionUserCommand
 import com.stratai.gym.saas.identity.application.ProvisioningException
+import com.stratai.gym.saas.identity.domain.UserOrigin
 import com.stratai.gym.saas.media.api.MediaPurpose
 import com.stratai.gym.saas.media.application.MediaException
 import com.stratai.gym.saas.programs.application.ProgramException
@@ -43,6 +45,21 @@ object IsolationRegistry {
         "createUser" to IsolationCase.Covered { gyms ->
             outcomeOf(expectedRefusal = ProvisioningException.GymMismatch::class.java, leak = "created a user in another gym") {
                 TenantContextHolder.with(gyms.adminA) { gyms.probes.identity.provision.provision(command(gyms.b.gymId!!, "someone")) }
+            }
+        },
+        // Public and caller-less: the request is bound to the gym its code names (as SYSTEM), so the saga must refuse a
+        // command for any other gym before it writes anything.
+        "registerMember" to IsolationCase.Covered { gyms ->
+            outcomeOf(expectedRefusal = ProvisioningException.GymMismatch::class.java, leak = "registered a member in gym B while bound to gym A") {
+                TenantContextHolder.with(TenantContext(gyms.a.gymId, null, Role.SYSTEM)) {
+                    gyms.probes.identity.provision.register(
+                        command(gyms.b.gymId!!, "someone").copy(
+                            role = Role.MEMBER,
+                            origin = UserOrigin.SELF,
+                            passwordSource = PasswordSource.Supplied("a-long-enough-passphrase"),
+                        ),
+                    )
+                }
             }
         },
         "resetUserPassword" to IsolationCase.Covered { gyms ->
