@@ -21,8 +21,8 @@ import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.UserId
 import com.stratai.gym.saas.shared.probe.TenantProbe
 import com.stratai.gym.saas.shared.probe.TenantProbeRepository
-import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.GetOwnGymUseCase
+import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.tenancy.application.ViewPlatformDashboardUseCase
 import com.stratai.gym.saas.body.application.AddPhotoUseCase

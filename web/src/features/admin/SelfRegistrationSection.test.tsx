@@ -74,4 +74,12 @@ describe("SelfRegistrationSection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access to this resource.");
     expect(screen.getByRole("checkbox", { name: "Allow members to register with the gym code" })).not.toBeChecked();
   });
+
+  it("shows an error and no switch when the setting cannot be loaded", async () => {
+    server.use(http.get(`${BASE}/gym`, () => HttpResponse.json({ type: "about:blank", title: "x", status: 403, code: "FORBIDDEN" }, { status: 403, headers: { "Content-Type": "application/problem+json" } })));
+    await renderWithProviders(<SelfRegistrationSection />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access to this resource.");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
 });

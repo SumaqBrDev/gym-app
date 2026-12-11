@@ -21,8 +21,8 @@ import com.stratai.gym.saas.media.application.CompleteMediaUploadUseCase
 import com.stratai.gym.saas.media.application.RequestMediaUploadUseCase
 import com.stratai.gym.saas.shared.TenantContextHolder
 import com.stratai.gym.saas.shared.probe.TenantProbeRepository
-import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.GetOwnGymUseCase
+import com.stratai.gym.saas.tenancy.application.ManageGymsUseCase
 import com.stratai.gym.saas.tenancy.application.UpdateOwnGymUseCase
 import com.stratai.gym.saas.programs.application.ChooseActiveProgramUseCase
 import com.stratai.gym.saas.programs.application.ManageProgramsUseCase
