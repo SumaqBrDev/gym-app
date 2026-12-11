@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -104,18 +105,21 @@ private fun MessageScreen(title: Int, body: Int, action: Int?, onAction: () -> U
 fun SignInScreen(viewModel: SignInViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val noAutofix = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
+    val errorText = state.error?.let { stringResource(it.message()) }
     AuthColumn {
         Text(stringResource(R.string.sign_in_title), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
         GymTextField(
             value = state.gymCode, onValueChange = viewModel::onGymCodeChange, label = stringResource(R.string.sign_in_gym_code),
+            enabled = !state.loading, isError = errorText != null, errorMessage = errorText,
             keyboardOptions = noAutofix.copy(imeAction = ImeAction.Next),
         )
         GymTextField(
             value = state.username, onValueChange = viewModel::onUsernameChange, label = stringResource(R.string.sign_in_username),
+            enabled = !state.loading, isError = errorText != null, errorMessage = errorText,
             keyboardOptions = noAutofix.copy(imeAction = ImeAction.Next),
         )
-        PasswordField(state.password, viewModel::onPasswordChange, R.string.sign_in_password, ImeAction.Done, viewModel::submit)
-        state.error?.let { ErrorText(stringResource(it.message())) }
+        PasswordField(state.password, viewModel::onPasswordChange, R.string.sign_in_password, ImeAction.Done, viewModel::submit, enabled = !state.loading, errorText = errorText)
+        errorText?.let { ErrorText(it) }
         GymButton(
             text = stringResource(R.string.sign_in_submit), onClick = viewModel::submit, loading = state.loading,
             loadingText = stringResource(R.string.sign_in_submitting),
@@ -127,7 +131,7 @@ fun SignInScreen(viewModel: SignInViewModel = viewModel()) {
 @Composable
 private fun AuthColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         Arrangement.Center,
         Alignment.CenterHorizontally,
     ) {
@@ -146,13 +150,14 @@ private fun SignInError.message(): Int = when (this) {
 @Composable
 fun ChangePasswordScreen(viewModel: ChangePasswordViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val errorText = state.error?.let { stringResource(it.message()) }
     AuthColumn {
         Text(stringResource(R.string.change_password_title), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
         Text(stringResource(R.string.change_password_hint), style = MaterialTheme.typography.bodyMedium)
-        PasswordField(state.current, viewModel::onCurrentChange, R.string.change_password_current, ImeAction.Next)
-        PasswordField(state.new, viewModel::onNewChange, R.string.change_password_new, ImeAction.Next, newPassword = true)
-        PasswordField(state.confirm, viewModel::onConfirmChange, R.string.change_password_confirm, ImeAction.Done, viewModel::submit, newPassword = true)
-        state.error?.let { ErrorText(stringResource(it.message())) }
+        PasswordField(state.current, viewModel::onCurrentChange, R.string.change_password_current, ImeAction.Next, enabled = !state.loading, errorText = errorText)
+        PasswordField(state.new, viewModel::onNewChange, R.string.change_password_new, ImeAction.Next, enabled = !state.loading, errorText = errorText, newPassword = true)
+        PasswordField(state.confirm, viewModel::onConfirmChange, R.string.change_password_confirm, ImeAction.Done, viewModel::submit, enabled = !state.loading, errorText = errorText, newPassword = true)
+        errorText?.let { ErrorText(it) }
         GymButton(text = stringResource(R.string.change_password_submit), onClick = viewModel::submit, loading = state.loading)
     }
 }
@@ -183,11 +188,14 @@ private fun PasswordField(
     label: Int,
     imeAction: ImeAction,
     onDone: () -> Unit = {},
+    enabled: Boolean = true,
+    errorText: String? = null,
     newPassword: Boolean = false,
 ) {
     GymTextField(
         value = value, onValueChange = onChange, label = stringResource(label),
-        modifier = Modifier.semantics { contentType = if (newPassword) ContentType.NewPassword else ContentType.Password },
+        enabled = enabled, isError = errorText != null, errorMessage = errorText,
+        fieldModifier = Modifier.semantics { contentType = if (newPassword) ContentType.NewPassword else ContentType.Password },
         isPassword = true,
         showPasswordLabel = stringResource(R.string.password_show),
         hidePasswordLabel = stringResource(R.string.password_hide),
