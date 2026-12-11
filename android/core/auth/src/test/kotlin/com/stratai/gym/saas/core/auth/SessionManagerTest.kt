@@ -87,6 +87,40 @@ class SessionManagerTest {
     }
 
     @Test
+    fun `a pending account is blocked and never identified in analytics`() = runTest(UnconfinedTestDispatcher()) {
+        events.publish(SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL))
+
+        assertEquals(AppSession.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL), manager().state.value)
+        assertEquals(emptyList<Pair<String, String?>>(), analytics.identified)
+    }
+
+    @Test
+    fun `recheck clears the block and reads me again so an approved member gets in`() = runTest(UnconfinedTestDispatcher()) {
+        events.publish(SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL))
+        val sessionManager = manager()
+        assertEquals(AppSession.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL), sessionManager.state.value)
+
+        sessionManager.recheck()
+
+        assertEquals(AppSession.Ready(profile()), sessionManager.state.value)
+        assertEquals(listOf("user-1" to "gym-1"), analytics.identified)
+        assertEquals(SessionState.Active, events.state.value)
+    }
+
+    @Test
+    fun `recheck of a member who is still pending returns to the pending screen`() = runTest(UnconfinedTestDispatcher()) {
+        events.publish(SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL))
+        account.onMe = { events.publish(SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL)) }
+        account.profile = null
+        val sessionManager = manager()
+
+        sessionManager.recheck()
+
+        assertEquals(AppSession.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL), sessionManager.state.value)
+        assertEquals(emptyList<Pair<String, String?>>(), analytics.identified)
+    }
+
+    @Test
     fun `the password change required signal routes to change password`() = runTest(UnconfinedTestDispatcher()) {
         events.publish(SessionEvent.PasswordChangeRequired)
 

@@ -78,6 +78,15 @@ class SessionManager @Inject constructor(
         reload.update { it + 1 }
     }
 
+    /**
+     * Lets a blocked member (e.g. awaiting approval) try again: clears the stored block and reads `/me` once more.
+     * If the account is still blocked the API answers 403 again and the same screen returns.
+     */
+    fun recheck() {
+        // Clearing a stored block already re-runs the load; only an unblocked session needs the explicit reload.
+        if (events.state.value == SessionState.Active) reload.update { it + 1 } else events.reset()
+    }
+
     /** Reads `/me` again, e.g. after the member chose another program. A failed read keeps what the session already knows. */
     fun refreshProfile() = reload.update { it + 1 }
 

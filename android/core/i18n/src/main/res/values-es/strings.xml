@@ -71,6 +71,11 @@
     <string name="blocked_gym_inactive">La cuenta de tu gimnasio no está activa. Contacta al administrador de tu gimnasio.</string>
     <string name="blocked_gym_expired">La suscripción de tu gimnasio ha vencido. Contacta al administrador de tu gimnasio.</string>
     <string name="blocked_user_disabled">Tu cuenta ha sido deshabilitada. Contacta al administrador de tu gimnasio.</string>
+    <string name="pending_title">Esperando aprobación</string>
+    <string name="pending_body">Tu gimnasio todavía tiene que aprobar tu cuenta. Vuelve más tarde y comprueba de nuevo.</string>
+    <string name="pending_check_again">Comprobar de nuevo</string>
+    <string name="rejected_title">Solicitud rechazada</string>
+    <string name="rejected_body">Tu gimnasio rechazó la solicitud de tu cuenta. Contacta a tu gimnasio si crees que es un error.</string>
 
     <string name="web_only_title">Usa el panel web</string>
     <string name="web_only_body">Los administradores gestionan el gimnasio desde el panel web. Esta aplicación es para socios y entrenadores.</string>

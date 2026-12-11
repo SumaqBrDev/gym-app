@@ -70,6 +70,8 @@ class SessionInterceptor(
             "GYM_INACTIVE" -> SessionEvent.Blocked(BlockReason.GYM_INACTIVE)
             "GYM_EXPIRED" -> SessionEvent.Blocked(BlockReason.GYM_EXPIRED)
             "USER_DISABLED" -> SessionEvent.Blocked(BlockReason.USER_DISABLED)
+            "ACCOUNT_PENDING_APPROVAL" -> SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL)
+            "ACCOUNT_REJECTED" -> SessionEvent.Blocked(BlockReason.ACCOUNT_REJECTED)
             "PASSWORD_CHANGE_REQUIRED" -> SessionEvent.PasswordChangeRequired
             "MEMBERSHIP_EXPIRED" -> SessionEvent.MembershipExpired
             else -> null

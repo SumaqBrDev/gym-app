@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
                         session = session,
                         onSignOut = { lifecycleScope.launch { sessionManager.signOut() } },
                         onRetry = sessionManager::retry,
+                        onRecheck = sessionManager::recheck,
                     )
                 }
             }

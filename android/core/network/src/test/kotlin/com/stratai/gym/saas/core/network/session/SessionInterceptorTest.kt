@@ -138,6 +138,8 @@ class SessionInterceptorTest {
             "GYM_INACTIVE" to SessionEvent.Blocked(BlockReason.GYM_INACTIVE),
             "GYM_EXPIRED" to SessionEvent.Blocked(BlockReason.GYM_EXPIRED),
             "USER_DISABLED" to SessionEvent.Blocked(BlockReason.USER_DISABLED),
+            "ACCOUNT_PENDING_APPROVAL" to SessionEvent.Blocked(BlockReason.ACCOUNT_PENDING_APPROVAL),
+            "ACCOUNT_REJECTED" to SessionEvent.Blocked(BlockReason.ACCOUNT_REJECTED),
             "PASSWORD_CHANGE_REQUIRED" to SessionEvent.PasswordChangeRequired,
             "MEMBERSHIP_EXPIRED" to SessionEvent.MembershipExpired,
         )
