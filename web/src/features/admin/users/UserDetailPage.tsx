@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router";
 import { errorCodeOf } from "../../../shared/api/apiErrors";
@@ -13,8 +13,11 @@ import { MemberPrograms } from "../programs/MemberPrograms";
 import { TrainerAssignment } from "./TrainerAssignment";
 import { MembershipForm } from "./MembershipForm";
 import { DeleteMemberButton } from "./DeleteMemberButton";
+import { ApproveRegistrationButton } from "./ApproveRegistrationButton";
+import { RejectRegistrationButton } from "./RejectRegistrationButton";
 import { DeactivateUserButton } from "./DeactivateUserButton";
 import { invalidateUsers } from "./invalidateUsers";
+import type { RegistrationResult } from "./registrationConflict";
 import { ROUTE_OF, type ManagedRole } from "./roles";
 
 const MAX_DISPLAY_NAME_LENGTH = 100;
@@ -81,6 +84,22 @@ export function UserDetailPage({ role }: Readonly<{ role: ManagedRole }>) {
   const { id = "" } = useParams();
   const { data: user, error, refetch } = useGetUser(id);
   const [resetting, setResetting] = useState(false);
+  // A 409 on approve or reject: the id it happened for, so the notice never leaks to another user.
+  const [conflictFor, setConflictFor] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  // Navigating to another user forgets the notice.
+  if (conflictFor !== null && conflictFor !== id) setConflictFor(null);
+  const hasConflict = conflictFor === id;
+  // The approve and reject buttons unmount when the status changes, which drops focus on the page body: move it to the notice or the heading.
+  const [headingFocusRequest, setHeadingFocusRequest] = useState(0);
+  useEffect(() => {
+    if (hasConflict) noticeRef.current?.focus();
+  }, [hasConflict]);
+  // Focus is moved from an effect so it lands after the dialog unmounted and gave focus back to its (removed) trigger.
+  useEffect(() => {
+    if (headingFocusRequest > 0) headingRef.current?.focus();
+  }, [headingFocusRequest]);
   const back = (
     <Link to={`/admin/${ROUTE_OF[role]}`} className="inline-flex min-h-12 items-center text-body-md font-label text-light-primary underline-offset-4 hover:underline">
       {t(`admin.users.roles.${role}.back`)}
@@ -102,17 +121,28 @@ export function UserDetailPage({ role }: Readonly<{ role: ManagedRole }>) {
     return <Navigate to={`/admin/${ROUTE_OF[user.role]}/${user.id}`} replace />;
   }
 
+  const awaitingApproval = user.status === "AWAITING_APPROVAL";
+  const onResult = (result: RegistrationResult) => {
+    if (result === "conflict") setConflictFor(id);
+    else setHeadingFocusRequest((n) => n + 1);
+  };
+  // A request that is awaiting approval or was rejected has no account in the provider yet, so account actions do not apply.
+  const inApprovalFlow = awaitingApproval || user.status === "REJECTED";
+
   return (
     <section className="flex flex-col gap-gutter-lg">
       {back}
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <h1 className="font-headline text-headline-lg text-light-primary">{user.displayName}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="font-headline text-headline-lg text-light-primary">{user.displayName}</h1>
         <div className="flex flex-wrap gap-gutter-sm">
-          <Button type="button" variant="secondary" onClick={() => setResetting(true)}>{t("common.passwordReset.generate")}</Button>
+          {awaitingApproval ? <ApproveRegistrationButton user={user} onOpen={() => setConflictFor(null)} onResult={onResult} /> : null}
+          {awaitingApproval ? <RejectRegistrationButton user={user} onOpen={() => setConflictFor(null)} onResult={onResult} /> : null}
+          {inApprovalFlow ? null : <Button type="button" variant="secondary" onClick={() => setResetting(true)}>{t("common.passwordReset.generate")}</Button>}
           <DeactivateUserButton user={user} />
           {user.role === "MEMBER" ? <DeleteMemberButton user={user} /> : null}
         </div>
       </div>
+      {hasConflict ? <p ref={noticeRef} role="alert" tabIndex={-1} className="rounded-md bg-light-error-container p-gutter-sm text-body-md text-light-on-error-container">{t(awaitingApproval ? "admin.users.registrationChanged" : "admin.users.registrationConflict")}</p> : null}
       <dl className="grid gap-gutter-md md:grid-cols-2">
         <Field label={t("admin.users.detail.username")}><span className="font-mono text-mono-sm">{user.username}</span></Field>
         <Field label={t("admin.users.detail.status")}>{t(`common.userStatus.${user.status}`)}</Field>
@@ -125,9 +155,9 @@ export function UserDetailPage({ role }: Readonly<{ role: ManagedRole }>) {
         ) : null}
       </dl>
       <RenameForm key={user.id} user={user} />
-      {role === "MEMBER" ? <TrainerAssignment key={`trainer-${user.id}`} user={user} /> : null}
-      {role === "MEMBER" ? <MembershipForm key={`membership-${user.id}`} user={user} /> : null}
-      {role === "MEMBER" ? <MemberPrograms key={`programs-${user.id}`} memberId={user.id} /> : null}
+      {role === "MEMBER" && !inApprovalFlow ? <TrainerAssignment key={`trainer-${user.id}`} user={user} /> : null}
+      {role === "MEMBER" && !inApprovalFlow ? <MembershipForm key={`membership-${user.id}`} user={user} /> : null}
+      {role === "MEMBER" && !inApprovalFlow ? <MemberPrograms key={`programs-${user.id}`} memberId={user.id} /> : null}
       {resetting ? (
         <ResetPasswordDialog
           username={user.username}

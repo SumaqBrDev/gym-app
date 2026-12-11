@@ -89,4 +89,47 @@ describe("AdminHome", () => {
     await renderShell("/admin/trainers");
     expect(await screen.findByRole("heading", { name: "Trainers" })).toBeInTheDocument();
   });
+
+
+  describe("pending registrations badge", () => {
+    const withPending = (total: number, seen?: URLSearchParams[]) =>
+      server.use(http.get(`${BASE}/users`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        seen?.push(params);
+        return params.get("status") === "AWAITING_APPROVAL" ? HttpResponse.json({ items: [], total, limit: 1, offset: 0 }) : HttpResponse.json({ items: [], total: 0, limit: 20, offset: 0 });
+      }));
+
+    it("shows how many members await approval next to Members, with an accessible name", async () => {
+      const seen: URLSearchParams[] = [];
+      withPending(3, seen);
+      await renderShell("/admin/settings");
+
+      const link = within(await screen.findByRole("navigation", { name: "Gym administration" })).getByRole("link", { name: /Members/ });
+      await waitFor(() => expect(link).toHaveAccessibleName("Members, 3 awaiting approval"));
+      expect(seen.some((params) => params.get("role") === "MEMBER" && params.get("status") === "AWAITING_APPROVAL")).toBe(true);
+    });
+
+    it("uses the singular for one and shows nothing for none", async () => {
+      withPending(1);
+      const view = await renderShell("/admin/settings");
+      const nav = await screen.findByRole("navigation", { name: "Gym administration" });
+      await waitFor(() => expect(within(nav).getByRole("link", { name: /Members/ })).toHaveAccessibleName("Members, 1 awaiting approval"));
+      view.unmount();
+
+      withPending(0);
+      await renderShell("/admin/settings");
+      const emptyNav = await screen.findByRole("navigation", { name: "Gym administration" });
+      await waitFor(() => expect(within(emptyNav).getByRole("link", { name: "Members" })).toBeInTheDocument());
+    });
+
+    it("shows a question-mark indicator with an accessible label when the count cannot be loaded", async () => {
+      server.use(http.get(`${BASE}/users`, () => HttpResponse.json({ type: "about:blank", title: "x", status: 503, code: "SERVICE_UNAVAILABLE" }, { status: 503, headers: { "Content-Type": "application/problem+json" } })));
+      await renderShell("/admin/settings");
+
+      const nav = await screen.findByRole("navigation", { name: "Gym administration" });
+      const link = within(nav).getByRole("link", { name: /Members/ });
+      await waitFor(() => expect(link).toHaveAccessibleName("Members, The number of members awaiting approval could not be loaded"));
+      expect(within(link).getByTitle("The number of members awaiting approval could not be loaded")).toHaveTextContent("?");
+    });
+  });
 });

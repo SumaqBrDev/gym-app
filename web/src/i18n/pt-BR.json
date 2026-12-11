@@ -12,7 +12,9 @@
       "ACTIVE": "Ativo",
       "PENDING": "Pendente",
       "DISABLED": "Desativado",
-      "FAILED": "Com falha"
+      "FAILED": "Com falha",
+      "AWAITING_APPROVAL": "Aguardando aprovação",
+      "REJECTED": "Recusado"
     },
     "passwordReset": {
       "title": "Gerar nova senha",
@@ -237,7 +239,10 @@
       "members": "Alunos",
       "trainers": "Treinadores",
       "settings": "Configurações",
-      "exercises": "Exercícios"
+      "exercises": "Exercícios",
+      "pending_one": "{{count}} aguardando aprovação",
+      "pending_other": "{{count}} aguardando aprovação",
+      "pendingUnavailable": "Não foi possível carregar o número de alunos aguardando aprovação"
     },
     "settings": {
       "title": "Configurações da academia",
@@ -373,7 +378,25 @@
         "saved": "Data da mensalidade salva.",
         "invalid": "Informe uma data entre 2000-01-01 e 2100-12-31.",
         "past": "Esta data já passou: o aluno ficará somente leitura imediatamente (pode ler, não pode escrever)."
-      }
+      },
+      "approve": {
+        "button": "Aprovar",
+        "title": "Aprovar cadastro",
+        "intro": "Aprovar {{username}}? Ele poderá entrar e registrar treinos até a data que você escolher.",
+        "dateLabel": "Mensalidade válida até",
+        "dateHint": "Último dia em que o aluno pode registrar treinos. Sugerido um mês a partir de hoje.",
+        "confirm": "Aprovar cadastro",
+        "confirming": "Aprovando..."
+      },
+      "reject": {
+        "button": "Recusar",
+        "title": "Recusar cadastro",
+        "intro": "Recusar o cadastro de {{username}}? Ele não poderá entrar. Depois você pode excluir a solicitação.",
+        "confirm": "Recusar cadastro",
+        "confirming": "Recusando..."
+      },
+      "registrationConflict": "Outro administrador já tratou este cadastro. O aluno é mostrado como está agora.",
+      "registrationChanged": "Este cadastro mudou enquanto você trabalhava. Revise e tente novamente."
     },
     "logoAlt": "Logo de {{name}}",
     "exercises": {

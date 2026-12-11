@@ -7,27 +7,20 @@ import type { ManagedUserDetail } from "../../../shared/api/generated/model";
 import { Button } from "../../../shared/ui/Button";
 import { TextField } from "../../../shared/ui/TextField";
 import { invalidateUsers } from "./invalidateUsers";
-
-const MIN_DAY = "2000-01-01";
-const MAX_DAY = "2100-12-31";
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Today as `YYYY-MM-DD` in the browser's calendar; only used for a heads-up, the backend decides expiry. */
-function todayLocal(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
+import { useGymTimeZone } from "./useGymTimeZone";
+import { isValidDay, MAX_DAY, MIN_DAY, todayInZone } from "./membershipDays";
 
 /** Sets the last day a member may write. A past date is accepted on purpose (it expires the membership) and gets a warning. */
 export function MembershipForm({ user }: Readonly<{ user: ManagedUserDetail }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const timeZone = useGymTimeZone();
   const [day, setDay] = useState("");
   const [fieldError, setFieldError] = useState<string>();
   const mutation = useSetMemberMembership({ mutation: { onSuccess: async () => { await invalidateUsers(queryClient, user.id); setDay(""); } } });
   const errorCode = errorCodeOf(mutation.error);
-  const valid = DAY_PATTERN.test(day) && day >= MIN_DAY && day <= MAX_DAY;
-  const isPast = valid && day < todayLocal();
+  const valid = isValidDay(day);
+  const isPast = valid && day < todayInZone(timeZone);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();

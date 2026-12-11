@@ -12,6 +12,7 @@ import { ProgramViewPage } from "./programs/ProgramViewPage";
 import { SettingsPage } from "./SettingsPage";
 import { useSignedUrlRefreshOnError } from "../../shared/media/useSignedUrlRefreshOnError";
 import { UserDetailPage } from "./users/UserDetailPage";
+import { usePendingRegistrations } from "./users/usePendingRegistrations";
 import { UsersPage } from "./users/UsersPage";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -28,6 +29,7 @@ export default function AdminHome() {
   const signOut = useSignOut();
   const { data: me } = useGetMe();
   const logo = useSignedUrlRefreshOnError(me?.gym?.logoUrl, getGetMeQueryKey());
+  const { count: pending, isError: pendingFailed } = usePendingRegistrations();
 
   return (
     <div className="min-h-screen bg-light-background">
@@ -40,6 +42,12 @@ export default function AdminHome() {
           <nav aria-label={t("admin.nav.label")} className="order-last flex w-full gap-gutter-md md:order-none md:w-auto">
             <NavLink to="/admin/members" className={navLinkClass}>
               {t("admin.nav.members")}
+              {pending > 0 || pendingFailed ? (
+                <>
+                  <span aria-hidden="true" title={pendingFailed ? t("admin.nav.pendingUnavailable") : undefined} className="ml-gutter-xs rounded-full bg-light-primary px-gutter-xs text-body-sm text-light-on-primary">{pendingFailed ? "?" : pending}</span>
+                  <span className="sr-only">{`, ${pendingFailed ? t("admin.nav.pendingUnavailable") : t("admin.nav.pending", { count: pending })}`}</span>
+                </>
+              ) : null}
             </NavLink>
             <NavLink to="/admin/trainers" className={navLinkClass}>
               {t("admin.nav.trainers")}

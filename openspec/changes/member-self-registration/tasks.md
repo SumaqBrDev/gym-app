@@ -93,8 +93,8 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 6: Web queue and approval
 
-- [ ] 6.1 RED: vitest for queue badge in `AdminHome`, `UsersPage` filter, `ApproveRegistrationButton` (date required), `RejectRegistrationButton`, `UserDetailPage` states.
-- [ ] 6.2 GREEN: implement those components; i18n x3 parity.
+- [x] 6.1 RED: vitest for queue badge in `AdminHome`, `UsersPage` filter, `ApproveRegistrationButton` (date required), `RejectRegistrationButton`, `UserDetailPage` states.
+- [x] 6.2 GREEN: implement those components; i18n x3 parity.
 
 ## PR 7: Android registration
 
