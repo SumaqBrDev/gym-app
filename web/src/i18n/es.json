@@ -241,7 +241,8 @@
       "settings": "Ajustes",
       "exercises": "Ejercicios",
       "pending_one": "{{count}} pendiente de aprobación",
-      "pending_other": "{{count}} pendientes de aprobación"
+      "pending_other": "{{count}} pendientes de aprobación",
+      "pendingUnavailable": "No se pudo cargar la cantidad de socios pendientes de aprobación"
     },
     "settings": {
       "title": "Ajustes del gimnasio",
@@ -394,7 +395,8 @@
         "confirm": "Rechazar registro",
         "confirming": "Rechazando..."
       },
-      "registrationConflict": "Otro administrador ya gestionó este registro. Se muestra el socio tal como está ahora."
+      "registrationConflict": "Otro administrador ya gestionó este registro. Se muestra el socio tal como está ahora.",
+      "registrationChanged": "Este registro cambió mientras trabajabas. Revísalo e inténtalo de nuevo."
     },
     "logoAlt": "Logo de {{name}}",
     "exercises": {

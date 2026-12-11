@@ -241,7 +241,8 @@
       "settings": "Configurações",
       "exercises": "Exercícios",
       "pending_one": "{{count}} aguardando aprovação",
-      "pending_other": "{{count}} aguardando aprovação"
+      "pending_other": "{{count}} aguardando aprovação",
+      "pendingUnavailable": "Não foi possível carregar o número de alunos aguardando aprovação"
     },
     "settings": {
       "title": "Configurações da academia",
@@ -394,7 +395,8 @@
         "confirm": "Recusar cadastro",
         "confirming": "Recusando..."
       },
-      "registrationConflict": "Outro administrador já tratou este cadastro. O aluno é mostrado como está agora."
+      "registrationConflict": "Outro administrador já tratou este cadastro. O aluno é mostrado como está agora.",
+      "registrationChanged": "Este cadastro mudou enquanto você trabalhava. Revise e tente novamente."
     },
     "logoAlt": "Logo de {{name}}",
     "exercises": {

@@ -122,12 +122,14 @@ describe("AdminHome", () => {
       await waitFor(() => expect(within(emptyNav).getByRole("link", { name: "Members" })).toBeInTheDocument());
     });
 
-    it("leaves the navigation usable without a badge when the count cannot be loaded", async () => {
+    it("shows a question-mark indicator with an accessible label when the count cannot be loaded", async () => {
       server.use(http.get(`${BASE}/users`, () => HttpResponse.json({ type: "about:blank", title: "x", status: 503, code: "SERVICE_UNAVAILABLE" }, { status: 503, headers: { "Content-Type": "application/problem+json" } })));
       await renderShell("/admin/settings");
 
       const nav = await screen.findByRole("navigation", { name: "Gym administration" });
-      expect(within(nav).getByRole("link", { name: "Members" })).toBeInTheDocument();
+      const link = within(nav).getByRole("link", { name: /Members/ });
+      await waitFor(() => expect(link).toHaveAccessibleName("Members, The number of members awaiting approval could not be loaded"));
+      expect(within(link).getByTitle("The number of members awaiting approval could not be loaded")).toHaveTextContent("?");
     });
   });
 });

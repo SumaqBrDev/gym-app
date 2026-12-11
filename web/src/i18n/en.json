@@ -241,7 +241,8 @@
       "settings": "Settings",
       "exercises": "Exercises",
       "pending_one": "{{count}} awaiting approval",
-      "pending_other": "{{count}} awaiting approval"
+      "pending_other": "{{count}} awaiting approval",
+      "pendingUnavailable": "The number of members awaiting approval could not be loaded"
     },
     "settings": {
       "title": "Gym settings",
@@ -394,7 +395,8 @@
         "confirm": "Reject registration",
         "confirming": "Rejecting..."
       },
-      "registrationConflict": "Another admin already handled this registration. The member is shown as it is now."
+      "registrationConflict": "Another admin already handled this registration. The member is shown as it is now.",
+      "registrationChanged": "This registration changed while you were working. Review it and try again."
     },
     "logoAlt": "{{name}} logo",
     "exercises": {
