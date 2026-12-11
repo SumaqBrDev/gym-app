@@ -318,4 +318,22 @@ class RegistrationEndpointsTest @Autowired constructor(
         assertFalse(responses.any { secret in it })
         assertFalse(secret in output.all, "the password must not be logged")
     }
+
+    @Test
+    fun `an Accept the endpoint cannot satisfy is a 406 before anything is registered, not a 500`() {
+        val code = seedGym()
+
+        mvc.perform(post("/registrations").contentType(MediaType.APPLICATION_JSON).accept(MediaType.TEXT_PLAIN).header("Idempotency-Key", "k1").content(body(code)))
+            .andExpect(status().isNotAcceptable)
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")))
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `a gym that vanishes mid-registration gets the uniform unavailable answer`() {
+        val response = RegistrationGymProblems().gymNotFound()
+
+        assertEquals(404, response.statusCode.value())
+        assertEquals("REGISTRATION_UNAVAILABLE", response.body?.properties?.get("code"))
+    }
 }

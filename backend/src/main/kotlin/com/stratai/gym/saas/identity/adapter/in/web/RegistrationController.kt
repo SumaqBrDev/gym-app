@@ -8,6 +8,7 @@ import com.stratai.gym.saas.identity.domain.UserStatus
 import java.util.UUID
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -42,7 +43,8 @@ data class RegistrationResponse(val userId: UUID, val status: UserStatus)
 class RegistrationController(private val registerMember: RegisterMemberUseCase) {
 
     /** 201 for a new registration, 200 when the idempotency key was already used by an equal request. */
-    @PostMapping("/registrations")
+    // produces: an Accept the endpoint cannot satisfy is refused before the registration runs, not after it has been done.
+    @PostMapping("/registrations", produces = [MediaType.APPLICATION_JSON_VALUE])
     fun register(
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
         @RequestBody request: RegistrationRequest,
