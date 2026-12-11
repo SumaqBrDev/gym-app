@@ -64,7 +64,8 @@ class PurgeRegistrationsUseCase(
         return try {
             identity.deleteUser(providerUserId)
             true
-        } catch (e: IdentityProviderUnavailableException) {
+        } catch (e: RuntimeException) {
+            // Any failure after the local delete leaves the same orphan, not just an unreachable provider; the class only, never the message.
             logger.error("identity.registration.purge.orphan: the local request {} was removed but its identity provider account was not: {}", id, e.javaClass.simpleName)
             false
         }

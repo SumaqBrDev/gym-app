@@ -44,7 +44,6 @@ private fun bootstrapSuperadmin(args: Array<String>): Int {
             mapOf(
                 "identity.bootstrap.enabled" to "true",
                 "identity.reconciler.enabled" to "false",
-    "identity.registration.purge.enabled" to "false",
                 "identity.registration.purge.enabled" to "false",
                 "server.port" to "0",
             ),
@@ -59,12 +58,13 @@ private fun bootstrapSuperadmin(args: Array<String>): Int {
 }
 
 /**
- * The settings of the image import command: the cleanup of unused media and the reconciler stay off, so nothing reaps the
+ * The settings of the image import command: the cleanup of unused media and the reconciler stay off (and so does the purge of expired registrations), so nothing reaps the
  * media the import is still linking or races it, and the HTTP server takes a free port.
  */
 internal fun importExerciseImagesDefaults(): Map<String, String> = mapOf(
     "catalog.image-import.enabled" to "true",
     "identity.reconciler.enabled" to "false",
+    "identity.registration.purge.enabled" to "false",
     "media.cleanup.enabled" to "false",
     "server.port" to "0",
     // Spring Boot, its failure analysis and the connection pool log a startup failure with its whole cause chain, and

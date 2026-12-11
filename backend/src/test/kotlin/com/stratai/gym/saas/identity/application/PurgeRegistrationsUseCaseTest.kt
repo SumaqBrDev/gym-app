@@ -138,6 +138,23 @@ class PurgeRegistrationsUseCaseTest @Autowired constructor(
     }
 
     @Test
+    fun `any failure of the Clerk call, not only an outage, still counts as an orphan and the run goes on`(output: CapturedOutput) {
+        val (first, _) = seed("AWAITING_APPROVAL", daysAgo = 20)
+        val (second, _) = seed("AWAITING_APPROVAL", daysAgo = 21)
+        clerk.onDelete = { throw IllegalStateException("boom with secret") }
+
+        val report = purger().purge()
+
+        assertEquals(2, report.purged)
+        assertEquals(2, report.orphaned)
+        assertEquals(0, report.failed)
+        assertFalse(exists(first))
+        assertFalse(exists(second))
+        assertTrue(output.out.contains("identity.registration.purge.orphan"))
+        assertFalse(output.out.contains("secret"))
+    }
+
+    @Test
     fun `a request rejected while the run looked at it is left alone`() {
         val (id, _) = seed("AWAITING_APPROVAL", daysAgo = 20)
         val racing = object : AppUserRepository by users {
