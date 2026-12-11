@@ -227,15 +227,44 @@ class RegisterMemberUseCaseTest @Autowired constructor(
     }
 
     @Test
-    fun `a first request without a password is invalid and leaves neither a row nor the claimed key`() {
+    fun `a first request without a password is refused like an unavailable gym and leaves neither a row nor the claimed key`() {
         val (gym, code) = seedGym()
         val key = UUID.randomUUID().toString()
 
-        assertFailsWith<ProvisioningException.Invalid> { useCase.register(command(code, key = key, password = null)) }
+        assertFailsWith<RegistrationUnavailableException> { useCase.register(command(code, key = key, password = null)) }
 
         assertTrue(rows(gym).isEmpty())
         assertTrue(clerk.created.isEmpty())
         assertIs<RegistrationResult.Registered>(useCase.register(command(code, key = key)))
+    }
+
+    @Test
+    fun `an unclaimed key without a password gets the answer of an unknown gym, for a real gym and a missing one`() {
+        val (_, code) = seedGym()
+
+        val real = assertFailsWith<RegistrationUnavailableException> { useCase.register(command(code, password = null)) }
+        val unknown = assertFailsWith<RegistrationUnavailableException> { useCase.register(command("nosuchgym", password = null)) }
+
+        assertEquals(real.message, unknown.message)
+    }
+
+    @Test
+    fun `a bad idempotency key, an overlong or control character display name are invalid whatever the gym`() {
+        val (_, code) = seedGym()
+        val bad = listOf<(String) -> RegisterMemberCommand>(
+            { c -> command(c, key = "") },
+            { c -> command(c, key = "has space") },
+            { c -> command(c, key = "k".repeat(243)) },
+            { c -> command(c).copy(displayName = "a".repeat(101)) },
+            { c -> command(c).copy(displayName = "Ana\u0007") },
+        )
+
+        bad.forEach { build ->
+            val unknown = assertFailsWith<ProvisioningException.Invalid> { useCase.register(build("nosuchgym")) }
+            val real = assertFailsWith<ProvisioningException.Invalid> { useCase.register(build(code)) }
+            assertEquals(unknown.message, real.message)
+        }
+        assertIs<RegistrationResult.Registered>(useCase.register(command(code, key = "k".repeat(242))))
     }
 
     @Test

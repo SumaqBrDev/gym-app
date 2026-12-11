@@ -33,9 +33,9 @@ class FixedWindowLimiter<K : Any>(
 
     /** Registers an attempt of [key]: null when it is allowed, else the seconds (at least 1) left in the exhausted window. */
     fun tryAcquire(key: K): Long? {
-        val now = ticker.read()
-        val current = attempts.get(key) { Attempts(now) }
+        val current = attempts.get(key) { Attempts(ticker.read()) }
         if (current.count.incrementAndGet() <= maxAttempts) return null
+        val now = ticker.read()
         val leftNanos = window.toNanos() - (now - current.openedAt)
         return maxOf(1L, TimeUnit.NANOSECONDS.toSeconds(leftNanos + NANOS_PER_SECOND - 1))
     }

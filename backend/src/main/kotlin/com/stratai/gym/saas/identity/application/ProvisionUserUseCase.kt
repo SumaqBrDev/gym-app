@@ -37,7 +37,7 @@ sealed interface PasswordSource {
 
     /**
      * No password was sent. That is enough to replay a registration that already settled (the caller lost the response);
-     * a request that would have to create or resume the account needs one and is refused as invalid, before it changes anything.
+     * a request that would have to create the account is refused as an unavailable registration (the same answer as an unknown gym), and one that would resume it as invalid, before either changes anything.
      */
     data object Absent : PasswordSource
 }
@@ -241,8 +241,9 @@ class ProvisionUserUseCase(
         val id = UserId(UUID.randomUUID())
         val earlier = keys.claim(command.gymId, command.idempotencyKey, fingerprint(command), id)
         if (earlier == null) {
-            // Both refusals roll the claim back: a refused request leaves nothing behind, not even its key.
-            if (command.passwordSource == PasswordSource.Absent) throw ProvisioningException.Invalid(PASSWORD_REQUIRED)
+            // Both refusals roll the claim back: a refused request leaves nothing behind, not even its key. A key nobody
+            // claimed answers as the gym refusals do (a replay of nothing), so a password-less probe learns nothing about the gym.
+            if (command.passwordSource == PasswordSource.Absent) throw RegistrationUnavailableException()
             if (command.origin == UserOrigin.SELF && users.countOpenSelfRegistrations(command.gymId) >= SELF_REGISTRATION_CAP) {
                 throw ProvisioningException.QueueFull()
             }

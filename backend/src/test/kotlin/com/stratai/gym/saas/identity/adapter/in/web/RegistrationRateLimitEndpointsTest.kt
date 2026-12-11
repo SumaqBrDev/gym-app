@@ -96,6 +96,25 @@ class RegistrationRateLimitEndpointsTest @Autowired constructor(
     }
 
     @Test
+    fun `the username limit is counted before the lookup, so an unknown gym and a real one answer 429 alike`() {
+        val real = seedGym()
+        val unknown = "nosuch" + UUID.randomUUID().toString().take(6).replace("-", "")
+
+        val realAnswers = listOf(real, real, real).map { register(it, "ana").andReturn().response.status }
+        val unknownAnswers = listOf(unknown, unknown, unknown).map { register(it, "ana").andReturn().response.status }
+
+        assertEquals(listOf(201, 409, 429), realAnswers)
+        assertEquals(listOf(404, 404, 429), unknownAnswers)
+    }
+
+    @Test
+    fun `malformed codes share one counter`() {
+        repeat(4) { register("!!$it", "user$it").andExpect(status().isNotFound) }
+
+        register("??", "user9").andExpect(status().isTooManyRequests)
+    }
+
+    @Test
     fun `a gym code over its limit gets 429 even when the gym does not exist`() {
         val code = "nosuch" + UUID.randomUUID().toString().take(6).replace("-", "")
         repeat(4) { register(code, "user$it").andExpect(status().isNotFound) }
