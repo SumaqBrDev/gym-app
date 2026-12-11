@@ -6,6 +6,8 @@ import com.stratai.gym.saas.identity.application.PasswordException
 import com.stratai.gym.saas.identity.application.ProvisioningException
 import com.stratai.gym.saas.identity.application.RegistrationRateLimitedException
 import com.stratai.gym.saas.identity.application.RegistrationUnavailableException
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -23,6 +25,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Details are fixed strings or messages the use cases wrote for callers: nothing of the request body (which can
  * hold a password) or of an exception is echoed back.
  */
+@Order(Ordered.LOWEST_PRECEDENCE - 1)
 @RestControllerAdvice(assignableTypes = [UserController::class, MeController::class, PlatformUserController::class, UserAdminController::class, MemberAdminController::class, RegistrationController::class])
 class AccountProblems {
 

@@ -175,6 +175,48 @@ class RegistrationEndpointsTest @Autowired constructor(
     }
 
     @Test
+    fun `a bad idempotency key or display name is a 400 whatever the gym`() {
+        val code = seedGym()
+        val cases = listOf<Pair<(String) -> String, String>>(
+            { c: String -> body(c) } to "has space",
+            { c: String -> body(c) } to "k".repeat(243),
+            { c: String -> body(c).replace("Ana Silva", "a".repeat(101)) } to "ok-key",
+            { c: String -> body(c).replace("Ana Silva", "Ana\\u0007") } to "ok-key",
+        )
+
+        cases.forEach { (build, key) ->
+            val unknown = register(build("nosuchgym"), key).andExpect(status().isBadRequest).andReturn().response.contentAsString
+            val known = register(build(code), key).andExpect(status().isBadRequest).andReturn().response.contentAsString
+            assertEquals(unknown, known)
+        }
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `a body that is not JSON is a 415 problem, never a 401`() {
+        val code = seedGym()
+
+        mvc.perform(post("/registrations").contentType(MediaType.TEXT_PLAIN).header("Idempotency-Key", "k1").content(body(code)))
+            .andExpect(status().isUnsupportedMediaType)
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `path variants of the public route never reach a protected route without a token`() {
+        listOf(
+            "/registrations;x=1", "/Registrations", "/registrations%2e", "/registrations.json", "/registrations/..;/users",
+            "/registrations/../users", "/registrations/", "//users", "/registrations%2fusers",
+        ).forEach { path ->
+            val outcome = runCatching { mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key", "k1").content("{}")).andReturn().response.status }
+            // Either the firewall refuses the path outright, or the answer is a refusal; never a success or a server error.
+            outcome.onSuccess { assertTrue(it in listOf(400, 401, 403, 404, 405), "$path answered $it") }
+        }
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
     fun `a missing idempotency key or a malformed body is a 400`() {
         val code = seedGym()
 
@@ -234,10 +276,10 @@ class RegistrationEndpointsTest @Autowired constructor(
     }
 
     @Test
-    fun `a first request without a password is a 400`() {
+    fun `a first request without a password is the uniform 404`() {
         val code = seedGym()
 
-        register(body(code, password = null)).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        register(body(code, password = null)).andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("REGISTRATION_UNAVAILABLE"))
 
         assertEquals(0, rowCount(code))
     }
