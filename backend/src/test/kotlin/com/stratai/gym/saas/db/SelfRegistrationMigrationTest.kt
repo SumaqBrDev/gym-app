@@ -101,4 +101,15 @@ class SelfRegistrationMigrationTest {
 
         assertEquals("23514", failure.sqlState, failure.message)
     }
+
+    @Test
+    fun `a gym inserted without the self-registration flag has it off`() {
+        seedGym()
+
+        val flag = conn.createStatement().use { st ->
+            st.executeQuery("select member_self_registration from gym where code = 'gymx'").use { rs -> rs.next(); rs.getBoolean(1) }
+        }
+
+        assertEquals(false, flag)
+    }
 }

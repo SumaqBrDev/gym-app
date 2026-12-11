@@ -844,4 +844,31 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         assertNotEquals(requestFingerprint(admin), requestFingerprint(self))
         assertFalse(PasswordSource.Supplied("one-passphrase").toString().contains("one-passphrase"))
     }
+
+    @Test
+    fun `registering under another gym's tenant context is refused before anything is written`() {
+        val (gym, _) = seedGym()
+        val (otherGym, _) = seedGym()
+        val self = ProvisionUserCommand(gym, Role.MEMBER, "ana", "Ana", LocalDate.now(), "k", UserOrigin.SELF, PasswordSource.Supplied("a-passphrase"))
+
+        TenantContextHolder.with(TenantContext(otherGym, null, Role.SYSTEM)) {
+            assertFailsWith<ProvisioningException.GymMismatch> { useCase.register(self) }
+        }
+
+        assertTrue(clerk.created.isEmpty())
+        assertTrue(rows(gym).isEmpty())
+        assertTrue(rows(otherGym).isEmpty())
+    }
+
+    @Test
+    fun `the ADMIN fingerprint stays the formula keys stored before self-registration were hashed with`() {
+        val gym = GymId(UUID.randomUUID())
+        val command = ProvisionUserCommand(gym, Role.MEMBER, "ana", "Ana Silva", LocalDate.of(2026, 3, 1), "k")
+        val canonical = listOf<Any?>(Role.MEMBER, "ana", "Ana Silva", LocalDate.of(2026, 3, 1))
+            .joinToString("") { field -> field?.toString()?.let { "${it.length}:$it" } ?: "-" }
+        val legacy = java.security.MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray()).joinToString("") { "%02x".format(it) }
+
+        assertEquals(legacy, requestFingerprint(command))
+        assertEquals("6:MEMBER3:ana9:Ana Silva10:2026-03-01", canonical)
+    }
 }

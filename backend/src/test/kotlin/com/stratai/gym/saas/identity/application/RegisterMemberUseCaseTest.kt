@@ -19,13 +19,17 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
 /** member-self-registration: Public registration request, Uniform registration refusal, Crashed registration never becomes active. */
+@ExtendWith(OutputCaptureExtension::class)
 @Import(TestcontainersConfiguration::class, ProvisionUserUseCaseTest.Fakes::class)
 @SpringBootTest
 class RegisterMemberUseCaseTest @Autowired constructor(
@@ -178,5 +182,37 @@ class RegisterMemberUseCaseTest @Autowired constructor(
 
         assertFalse(text.contains("my-own-passphrase"))
         assertTrue(text.contains("fitcentral"))
+    }
+
+    @Test
+    fun `invalid input gets the same Invalid answer for an unknown gym and an available one`() {
+        val (_, code) = seedGym()
+        val badInputs = listOf<(String) -> RegisterMemberCommand>(
+            { c -> command(c, password = "short") },
+            { c -> command(c, username = "a b") },
+            { c -> command(c).copy(displayName = "  ") },
+        )
+
+        badInputs.forEach { build ->
+            val unknown = assertFailsWith<ProvisioningException.Invalid> { useCase.register(build("nosuchgym")) }
+            val available = assertFailsWith<ProvisioningException.Invalid> { useCase.register(build(code)) }
+            assertEquals(unknown.message, available.message)
+        }
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `the supplied password never reaches the logs or an exception message`(output: CapturedOutput) {
+        val secret = "zq-secret-passphrase-9917"
+        val (_, code) = seedGym()
+        val messages = mutableListOf<String?>()
+
+        useCase.register(command(code, username = "okay", password = secret))
+        clerk.script += { CreateUserResult.PasswordRejected }
+        messages += assertFailsWith<ProvisioningException.PasswordRejected> { useCase.register(command(code, username = "rejected", password = secret)) }.message
+        messages += assertFailsWith<ProvisioningException.Invalid> { useCase.register(command(code, username = "a b", password = secret)) }.message
+
+        assertFalse(messages.any { it.orEmpty().contains(secret) })
+        assertFalse(secret in output.all, "the password must not be logged")
     }
 }
