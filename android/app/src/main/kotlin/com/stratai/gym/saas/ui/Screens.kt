@@ -2,12 +2,14 @@ package com.stratai.gym.saas.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,29 +17,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -46,6 +41,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.stratai.gym.saas.core.auth.AppSession
 import com.stratai.gym.saas.core.auth.Profile
+import com.stratai.gym.saas.core.designsystem.GymButton
+import com.stratai.gym.saas.core.designsystem.GymTextField
 import com.stratai.gym.saas.core.i18n.R
 import com.stratai.gym.saas.core.network.api.model.Role
 import com.stratai.gym.saas.core.network.session.BlockReason
@@ -107,22 +104,34 @@ private fun MessageScreen(title: Int, body: Int, action: Int?, onAction: () -> U
 fun SignInScreen(viewModel: SignInViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val noAutofix = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-    ) {
-        Text(stringResource(R.string.sign_in_title), style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(
-            value = state.gymCode, onValueChange = viewModel::onGymCodeChange, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.sign_in_gym_code)) }, keyboardOptions = noAutofix.copy(imeAction = ImeAction.Next),
+    AuthColumn {
+        Text(stringResource(R.string.sign_in_title), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+        GymTextField(
+            value = state.gymCode, onValueChange = viewModel::onGymCodeChange, label = stringResource(R.string.sign_in_gym_code),
+            keyboardOptions = noAutofix.copy(imeAction = ImeAction.Next),
         )
-        OutlinedTextField(
-            value = state.username, onValueChange = viewModel::onUsernameChange, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.sign_in_username)) }, keyboardOptions = noAutofix.copy(imeAction = ImeAction.Next),
+        GymTextField(
+            value = state.username, onValueChange = viewModel::onUsernameChange, label = stringResource(R.string.sign_in_username),
+            keyboardOptions = noAutofix.copy(imeAction = ImeAction.Next),
         )
         PasswordField(state.password, viewModel::onPasswordChange, R.string.sign_in_password, ImeAction.Done, viewModel::submit)
         state.error?.let { ErrorText(stringResource(it.message())) }
-        SubmitButton(R.string.sign_in_submit, state.loading, viewModel::submit)
+        GymButton(
+            text = stringResource(R.string.sign_in_submit), onClick = viewModel::submit, loading = state.loading,
+            loadingText = stringResource(R.string.sign_in_submitting),
+        )
+    }
+}
+
+/** Centered, scrollable form column capped at 448dp with 16dp spacing, shared by the auth screens. */
+@Composable
+private fun AuthColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Arrangement.Center,
+        Alignment.CenterHorizontally,
+    ) {
+        Column(Modifier.widthIn(max = 448.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), content = content)
     }
 }
 
@@ -137,17 +146,14 @@ private fun SignInError.message(): Int = when (this) {
 @Composable
 fun ChangePasswordScreen(viewModel: ChangePasswordViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-    ) {
-        Text(stringResource(R.string.change_password_title), style = MaterialTheme.typography.headlineMedium)
+    AuthColumn {
+        Text(stringResource(R.string.change_password_title), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
         Text(stringResource(R.string.change_password_hint), style = MaterialTheme.typography.bodyMedium)
         PasswordField(state.current, viewModel::onCurrentChange, R.string.change_password_current, ImeAction.Next)
         PasswordField(state.new, viewModel::onNewChange, R.string.change_password_new, ImeAction.Next, newPassword = true)
         PasswordField(state.confirm, viewModel::onConfirmChange, R.string.change_password_confirm, ImeAction.Done, viewModel::submit, newPassword = true)
         state.error?.let { ErrorText(stringResource(it.message())) }
-        SubmitButton(R.string.change_password_submit, state.loading, viewModel::submit)
+        GymButton(text = stringResource(R.string.change_password_submit), onClick = viewModel::submit, loading = state.loading)
     }
 }
 
@@ -170,18 +176,6 @@ private fun ErrorText(text: String) {
     )
 }
 
-/** Disabled with a progress indicator while a request is in flight, so a second tap cannot resubmit. */
-@Composable
-private fun SubmitButton(label: Int, loading: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
-        if (loading) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.size(8.dp))
-        }
-        Text(stringResource(label))
-    }
-}
-
 @Composable
 private fun PasswordField(
     value: String,
@@ -191,18 +185,14 @@ private fun PasswordField(
     onDone: () -> Unit = {},
     newPassword: Boolean = false,
 ) {
-    var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value, onValueChange = onChange, singleLine = true,
-        modifier = Modifier.fillMaxWidth().semantics { contentType = if (newPassword) ContentType.NewPassword else ContentType.Password },
-        label = { Text(stringResource(label)) },
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+    GymTextField(
+        value = value, onValueChange = onChange, label = stringResource(label),
+        modifier = Modifier.semantics { contentType = if (newPassword) ContentType.NewPassword else ContentType.Password },
+        isPassword = true,
+        showPasswordLabel = stringResource(R.string.password_show),
+        hidePasswordLabel = stringResource(R.string.password_hide),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        trailingIcon = {
-            val toggle = stringResource(if (visible) R.string.password_hide else R.string.password_show)
-            TextButton(onClick = { visible = !visible }, modifier = Modifier.semantics { contentDescription = toggle }) { Text(toggle) }
-        },
     )
 }
 

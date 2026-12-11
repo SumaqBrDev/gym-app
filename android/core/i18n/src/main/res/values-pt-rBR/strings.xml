@@ -13,6 +13,7 @@
     <string name="sign_in_username">Usuário</string>
     <string name="sign_in_password">Senha</string>
     <string name="sign_in_submit">Entrar</string>
+    <string name="sign_in_submitting">Entrando...</string>
     <string name="sign_in_error_missing_fields">Informe o código da academia e o seu usuário.</string>
     <string name="sign_in_error_invalid">O código da academia, o usuário ou a senha não estão corretos.</string>
     <string name="sign_in_error_too_many">Muitas tentativas. Aguarde alguns minutos e tente novamente.</string>

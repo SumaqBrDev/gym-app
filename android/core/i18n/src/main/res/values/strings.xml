@@ -13,6 +13,7 @@
     <string name="sign_in_username">Username</string>
     <string name="sign_in_password">Password</string>
     <string name="sign_in_submit">Sign in</string>
+    <string name="sign_in_submitting">Signing in...</string>
     <string name="sign_in_error_missing_fields">Enter your gym code and username.</string>
     <string name="sign_in_error_invalid">The gym code, username or password is not correct.</string>
     <string name="sign_in_error_too_many">Too many attempts. Wait a few minutes and try again.</string>
