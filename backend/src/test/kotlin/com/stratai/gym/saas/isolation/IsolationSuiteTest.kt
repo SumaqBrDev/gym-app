@@ -12,6 +12,7 @@ import com.stratai.gym.saas.catalog.application.ManageGlobalExercisesUseCase
 import com.stratai.gym.saas.identity.application.ListGymAdminsUseCase
 import com.stratai.gym.saas.identity.application.ManageMembersUseCase
 import com.stratai.gym.saas.identity.application.ManageUsersUseCase
+import com.stratai.gym.saas.identity.application.ApproveRegistrationUseCase
 import com.stratai.gym.saas.identity.application.UserLifecycleUseCase
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCase
 import com.stratai.gym.saas.identity.application.ProvisionUserUseCaseTest
@@ -59,6 +60,7 @@ class IsolationSuiteTest @Autowired constructor(
     manageUsers: ManageUsersUseCase,
     lifecycle: UserLifecycleUseCase,
     members: ManageMembersUseCase,
+    registrations: ApproveRegistrationUseCase,
     gyms: ManageGymsUseCase,
     dashboard: ViewPlatformDashboardUseCase,
     ownGym: UpdateOwnGymUseCase,
@@ -79,7 +81,7 @@ class IsolationSuiteTest @Autowired constructor(
     addPhoto: AddPhotoUseCase,
     deletePhoto: DeletePhotoUseCase,
 ) {
-    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins, manageUsers, lifecycle, members), gyms, dashboard, ownGym, MediaOperations(requestUpload, completeUpload), CatalogOperations(browseExercises, customExercises, globalExercises), ProgramOperations(programs, activeProgram), TrainingOperations(logWorkout, todayWorkout, viewProgress, listTrainerMembers), BodyOperations(viewBody, updateBody, listPhotos, addPhoto, deletePhoto))
+    private val seeder = TwoGymSeeder(jdbc, tx, probes, IdentityOperations(provision, resetPassword, listGymAdmins, manageUsers, lifecycle, members, registrations), gyms, dashboard, ownGym, MediaOperations(requestUpload, completeUpload), CatalogOperations(browseExercises, customExercises, globalExercises), ProgramOperations(programs, activeProgram), TrainingOperations(logWorkout, todayWorkout, viewProgress, listTrainerMembers), BodyOperations(viewBody, updateBody, listPhotos, addPhoto, deletePhoto))
 
     @Test
     fun `every OpenAPI operation has an isolation case`() {
