@@ -1,6 +1,7 @@
 package com.stratai.gym.saas.identity.application
 
 import com.stratai.gym.saas.TestcontainersConfiguration
+import com.stratai.gym.saas.identity.domain.UserOrigin
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
@@ -255,7 +256,7 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         val (clerkUsername, clerkPassword, externalId) = clerk.created.single()
         assertEquals("${code}_ana", clerkUsername)
         assertEquals(result.initialPassword, clerkPassword)
-        assertEquals(16, result.initialPassword.length)
+        assertEquals(16, checkNotNull(result.initialPassword).length)
         assertEquals(result.user.id, externalId)
         assertEquals(UserStatus.ACTIVE, result.user.status)
         assertTrue(result.user.mustChangePassword)
@@ -318,7 +319,7 @@ class ProvisionUserUseCaseTest @Autowired constructor(
 
         assertEquals(1, rows(gym).size)
         assertEquals(UserStatus.ACTIVE, retried.user.status)
-        assertEquals(16, retried.initialPassword.length)
+        assertEquals(16, checkNotNull(retried.initialPassword).length)
     }
 
     /** Leaves the user PENDING as a crash between the steps would, last touched [minutesAgo] minutes ago. */
@@ -694,5 +695,153 @@ class ProvisionUserUseCaseTest @Autowired constructor(
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "ana.silva", membershipValidUntil = LocalDate.now())) }
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(username = "-ana", membershipValidUntil = LocalDate.now())) }
         assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(displayName = "  ", membershipValidUntil = LocalDate.now())) }
+    }
+
+    // --- Self-registration variant (member-self-registration, design D2, D4, D7) ---
+
+    private fun register(
+        gym: GymId,
+        username: String = "ana",
+        key: String = UUID.randomUUID().toString(),
+        password: String = "my-own-passphrase",
+    ): ProvisionResult = TenantContextHolder.with(TenantContext(gym, null, Role.SYSTEM)) {
+        useCase.register(
+            ProvisionUserCommand(
+                gymId = gym,
+                role = Role.MEMBER,
+                username = username,
+                displayName = "Ana Silva",
+                membershipValidUntil = LocalDate.now(),
+                idempotencyKey = key,
+                origin = UserOrigin.SELF,
+                passwordSource = PasswordSource.Supplied(password),
+            ),
+        )
+    }
+
+    @Test
+    fun `a self-registration uses the member's password, is awaiting approval and returns no password`() {
+        val (gym, code) = seedGym()
+
+        val result = assertIs<ProvisionResult.Created>(register(gym, password = "my-own-passphrase"))
+
+        assertNull(result.initialPassword)
+        assertEquals(UserStatus.AWAITING_APPROVAL, result.user.status)
+        assertFalse(result.user.mustChangePassword)
+        assertEquals(UserOrigin.SELF, result.user.origin)
+        val (clerkUsername, clerkPassword, _) = clerk.created.single()
+        assertEquals("${code}_ana", clerkUsername)
+        assertEquals("my-own-passphrase", clerkPassword)
+        val row = rows(gym).single()
+        assertEquals("AWAITING_APPROVAL", row["status"])
+        assertEquals(false, row["must_change_password"])
+        assertEquals("SELF", row["origin"])
+        assertNull(row["approved_at"])
+        assertFalse(row.values.any { it.toString().contains("my-own-passphrase") }, "the password must not be stored")
+        assertTrue(result.user.id in events.users)
+    }
+
+    @Test
+    fun `a password the member chose is tried once and a rejection leaves nothing behind`() {
+        val (gym, _) = seedGym()
+        clerk.script += { CreateUserResult.PasswordRejected }
+
+        assertFailsWith<ProvisioningException.PasswordRejected> { register(gym) }
+
+        assertEquals(1, clerk.created.size, "a supplied password is never regenerated or retried")
+        assertTrue(rows(gym).isEmpty())
+        assertTrue(clerk.existing.isEmpty())
+    }
+
+    @Test
+    fun `a Clerk outage leaves a FAILED self-registration that the same key resumes with the current password`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        clerk.down = true
+        assertFailsWith<ProvisioningException.Unavailable> { register(gym, key = key, password = "first-passphrase") }
+        assertEquals("FAILED", rows(gym).single()["status"])
+        clerk.down = false
+
+        val retried = assertIs<ProvisionResult.Created>(register(gym, key = key, password = "second-passphrase"))
+
+        assertEquals("second-passphrase", clerk.created.last().second)
+        assertEquals(UserStatus.AWAITING_APPROVAL, retried.user.status)
+        assertEquals(1, rows(gym).size)
+    }
+
+    @Test
+    fun `an exception at commit time after a self-registration settled keeps it linked and awaiting approval`() {
+        val (gym, _) = seedGym()
+        // The transaction commits, then an after-commit listener throws: the response of the link is lost.
+        commitBomb.armed = true
+
+        val result = assertIs<ProvisionResult.Created>(register(gym))
+
+        assertFalse(commitBomb.armed, "the after-commit failure must actually have happened")
+        assertTrue(clerk.deleted.isEmpty(), "the Clerk user belongs to a settled local user and must stay")
+        assertEquals(UserStatus.AWAITING_APPROVAL, result.user.status)
+        assertNull(result.initialPassword)
+        val row = rows(gym).single()
+        assertEquals("AWAITING_APPROVAL", row["status"])
+        assertEquals(clerk.existing[result.user.id], row["clerk_user_id"])
+    }
+
+    @Test
+    fun `an awaiting approval registration is never taken over by a retry even when it is old`() {
+        val (gym, _) = seedGym()
+        val key = UUID.randomUUID().toString()
+        register(gym, key = key)
+        clerk.created.clear()
+        asSystem { jdbc.update("update app_user set updated_at = now() - make_interval(mins => 600) where gym_id = ?", gym.value) }
+
+        val replay = assertIs<ProvisionResult.Replayed>(register(gym, key = key))
+
+        assertEquals(UserStatus.AWAITING_APPROVAL, replay.user.status)
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `the admin path refuses a self-registration or a supplied password and its keys cannot use the registration namespace`() {
+        val (gym, _) = seedGym()
+        val member = ProvisionUserCommand(gym, Role.MEMBER, "ana", "Ana", LocalDate.now(), "k")
+
+        TenantContextHolder.with(TenantContext(gym, UserId(UUID.randomUUID()), Role.GYM_ADMIN)) {
+            assertFailsWith<ProvisioningException.NotAllowed> { useCase.provision(member.copy(origin = UserOrigin.SELF)) }
+            assertFailsWith<ProvisioningException.NotAllowed> { useCase.provision(member.copy(passwordSource = PasswordSource.Supplied("a-passphrase"))) }
+            assertFailsWith<ProvisioningException.Invalid> { useCase.provision(member.copy(idempotencyKey = "registration:k")) }
+        }
+
+        assertTrue(clerk.created.isEmpty())
+        assertTrue(rows(gym).isEmpty())
+    }
+
+    @Test
+    fun `registering is limited to a member with a supplied password`() {
+        val (gym, _) = seedGym()
+        val self = ProvisionUserCommand(gym, Role.MEMBER, "ana", "Ana", LocalDate.now(), "k", UserOrigin.SELF, PasswordSource.Supplied("a-passphrase"))
+
+        TenantContextHolder.with(TenantContext(gym, null, Role.SYSTEM)) {
+            assertFailsWith<ProvisioningException.NotAllowed> { useCase.register(self.copy(role = Role.TRAINER)) }
+            assertFailsWith<ProvisioningException.NotAllowed> { useCase.register(self.copy(passwordSource = PasswordSource.Generated)) }
+            assertFailsWith<ProvisioningException.NotAllowed> { useCase.register(self.copy(origin = UserOrigin.ADMIN)) }
+        }
+
+        assertTrue(clerk.created.isEmpty())
+    }
+
+    @Test
+    fun `a self-registration fingerprint leaves out the password and the placeholder date and an admin one keeps its fields`() {
+        val gym = GymId(UUID.randomUUID())
+        val self = ProvisionUserCommand(gym, Role.MEMBER, "ana", "Ana", LocalDate.of(2026, 1, 1), "k", UserOrigin.SELF, PasswordSource.Supplied("one-passphrase"))
+
+        assertEquals(
+            requestFingerprint(self),
+            requestFingerprint(self.copy(membershipValidUntil = LocalDate.of(2026, 1, 2), passwordSource = PasswordSource.Supplied("another-passphrase"))),
+        )
+        assertNotEquals(requestFingerprint(self), requestFingerprint(self.copy(username = "bia")))
+        val admin = self.copy(origin = UserOrigin.ADMIN, passwordSource = PasswordSource.Generated)
+        assertNotEquals(requestFingerprint(admin), requestFingerprint(admin.copy(membershipValidUntil = LocalDate.of(2026, 1, 2))))
+        assertNotEquals(requestFingerprint(admin), requestFingerprint(self))
+        assertFalse(PasswordSource.Supplied("one-passphrase").toString().contains("one-passphrase"))
     }
 }
