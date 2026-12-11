@@ -4,6 +4,7 @@ import com.stratai.gym.saas.identity.api.AccessPolicy
 import com.stratai.gym.saas.identity.api.AccessPrincipal
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.PasswordGenerator
+import com.stratai.gym.saas.identity.domain.UserOrigin
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.CoordinatorUseCase
 import com.stratai.gym.saas.shared.GymId
@@ -23,6 +24,18 @@ import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
+/** Where the account's first password comes from. */
+sealed interface PasswordSource {
+    /** The platform generates a password and shows it to the caller once; a rejected one is regenerated. */
+    data object Generated : PasswordSource
+
+    /** The member chose the password: it is tried once, and a rejection goes back to the member instead of being replaced. */
+    data class Supplied(val value: String) : PasswordSource {
+        /** A data class would print the password; nothing that logs a command may ever see it. */
+        override fun toString() = "Supplied(redacted)"
+    }
+}
+
 /** Everything needed to create one account; who may ask for it is decided by the caller (adapter). */
 data class ProvisionUserCommand(
     val gymId: GymId,
@@ -32,11 +45,17 @@ data class ProvisionUserCommand(
     /** Required for a MEMBER, ignored for other roles. */
     val membershipValidUntil: LocalDate?,
     val idempotencyKey: String,
+    /** A SELF account is settled to AWAITING_APPROVAL, never ACTIVE (see [AppUserRepository.activate]). */
+    val origin: UserOrigin = UserOrigin.ADMIN,
+    val passwordSource: PasswordSource = PasswordSource.Generated,
 )
 
 sealed interface ProvisionResult {
-    /** The account was created; [initialPassword] is shown to the caller this once and never stored. */
-    data class Created(val user: AppUser, val initialPassword: String) : ProvisionResult {
+    /**
+     * The account was created; [initialPassword] is shown to the caller this once and never stored. It is null when the
+     * member chose their own password, which this platform never sees again.
+     */
+    data class Created(val user: AppUser, val initialPassword: String?) : ProvisionResult {
         /** A data class would print the password; nothing that logs a result may ever see it. */
         override fun toString() = "Created(user=${user.id})"
     }
@@ -52,6 +71,9 @@ sealed class ProvisioningException(message: String) : RuntimeException(message) 
 
     /** The identity provider refuses the username although it passed our format. The local row is removed on a best-effort basis; a leftover is collected by the reconciler. */
     class UsernameRejected : ProvisioningException("The identity provider does not accept this username")
+
+    /** The identity provider refuses the password the member chose; nothing is left behind and no other password is tried. */
+    class PasswordRejected : ProvisioningException("The identity provider does not accept this password")
 
     /** The command is malformed; nothing was written. The message is safe to show the caller. */
     class Invalid(message: String) : ProvisioningException(message)
@@ -82,7 +104,13 @@ internal val USERNAME_FORMAT = Regex("^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
  * separator, so a value containing the separator cannot shift into the next field and collide.
  */
 internal fun requestFingerprint(command: ProvisionUserCommand): String {
-    val fields = listOf(command.role, command.username, command.displayName, command.membershipValidUntil)
+    // The password is never part of it. A SELF request leaves the membership date out too: it is a placeholder that
+    // changes every day, so a later retry of the same request must not be refused as a different one. An ADMIN
+    // request keeps the exact fields it always had, so keys stored before self-registration still replay.
+    val fields = when (command.origin) {
+        UserOrigin.ADMIN -> listOf(command.role, command.username, command.displayName, command.membershipValidUntil)
+        UserOrigin.SELF -> listOf(command.role, command.origin, command.username, command.displayName)
+    }
     val canonical = fields.joinToString("") { field -> field?.toString()?.let { "${it.length}:$it" } ?: "-" }
     return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray()).joinToString("") { "%02x".format(it) }
 }
@@ -96,7 +124,9 @@ internal fun requestFingerprint(command: ProvisionUserCommand): String {
  * transaction (`NOT_SUPPORTED`) instead of being one big `@Transactional` method: a rollback could
  * not undo a Clerk user anyway. Consistency comes from compensation instead:
  *
- * - Clerk refuses the password: regenerate, up to [MAX_ATTEMPTS] attempts, then remove the local user.
+ * - Clerk refuses a generated password: regenerate, up to [MAX_ATTEMPTS] attempts, then remove the local user. A password the
+ *   member supplied is tried once: a refusal removes the local user and goes back to the member as [ProvisioningException.PasswordRejected].
+ * - A self-registered user is settled to AWAITING_APPROVAL, never ACTIVE, by the same statement the reconciler uses.
  * - Clerk holds the username: if the user is ours (an earlier answer was lost) it is replaced so the
  *   caller gets a password that works; otherwise the local user is removed and the request conflicts.
  * - Clerk is unavailable: the user stays FAILED for the reconciler; the same idempotency key resumes it.
@@ -150,7 +180,25 @@ class ProvisionUserUseCase(
         if (command.idempotencyKey.startsWith(PLATFORM_KEY_PREFIX)) {
             throw ProvisioningException.Invalid("The idempotency key must not start with \"$PLATFORM_KEY_PREFIX\"")
         }
+        if (command.idempotencyKey.startsWith(REGISTRATION_KEY_PREFIX)) {
+            throw ProvisioningException.Invalid("The idempotency key must not start with \"$REGISTRATION_KEY_PREFIX\"")
+        }
+        if (command.origin != UserOrigin.ADMIN || command.passwordSource != PasswordSource.Generated) throw ProvisioningException.NotAllowed()
         return provisionValidated(command)
+    }
+
+    /**
+     * The public self-registration path: a MEMBER account with the member's own password, settled to AWAITING_APPROVAL
+     * instead of ACTIVE. The caller (RegisterMemberUseCase) has already decided the gym accepts registrations and bound
+     * the request to it. Keys live in their own namespace, [REGISTRATION_KEY_PREFIX], like the superadmin's, so a client
+     * key can never replay or collide with an admin's.
+     */
+    fun register(command: ProvisionUserCommand): ProvisionResult {
+        if (command.origin != UserOrigin.SELF || command.passwordSource !is PasswordSource.Supplied || command.role != Role.MEMBER) {
+            throw ProvisioningException.NotAllowed()
+        }
+        requireValidKey(command.idempotencyKey, MAX_KEY_LENGTH - REGISTRATION_KEY_PREFIX.length)
+        return provisionValidated(command.copy(idempotencyKey = REGISTRATION_KEY_PREFIX + command.idempotencyKey))
     }
 
     private fun provisionValidated(command: ProvisionUserCommand): ProvisionResult {
@@ -161,13 +209,14 @@ class ProvisionUserUseCase(
         if (command.role == Role.MEMBER && command.membershipValidUntil == null) {
             throw ProvisioningException.Invalid("A member needs a membership end date")
         }
+        if (command.origin == UserOrigin.SELF && command.role != Role.MEMBER) throw ProvisioningException.Invalid("Only a member can self-register")
         requireValidKey(command.idempotencyKey, MAX_KEY_LENGTH)
         // Row level security would turn a foreign gym into an opaque database error; refuse it explicitly.
         if (TenantContextHolder.get()?.gymId != command.gymId) throw ProvisioningException.GymMismatch()
         val start = checkNotNull(tx.execute { begin(command.copy(username = username)) })
         return when (start) {
             is Start.Existing -> ProvisionResult.Replayed(start.user)
-            is Start.Register -> registerWithClerk(start.user, start.gymCode)
+            is Start.Register -> registerWithClerk(start.user, start.gymCode, command.passwordSource)
         }
     }
 
@@ -184,7 +233,7 @@ class ProvisionUserUseCase(
         val earlier = keys.claim(command.gymId, command.idempotencyKey, fingerprint(command), id)
         if (earlier == null) {
             try {
-                users.insertPending(id, command.gymId, command.role, command.username, command.displayName, command.membershipValidUntil)
+                users.insertPending(id, command.gymId, command.role, command.username, command.displayName, command.membershipValidUntil, command.origin)
             } catch (e: DuplicateUsernameException) {
                 throw ProvisioningException.UsernameTaken()
             }
@@ -201,12 +250,12 @@ class ProvisionUserUseCase(
     }
 
     /** Step 2 and 3: create the Clerk user (retrying rejected passwords), then link it locally. */
-    private fun registerWithClerk(user: AppUser, gymCode: String): ProvisionResult {
+    private fun registerWithClerk(user: AppUser, gymCode: String, source: PasswordSource): ProvisionResult {
         // Whatever happens below, the user must not stay PENDING without anyone driving it: every path that
         // settles its state sets `settled`, and the finally block marks it FAILED when none did.
         var settled = false
         try {
-            val result = attemptClerkCreation(user, gymCode)
+            val result = attemptClerkCreation(user, gymCode, source)
             settled = true
             return result
         } catch (e: ProvisioningException) {
@@ -220,18 +269,26 @@ class ProvisionUserUseCase(
         }
     }
 
-    private fun attemptClerkCreation(user: AppUser, gymCode: String): ProvisionResult {
+    private fun attemptClerkCreation(user: AppUser, gymCode: String, source: PasswordSource): ProvisionResult {
         val clerkUsername = "${gymCode}_${user.username}"
         repeat(MAX_ATTEMPTS) {
-            val password = passwords.generate()
+            val password = when (source) {
+                PasswordSource.Generated -> passwords.generate()
+                is PasswordSource.Supplied -> source.value
+            }
             val result = try {
                 identity.createUser(clerkUsername, password, user.id)
             } catch (e: IdentityProviderUnavailableException) {
                 throw failed(user, e)
             }
             when (result) {
-                is CreateUserResult.Created -> return link(user, result.providerUserId, password)
-                CreateUserResult.PasswordRejected -> Unit
+                // A generated password is shown once; the member's own is not ours to return.
+                is CreateUserResult.Created -> return link(user, result.providerUserId, password.takeIf { source == PasswordSource.Generated })
+                CreateUserResult.PasswordRejected -> if (source is PasswordSource.Supplied) {
+                    // The member's own password is not ours to replace: they must pick another one.
+                    removeLocal(user)
+                    throw ProvisioningException.PasswordRejected()
+                }
                 CreateUserResult.UsernameRejected -> {
                     removeLocal(user)
                     throw ProvisioningException.UsernameRejected()
@@ -274,16 +331,20 @@ class ProvisionUserUseCase(
         return ProvisionResult.Replayed(current)
     }
 
-    private fun link(user: AppUser, providerUserId: String, password: String): ProvisionResult {
-        var linked = false
+    private fun link(user: AppUser, providerUserId: String, password: String?): ProvisionResult {
+        var linked: AppUser? = null
         try {
             tx.executeWithoutResult {
-                linked = users.activate(user.id, providerUserId, user.version)
-                if (linked) events.publishEvent(UserChanged(user.id))
+                if (users.activate(user.id, providerUserId, user.version)) {
+                    // What the statement settled the row to depends on its origin, so the row is read back, not assumed.
+                    linked = checkNotNull(users.findById(user.id))
+                    events.publishEvent(UserChanged(user.id))
+                }
             }
         } catch (e: RuntimeException) {
             // The exception may have come after the server committed (for example from commit itself), so the
-            // outcome is read back before compensating: an ACTIVE user holding this Clerk id keeps its Clerk user.
+            // outcome is read back before compensating: a user settled for its origin (ACTIVE, or AWAITING_APPROVAL
+            // for a self-registration) that holds this Clerk id keeps its Clerk user.
             val current = runCatching { tx.execute { users.findById(user.id) } }
             if (current.isFailure) {
                 // Cannot tell. Deleting a live Clerk user is worse than leaving an orphan: the reconciler finds it by
@@ -291,19 +352,24 @@ class ProvisionUserUseCase(
                 logger.warn("Could not verify the outcome of linking user {}: {}", user.id, e.javaClass.simpleName)
                 throw ProvisioningException.Unavailable("Could not confirm the account was created")
             }
-            val linkedAnyway = current.getOrNull()?.let { it.status == UserStatus.ACTIVE && it.clerkUserId == providerUserId } == true
-            if (!linkedAnyway) {
+            val settledTo = settledStatus(user.origin)
+            // A self-registration the admin approved before the read-back is ACTIVE; it is just as committed.
+            val committed = current.getOrNull()?.takeIf { (it.status == settledTo || (user.origin == UserOrigin.SELF && it.status == UserStatus.ACTIVE)) && it.clerkUserId == providerUserId }
+            if (committed == null) {
                 // The Clerk user must not outlive a failed local write; if even that fails the reconciler finds it by external_id.
                 runCatching { identity.deleteUser(providerUserId) }.onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
                 throw failed(user, e)
             }
-            linked = true
+            linked = committed
         }
-        if (!linked) return lostRace(user, providerUserId)
-        return ProvisionResult.Created(
-            user.copy(clerkUserId = providerUserId, status = UserStatus.ACTIVE, mustChangePassword = true),
-            password,
-        )
+        val settled = linked ?: return lostRace(user, providerUserId)
+        return ProvisionResult.Created(settled, password)
+    }
+
+    /** The status [AppUserRepository.activate] settles a user of [origin] to. */
+    private fun settledStatus(origin: UserOrigin) = when (origin) {
+        UserOrigin.ADMIN -> UserStatus.ACTIVE
+        UserOrigin.SELF -> UserStatus.AWAITING_APPROVAL
     }
 
     /**
@@ -358,6 +424,9 @@ class ProvisionUserUseCase(
 
         /** Namespace of the superadmin's keys within a gym; printable ASCII, so a prefixed key stays a valid key. */
         const val PLATFORM_KEY_PREFIX = "platform:"
+
+        /** Namespace of the public registration keys within a gym, apart from the admin's and the superadmin's. */
+        const val REGISTRATION_KEY_PREFIX = "registration:"
 
         /** Visible ASCII only: no whitespace, control or non-ASCII characters, so a key is safe in headers, logs and storage. */
         val PRINTABLE_ASCII = '!'..'~'

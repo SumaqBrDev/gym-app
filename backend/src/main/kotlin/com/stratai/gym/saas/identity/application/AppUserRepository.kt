@@ -2,6 +2,7 @@ package com.stratai.gym.saas.identity.application
 
 import com.stratai.gym.saas.identity.domain.AppUser
 import com.stratai.gym.saas.identity.domain.UserDetail
+import com.stratai.gym.saas.identity.domain.UserOrigin
 import com.stratai.gym.saas.identity.domain.UserStatus
 import com.stratai.gym.saas.shared.GymId
 import com.stratai.gym.saas.shared.Role
@@ -52,8 +53,8 @@ interface AppUserRepository {
     fun findGymAdmins(gymId: GymId): List<AppUser>
 
     /**
-     * Inserts a user in PENDING with `must_change_password` set, plus the member profile for a
-     * MEMBER ([membershipValidUntil] is required then). Throws [DuplicateUsernameException] when the
+     * Inserts a user of [origin] in PENDING, plus the member profile for a MEMBER ([membershipValidUntil] is required then).
+     * An ADMIN-created user must change the generated password; a SELF-registered one keeps its own. Throws [DuplicateUsernameException] when the
      * gym already has the username.
      */
     fun insertPending(
@@ -63,6 +64,7 @@ interface AppUserRepository {
         username: String,
         displayName: String,
         membershipValidUntil: LocalDate?,
+        origin: UserOrigin,
     )
 
     /**

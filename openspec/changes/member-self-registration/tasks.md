@@ -54,13 +54,14 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 
 ## PR 2: Saga generalization and use case
 
-- [ ] 2.1 RED: unit tests: `PasswordSource.Supplied` makes one attempt, `PasswordRejected` -> `removeLocal` + `PASSWORD_REJECTED`; Generated keeps 3 retries.
-- [ ] 2.2 RED: `RegisterMemberUseCase` tests: happy path -> AWAITING_APPROVAL, `mustChangePassword=false`, placeholder date = today in gym tz; PENDING not reused by resume.
-- [ ] 2.3 GREEN: generalize `ProvisionUserUseCase.kt` (origin, password source, `link()` re-reads row, `linkedAnyway` origin-expected status); `findStaleIds`/resume stay PENDING/FAILED only.
+- [x] 2.1 RED: unit tests: `PasswordSource.Supplied` makes one attempt, `PasswordRejected` -> `removeLocal` + `PASSWORD_REJECTED`; Generated keeps 3 retries.
+- [x] 2.2 RED: `RegisterMemberUseCase` tests: happy path -> AWAITING_APPROVAL, `mustChangePassword=false`, placeholder date = today in gym tz; PENDING not reused by resume.
+- [x] 2.3 GREEN: generalize `ProvisionUserUseCase.kt` (origin, password source, `link()` re-reads row, `linkedAnyway` origin-expected status); `findStaleIds`/resume stay PENDING/FAILED only.
   - Note: `linkedAnyway` (ProvisionUserUseCase.kt:294) and the returned result (:304) must be origin-aware; add a lost-response test for SELF.
-- [ ] 2.4 GREEN: `GymBrandingReader.findRegistrationTarget(code)` + JDBC impl; new `RegisterMemberUseCase` under `TenantContext(gymId, null, SYSTEM)`.
-- [ ] 2.5 RED/GREEN: uniform refusal for unknown code, flag off, gym inactive, gym expired (4 causes, identical response).
-- [ ] 2.6 RED/GREEN: `toString` redaction on `RegisterMemberCommand`; RLS check with `TwoGymSeeder`.
+- [x] 2.4 GREEN: `GymBrandingReader.findRegistrationTarget(code)` + JDBC impl; new `RegisterMemberUseCase` under `TenantContext(gymId, null, SYSTEM)`.
+- [x] 2.5 RED/GREEN: uniform refusal for unknown code, flag off, gym inactive, gym expired (4 causes, identical response).
+- [x] 2.6 RED/GREEN: `toString` redaction on `RegisterMemberCommand`; RLS check with `TwoGymSeeder`.
+  - Note: the `gym.member_self_registration` column the registration target reads landed in `V19__gym_member_self_registration.sql` (PR 2), so task 5.2 needs no migration, only the repository, use case, controller and contract. The RLS check in 2.6 is in `RegisterMemberUseCaseTest` (two seeded gyms) instead of `TwoGymSeeder`, which would have meant widening its constructor across the isolation suite. Replaying a registration without sending the password (task 3.5) is not supported by the saga yet: PR 3 must let a replay skip the password.
 
 ## PR 3: Public endpoint
 
@@ -71,6 +72,8 @@ Strict TDD: in every PR, RED (failing test) precedes GREEN (implementation), the
 - [ ] 3.5 RED/GREEN: Idempotency-Key replay returns 200 without password; fingerprint excludes password; FAILED resumes with current password; `IDEMPOTENCY_KEY_REUSED`.
 - [ ] 3.6 GREEN: `/registrations` in `AccountBodyLimitFilter` (4KB), `Cache-Control: no-store`; test no password in logs (OutputCapture).
 - [ ] 3.7 GREEN: OpenAPI `Registration` contract; regenerate clients.
+  - Note: the controller validates username, displayName and password (8..128) before any lookup.
+  - Note: document that a same-key retry while FAILED or a stale PENDING resumes with the retrier's password.
 
 ## PR 4: Approve, reject, delete, purge
 

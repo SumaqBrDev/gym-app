@@ -105,12 +105,13 @@ class JdbcAppUserRepository(private val jdbc: JdbcTemplate) : AppUserRepository 
         username: String,
         displayName: String,
         membershipValidUntil: LocalDate?,
+        origin: UserOrigin,
     ) {
         try {
             jdbc.update(
-                "insert into app_user (id, gym_id, username, display_name, role, status, must_change_password) " +
-                    "values (?, ?, ?, ?, ?, 'PENDING', true)",
-                id.value, gymId.value, username, displayName, role.name,
+                "insert into app_user (id, gym_id, username, display_name, role, status, must_change_password, origin) " +
+                    "values (?, ?, ?, ?, ?, 'PENDING', ?, ?)",
+                id.value, gymId.value, username, displayName, role.name, origin == UserOrigin.ADMIN, origin.name,
             )
         } catch (e: DuplicateKeyException) {
             throw DuplicateUsernameException()
