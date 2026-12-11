@@ -64,7 +64,7 @@ interface AppUserRepository {
         username: String,
         displayName: String,
         membershipValidUntil: LocalDate?,
-        origin: UserOrigin = UserOrigin.ADMIN,
+        origin: UserOrigin,
     )
 
     /**

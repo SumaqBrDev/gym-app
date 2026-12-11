@@ -58,11 +58,13 @@ class RegisterMemberUseCase(
     private val clock: Clock,
 ) {
     fun register(command: RegisterMemberCommand): RegistrationResult {
+        // Input that needs no gym is checked first, so an invalid request gets the same answer whatever the gym is:
+        // validation errors must not become a way to tell which gyms exist or accept registrations.
+        requireValidInput(command)
         val target = findTarget(command.gymCode)
         if (target == null || !target.selfRegistrationEnabled || !target.active) throw RegistrationUnavailableException()
         val today = LocalDate.now(clock.withZone(ZoneId.of(target.timezone)))
         if (today > target.validUntil) throw RegistrationUnavailableException()
-        requireValidPassword(command.password)
         val provision = ProvisionUserCommand(
             gymId = target.gymId,
             role = Role.MEMBER,
@@ -87,8 +89,12 @@ class RegisterMemberUseCase(
         return TenantContextHolder.with(SYSTEM_CONTEXT) { tx.execute { gyms.findRegistrationTarget(code) } }
     }
 
-    private fun requireValidPassword(password: String) {
-        if (password.length !in PASSWORD_LENGTH) {
+    private fun requireValidInput(command: RegisterMemberCommand) {
+        if (!USERNAME_FORMAT.matches(command.username.trim().lowercase())) {
+            throw ProvisioningException.Invalid("Username must be 3-30 lowercase letters, digits or hyphens, not starting or ending with a hyphen")
+        }
+        if (command.displayName.isBlank()) throw ProvisioningException.Invalid("A display name is required")
+        if (command.password.length !in PASSWORD_LENGTH) {
             throw ProvisioningException.Invalid("The password must have ${PASSWORD_LENGTH.first} to ${PASSWORD_LENGTH.last} characters")
         }
     }
@@ -97,6 +103,5 @@ class RegisterMemberUseCase(
         /** Mirrors the `gym_code_format` check of the table. */
         val GYM_CODE_FORMAT = Regex("^[a-z0-9]{3,20}$")
         val PASSWORD_LENGTH = 8..128
-        val SYSTEM_CONTEXT = TenantContext(gymId = null, userId = null, role = Role.SYSTEM)
     }
 }

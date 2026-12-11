@@ -353,7 +353,8 @@ class ProvisionUserUseCase(
                 throw ProvisioningException.Unavailable("Could not confirm the account was created")
             }
             val settledTo = settledStatus(user.origin)
-            val committed = current.getOrNull()?.takeIf { it.status == settledTo && it.clerkUserId == providerUserId }
+            // A self-registration the admin approved before the read-back is ACTIVE; it is just as committed.
+            val committed = current.getOrNull()?.takeIf { (it.status == settledTo || (user.origin == UserOrigin.SELF && it.status == UserStatus.ACTIVE)) && it.clerkUserId == providerUserId }
             if (committed == null) {
                 // The Clerk user must not outlive a failed local write; if even that fails the reconciler finds it by external_id.
                 runCatching { identity.deleteUser(providerUserId) }.onFailure { logger.warn("Could not delete Clerk user of {}: {}", user.id, it.javaClass.simpleName) }
